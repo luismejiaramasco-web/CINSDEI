@@ -1,0 +1,38 @@
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        # Desactivar listado de carpetas por seguridad
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # REDIRECCIONAMIENTO A CARPETA PUBLIC
+    # Si la petición no empieza por /public/, envíala allí internamente
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L,QSA]
+
+    # Manejar el Header de Autorización para APIs
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+# --- PROTECCIÓN DE SEGURIDAD CRÍTICA ---
+
+# Bloquear acceso a archivos de configuración
+<Files .env>
+    Order allow,deny
+    Deny from all
+</Files>
+
+<Files composer.json>
+    Order allow,deny
+    Deny from all
+</Files>
+
+<Files artisan>
+    Order allow,deny
+    Deny from all
+</Files>
+
+# Bloquear el acceso directo a carpetas internas del sistema
+RedirectMatch 404 ^/(app|bootstrap|config|database|resources|routes|storage|tests|vendor|lang)/

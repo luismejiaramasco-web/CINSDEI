@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class SecurityHeaders
+{
+    /**
+     * Handle an incoming request.
+     *
+     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        $response = $next($request);
+
+        // 1. Content Security Policy (CSP)
+        // Incluimos Google Fonts y servicios de IA comunes
+        $scriptSrc = "'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com";
+        $connectSrc = "'self' https://api.openai.com https://generativelanguage.googleapis.com https://fonts.googleapis.com https://fonts.gstatic.com";
+
+        // SOPORTE PARA VITE EN DESARROLLO LOCAL
+        if (config('app.env') === 'local') {
+            $scriptSrc .= " http://*:5173";
+            $connectSrc .= " ws://*:5173 http://*:5173";
+        }
+
+        $csp = "default-src 'self'; ";
+        $csp .= "script-src $scriptSrc; ";
+        $csp .= "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com; ";
+        $csp .= "font-src 'self' https://fonts.gstatic.com data:; ";
+        $csp .= "img-src 'self' data: https: blob:; ";
+        $csp .= "connect-src $connectSrc; ";
+        $csp .= "frame-src 'self' https://www.google.com https://maps.google.com; ";
+        $csp .= "frame-ancestors 'none'; ";
+        $csp .= "form-action 'self'; ";
+
+        $response->headers->set('Content-Security-Policy', $csp);
+
+        // 2. Otros Encabezados de Seguridad
+        $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('X-XSS-Protection', '1; mode=block');
+        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+        return $response;
+    }
+}

@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* === Base Global === */
+html, body { 
+    /* Eliminamos height 100% para permitir scroll natural */ 
+}
+
+body {
+    margin: 0;
+    font-family: 'Inter', sans-serif;
+    /* Fondo base claro para el modo light */
+    @apply bg-gray-50 text-gray-900; 
+}
+
+h1, h2, h3 { @apply font-bold text-gray-800; }
+
+@layer components {
+
+    /* --- TARJETA CLÁSICA SÓLIDA --- */
+    .card {
+        @apply w-full h-auto bg-white rounded-xl border border-gray-100 shadow-md transition-all duration-300;
+    }
+    .card:hover {
+        @apply shadow-lg;
+    }
+
+    /* --- INPUTS --- */
+    .input {
+        @apply block w-full px-4 py-3 rounded-lg border transition-all duration-200 shadow-sm;
+        @apply bg-white border-gray-300 text-gray-900;
+    }
+
+    .input:focus {
+        @apply border-blue-500;
+        box-shadow: 0 0 0 4px rgba(0, 145, 218, 0.15);
+        outline: none;
+    }
+    
+    .input::placeholder { @apply text-gray-400; }
+
+    /* --- BOTONES --- */
+    .btn {
+        @apply px-6 py-3 rounded-lg font-bold text-sm shadow-sm transition-all duration-300 uppercase tracking-wider relative overflow-hidden;
+        background-color: #E30613;
+        color: white;
+        border: 1px solid transparent;
+    }
+
+    .btn:hover {
+        background: linear-gradient(to right, #E30613, #ff3333);
+        box-shadow: 0 8px 20px -5px rgba(227, 6, 19, 0.5); 
+        transform: translateY(-1px);
+    }
+    
+    .btn:active {
+        transform: translateY(0px);
+        box-shadow: 0 4px 10px -5px rgba(227, 6, 19, 0.5);
+    }
+
+    /* --- ETIQUETAS --- */
+    .label { @apply block text-sm font-bold text-gray-700 mb-1.5 ml-1 uppercase tracking-tight; }
+
+    /* --- TABLAS --- */
+    .table-container { @apply overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm; }
+    
+    table { @apply w-full text-left border-collapse; }
+    
+    thead { @apply bg-gray-50 text-gray-500 text-[10px] uppercase font-black tracking-widest border-b border-gray-200; }
+    
+    th { @apply px-6 py-4; }
+    
+    tbody tr { @apply border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors; }
+    
+    td { @apply px-6 py-4 text-gray-700; }
+}
+
+/* === Scrollbars === */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    @apply bg-transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    @apply bg-gray-300 rounded-full hover:bg-gray-400 transition-colors;
+}

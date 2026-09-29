@@ -1,0 +1,59 @@
+# Dependencias
+vendor/
+node_modules/
+
+# Laravel / PHP cache
+storage/logs/
+storage/framework/cache/
+storage/framework/sessions/
+storage/framework/views/
+bootstrap/cache/
+
+# Builds
+public/build/
+public/hot
+dist/
+build/
+
+# Archivos sensibles
+.env
+.env.*
+*.key
+*.pem
+*.cer
+*.crt
+
+# Backups / bases / exportaciones
+*.sql
+*.sqlite
+*.db
+*.bak
+*.backup
+*.zip
+*.rar
+*.tar
+*.gz
+exports/
+backups/
+respaldos/
+
+# Archivos generados
+*.log
+*.pdf
+*.xml
+*.csv
+*.xlsx
+reportes/
+reportes_generados/
+uploads/
+storage/app/public/
+
+# Testing / cache
+.phpunit.cache/
+.phpunit.result.cache
+coverage/
+
+# IDE / sistema
+.DS_Store
+.idea/
+.vscode/
