@@ -33,7 +33,11 @@ class SatCatalogService
         if (!$this->db) {
             $dbPath = storage_path('app/phpcfdi/catalogs.db');
             if (file_exists($dbPath)) {
-                $this->db = new \PDO("sqlite:$dbPath");
+                try {
+                    $this->db = new \PDO("sqlite:$dbPath");
+                } catch (\Throwable $e) {
+                    $this->db = null;
+                }
             }
         }
         return $this->db;
@@ -94,14 +98,27 @@ class SatCatalogService
 
     public function getMonedas()
     {
-        return Cache::remember('sat_monedas', now()->addDay(), function () {
-            $db = $this->getDb();
-            if (!$db) return [];
-            $sql = "SELECT id, texto FROM cfdi_40_monedas WHERE id IN ('MXN', 'USD', 'EUR') ORDER BY id ASC";
-            $stmt = $db->prepare($sql);
-            $stmt->execute();
-            return $stmt->fetchAll(\PDO::FETCH_ASSOC);
-        });
+        // shortcut: fallback con divisas estándar si SQLite no está disponible o cache está vacía, instalar php-sqlite3 para catálogo dinámico
+        $defaultMonedas = [
+            ['id' => 'MXN', 'texto' => 'Peso Mexicano'],
+            ['id' => 'USD', 'texto' => 'Dólar americano'],
+            ['id' => 'EUR', 'texto' => 'Euro'],
+        ];
+
+        try {
+            $monedas = Cache::remember('sat_monedas', now()->addDay(), function () use ($defaultMonedas) {
+                $db = $this->getDb();
+                if (!$db) return $defaultMonedas;
+                $sql = "SELECT id, texto FROM cfdi_40_monedas WHERE id IN ('MXN', 'USD', 'EUR') ORDER BY id ASC";
+                $stmt = $db->prepare($sql);
+                $stmt->execute();
+                return $stmt->fetchAll(\PDO::FETCH_ASSOC) ?: $defaultMonedas;
+            });
+
+            return !empty($monedas) ? $monedas : $defaultMonedas;
+        } catch (\Throwable $e) {
+            return $defaultMonedas;
+        }
     }
 
     public function getMetodosPago()
