@@ -134,7 +134,7 @@ const submitEmail = () => {
                         <AppButton v-if="quotation.cfdi_status !== 'timbrada'" :href="route('quotations.edit', quotation.id)" variant="secondary" class="py-2 px-4 text-[10px] font-black uppercase tracking-widest bg-amber-50 text-amber-600 border-amber-100">
                             Editar
                         </AppButton>
-                        <AppButton @click="deleteQuotation" variant="danger" class="py-2 px-4 text-[10px] font-black uppercase tracking-widest bg-red-50 text-red-600 border-red-100">
+                        <AppButton v-if="quotation.cfdi_status !== 'timbrada'" @click="deleteQuotation" variant="danger" class="py-2 px-4 text-[10px] font-black uppercase tracking-widest bg-red-50 text-red-600 border-red-100">
                             Eliminar
                         </AppButton>
                     </div>

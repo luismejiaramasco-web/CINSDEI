@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Cotización_{{ $quotation->serie->prefijo }}{{ $quotation->folio }}</title>
+    <title>Cotización_{{ $quotation->serie?->prefijo ?? '' }}{{ $quotation->folio }}</title>
     <style>
         /* CORE RESET */
         @page { margin: 1.2cm 1.2cm 1.5cm 1.2cm; }
@@ -206,7 +206,7 @@
             </td>
             <td style="width: 35%; text-align: right; vertical-align: bottom;">
                 <h1 class="title-main">Cotización</h1>
-                <div class="folio-blue">#{{ $quotation->serie->prefijo }}{{ str_pad($quotation->folio, 4, '0', STR_PAD_LEFT) }}</div>
+                <div class="folio-blue">#{{ $quotation->serie?->prefijo ?? '' }}{{ str_pad($quotation->folio, 4, '0', STR_PAD_LEFT) }}</div>
                 <div style="font-size: 10px; font-weight: 800; color: #475569; margin-top: 5px; text-transform: uppercase;">
                     Emitido: {{ $quotation->created_at->format('d/m/Y') }}
                 </div>
@@ -218,10 +218,10 @@
         <tr>
             <td class="info-col">
                 <div class="section-label">Cliente / Receptor</div>
-                <div style="font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">{{ $quotation->client->razon_social }}</div>
+                <div style="font-size: 14px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">{{ $quotation->client?->razon_social ?? 'Cliente General' }}</div>
                 <div style="font-size: 10px; color: #1e293b;">
-                    RFC: {{ $quotation->client->rfc ?? 'N/A' }}<br>
-                    {{ $quotation->client->direccion ?? 'Sin domicilio registrado' }}
+                    RFC: {{ $quotation->client?->rfc ?? 'N/A' }}<br>
+                    {{ $quotation->client?->direccion ?? 'Sin domicilio registrado' }}
                 </div>
             </td>
             <td class="info-col v-sep">
@@ -237,7 +237,7 @@
                     </tr>
                     <tr>
                         <td style="color: #64748b; font-weight: 800;">Ejecutivo:</td>
-                        <td style="text-align: right; font-weight: 800;">{{ $quotation->user->name }}</td>
+                        <td style="text-align: right; font-weight: 800;">{{ $quotation->user?->name ?? 'N/A' }}</td>
                     </tr>
                 </table>
             </td>
@@ -248,15 +248,11 @@
         <table class="items-table">
             <thead>
                 <tr>
-                    <th style="width: 6%; text-align: center;">ID</th>
-                    <th style="width: 10%; text-align: center;">CANT.</th>
-                    <th style="width: 48%;">CONCEPTO</th>
-                    @if($show_internal ?? false)
-                        <th style="width: 12%; text-align: right; background-color: #1e293b;">COSTO</th>
-                        <th style="width: 12%; text-align: right; background-color: #1e293b;">UTILIDAD</th>
-                    @endif
-                    <th style="width: 18%; text-align: right;">P. UNITARIO</th>
-                    <th style="width: 18%; text-align: right;">IMPORTE</th>
+                    <th style="width: 8%; text-align: center;">ID</th>
+                    <th style="width: 12%; text-align: center;">CANT.</th>
+                    <th style="width: 50%;">CONCEPTO</th>
+                    <th style="width: 15%; text-align: right;">P. UNITARIO</th>
+                    <th style="width: 15%; text-align: right;">IMPORTE</th>
                 </tr>
             </thead>
             <tbody>
@@ -275,10 +271,6 @@
                             </div>
                         @endif
                     </td>
-                    @if($show_internal ?? false)
-                        <td style="text-align: right; color: #64748b;">${{ number_format($item->precio_costo, 2) }}</td>
-                        <td style="text-align: right; color: #059669;">${{ number_format($item->precio_unitario - $item->precio_costo, 2) }}</td>
-                    @endif
                     <td style="text-align: right;">${{ number_format($item->precio_unitario, 2) }}</td>
                     <td style="text-align: right; font-weight: 800;">${{ number_format($item->subtotal, 2) }}</td>
                 </tr>
@@ -296,18 +288,8 @@
                 </tr>
                 @if($quotation->iva > 0)
                 <tr>
-                    <td style="background-color: #f8fafc; color: #64748b; border-bottom: 1px solid #e2e8f0;">IVA (16%)</td>
+                    <td style="background-color: #f8fafc; color: #64748b; border-bottom: 1px solid #e2e8f0;">IVA</td>
                     <td style="text-align: right; font-weight: 800;">${{ number_format($quotation->iva, 2) }}</td>
-                </tr>
-                @endif
-                @if($show_internal ?? false)
-                <tr>
-                    @php
-                        $totalCosto = $quotation->items->sum(fn($i) => $i->precio_costo * $i->cantidad);
-                        $totalUtilidad = $quotation->subtotal - $totalCosto;
-                    @endphp
-                    <td style="background-color: #ecfdf5; color: #059669; border-bottom: 1px solid #e2e8f0;">Utilidad Total</td>
-                    <td style="text-align: right; font-weight: 800; background-color: #ecfdf5; color: #059669; border-bottom: 1px solid #e2e8f0;">${{ number_format($totalUtilidad, 2) }}</td>
                 </tr>
                 @endif
                 <tr class="grand-total-row">

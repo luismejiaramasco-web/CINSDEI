@@ -49,7 +49,7 @@ class QuotationController extends Controller
     {
         $clients = Client::select('id', 'razon_social', 'rfc')->get();
         $series = Serie::select('id', 'prefijo', 'ultimo_folio')->get();
-        $products = Product::select('id', 'codigo', 'nombre', 'descripcion', 'precio_unitario', 'tax_id')->get();
+        $products = Product::select('id', 'codigo', 'nombre', 'descripcion', 'precio_unitario', 'tax_id', 'sat_clave_prod_serv', 'sat_clave_unidad')->get();
         $taxes = \App\Models\Tax::select('id', 'nombre', 'tasa', 'exento')->get();
 
         return Inertia::render('Quotations/Create', [
@@ -59,10 +59,6 @@ class QuotationController extends Controller
             'taxes' => $taxes,
             'catalogs' => [
                 'monedas' => $this->satService->getMonedas(),
-                'metodos_pago' => $this->satService->getMetodosPago(),
-                'formas_pago' => $this->satService->getFormasPago(),
-                'uso_cfdi' => $this->satService->getUsosCfdi(),
-                'regimenes' => $this->satService->getRegimenes(),
             ]
         ]);
     }
@@ -75,39 +71,7 @@ class QuotationController extends Controller
             $serie = Serie::lockForUpdate()->find($validated['serie_id']);
             $folio = $serie->ultimo_folio + 1;
 
-            $quotationSubtotal = 0;
-            $quotationTaxTotal = 0;
-
-            // 2. Pre-cargar impuestos para evitar N+1
-            $taxIds = collect($validated['items'])->pluck('tax_id')->filter()->unique();
-            $taxes = \App\Models\Tax::whereIn('id', $taxIds)->get()->keyBy('id');
-
-            $itemsToCreate = [];
-            foreach ($validated['items'] as $itemData) {
-                $baseSubtotal = $itemData['cantidad'] * $itemData['precio_unitario'];
-                $discountPercentage = $itemData['discount_percentage'] ?? 0;
-                $discountAmount = $baseSubtotal * ($discountPercentage / 100);
-                $itemSubtotal = $baseSubtotal - $discountAmount;
-                
-                $itemTaxAmount = 0;
-
-                if (!empty($itemData['tax_id'])) {
-                    $tax = $taxes->get($itemData['tax_id']);
-                    if ($tax && !$tax->exento) {
-                        $itemTaxAmount = $itemSubtotal * ($tax->tasa / 100);
-                    }
-                }
-
-                $itemsToCreate[] = array_merge($itemData, [
-                    'discount_amount' => $discountAmount,
-                    'subtotal' => $itemSubtotal,
-                    'tax_amount' => $itemTaxAmount,
-                    'total_con_tax' => $itemSubtotal + $itemTaxAmount
-                ]);
-
-                $quotationSubtotal += $itemSubtotal;
-                $quotationTaxTotal += $itemTaxAmount;
-            }
+            $calc = $this->calculateItems($validated['items']);
 
             $quotation = Quotation::create([
                 'user_id' => Auth::id(),
@@ -117,19 +81,19 @@ class QuotationController extends Controller
                 'moneda' => $validated['moneda'],
                 'tipo_cambio' => $validated['tipo_cambio'],
                 'terminos_pago' => $validated['terminos_pago'] ?? 'Contado',
-                'vendedor' => Auth::user()->name,
+                'vendedor' => Auth::user()?->name ?? 'Sistema',
                 'metodo_pago' => $validated['metodo_pago'] ?? 'PPD',
                 'forma_pago' => $validated['forma_pago'] ?? '99',
-                'incluye_iva' => $quotationTaxTotal > 0,
-                'subtotal' => $quotationSubtotal,
-                'iva' => $quotationTaxTotal,
-                'total' => $quotationSubtotal + $quotationTaxTotal,
+                'incluye_iva' => $calc['iva'] > 0,
+                'subtotal' => $calc['subtotal'],
+                'iva' => $calc['iva'],
+                'total' => $calc['total'],
                 'status' => 'enviado',
-                'notas' => $validated['notas'],
-                'vencimiento' => $validated['vencimiento'],
+                'notas' => $validated['notas'] ?? null,
+                'vencimiento' => $validated['vencimiento'] ?? null,
             ]);
 
-            foreach ($itemsToCreate as $itemData) {
+            foreach ($calc['items'] as $itemData) {
                 $quotation->items()->create($itemData);
             }
 
@@ -143,7 +107,9 @@ class QuotationController extends Controller
             ]);
 
             // Regenerar resumen inteligente en segundo plano
-            GenerateClientAiSummary::dispatch($quotation->client);
+            if ($quotation->client) {
+                GenerateClientAiSummary::dispatch($quotation->client);
+            }
 
             return redirect()->route('quotations.index')->with('success', "Cotización {$serie->prefijo}{$folio} creada.");
         });
@@ -151,11 +117,16 @@ class QuotationController extends Controller
 
     public function edit(Quotation $quotation)
     {
+        if ($quotation->cfdi_status === 'timbrada') {
+            return redirect()->route('quotations.show', $quotation->id)
+                ->with('error', 'No es posible editar una cotización que ya ha sido timbrada ante el SAT.');
+        }
+
         $quotation->load(['items', 'client', 'serie']);
 
         $clients = Client::select('id', 'razon_social', 'rfc')->get();
         $series = Serie::select('id', 'prefijo', 'ultimo_folio')->get();
-        $products = Product::select('id', 'codigo', 'nombre', 'descripcion', 'precio_unitario', 'tax_id')->get();
+        $products = Product::select('id', 'codigo', 'nombre', 'descripcion', 'precio_unitario', 'tax_id', 'sat_clave_prod_serv', 'sat_clave_unidad')->get();
         $taxes = \App\Models\Tax::select('id', 'nombre', 'tasa', 'exento')->get();
 
         return Inertia::render('Quotations/Edit', [
@@ -166,80 +137,40 @@ class QuotationController extends Controller
             'taxes' => $taxes,
             'catalogs' => [
                 'monedas' => $this->satService->getMonedas(),
-                'metodos_pago' => $this->satService->getMetodosPago(),
-                'formas_pago' => $this->satService->getFormasPago(),
-                'uso_cfdi' => $this->satService->getUsosCfdi(),
-                'regimenes' => $this->satService->getRegimenes(),
             ]
         ]);
     }
 
     public function update(UpdateQuotationRequest $request, Quotation $quotation)
     {
+        if ($quotation->cfdi_status === 'timbrada') {
+            return redirect()->route('quotations.show', $quotation->id)
+                ->with('error', 'No es posible modificar una cotización que ya ha sido timbrada ante el SAT.');
+        }
+
         $validated = $request->validated();
 
         return DB::transaction(function () use ($validated, $quotation) {
-            $quotationSubtotal = 0;
-            $quotationTaxTotal = 0;
-
-            // 2. Pre-cargar impuestos para evitar N+1
-            $taxIds = collect($validated['items'])->pluck('tax_id')->filter()->unique();
-            $taxes = \App\Models\Tax::whereIn('id', $taxIds)->get()->keyBy('id');
-
-            $itemsToCreate = [];
-            foreach ($validated['items'] as $itemData) {
-                $baseSubtotal = $itemData['cantidad'] * $itemData['precio_unitario'];
-                $discountPercentage = $itemData['discount_percentage'] ?? 0;
-                $discountAmount = $baseSubtotal * ($discountPercentage / 100);
-                $itemSubtotal = $baseSubtotal - $discountAmount;
-
-                $itemTaxAmount = 0;
-
-                if (!empty($itemData['tax_id'])) {
-                    $tax = $taxes->get($itemData['tax_id']);
-                    if ($tax && !$tax->exento) {
-                        $itemTaxAmount = $itemSubtotal * ($tax->tasa / 100);
-                    }
-                }
-
-                $itemsToCreate[] = [
-                    'product_id' => $itemData['product_id'] ?? null,
-                    'tax_id' => $itemData['tax_id'] ?? null,
-                    'nombre_item' => $itemData['nombre_item'],
-                    'descripcion_item' => $itemData['descripcion_item'],
-                    'cantidad' => $itemData['cantidad'],
-                    'precio_unitario' => $itemData['precio_unitario'],
-                    'discount_percentage' => $discountPercentage,
-                    'discount_amount' => $discountAmount,
-                    'subtotal' => $itemSubtotal,
-                    'tax_amount' => $itemTaxAmount,
-                    'total_con_tax' => $itemSubtotal + $itemTaxAmount
-                ];
-
-                $quotationSubtotal += $itemSubtotal;
-                $quotationTaxTotal += $itemTaxAmount;
-            }
+            $calc = $this->calculateItems($validated['items']);
 
             $quotation->update([
                 'client_id' => $validated['client_id'],
                 'moneda' => $validated['moneda'],
                 'tipo_cambio' => $validated['tipo_cambio'],
                 'terminos_pago' => $validated['terminos_pago'] ?? 'Contado',
-                'subtotal' => $quotationSubtotal,
-                'iva' => $quotationTaxTotal,
-                'total' => $quotationSubtotal + $quotationTaxTotal,
-                'status' => 'enviado', // Asegurar que pase a enviado al actualizar
-                'notas' => $validated['notas'],
-                'vencimiento' => $validated['vencimiento'],
+                'incluye_iva' => $calc['iva'] > 0,
+                'subtotal' => $calc['subtotal'],
+                'iva' => $calc['iva'],
+                'total' => $calc['total'],
+                'notas' => $validated['notas'] ?? null,
+                'vencimiento' => $validated['vencimiento'] ?? null,
             ]);
 
             // Reemplazar partidas
             $quotation->items()->delete();
-            foreach ($itemsToCreate as $itemData) {
+            foreach ($calc['items'] as $itemData) {
                 $quotation->items()->create($itemData);
             }
-
-
 
             return redirect()->route('quotations.index')->with('success', "Cotización actualizada correctamente.");
         });
@@ -256,6 +187,8 @@ class QuotationController extends Controller
 
     public function timbrar(Request $request, Quotation $quotation, \App\Services\CfdiService $cfdiService)
     {
+        $this->authorize('update', $quotation);
+
         $request->validate([
             'uso_cfdi' => 'nullable|string|max:10',
         ]);
@@ -272,6 +205,8 @@ class QuotationController extends Controller
 
     public function downloadXml(Quotation $quotation)
     {
+        $this->authorize('view', $quotation);
+
         if (empty($quotation->xml_path) || !\Illuminate\Support\Facades\Storage::disk('public')->exists($quotation->xml_path)) {
             return redirect()->back()->with('error', 'El archivo XML timbrado no se encuentra disponible.');
         }
@@ -282,6 +217,8 @@ class QuotationController extends Controller
 
     public function viewPdf(Quotation $quotation)
     {
+        $this->authorize('view', $quotation);
+
         $pdf = $this->generatePdf($quotation);
         $prefix = $quotation->cfdi_status === 'timbrada' ? 'Factura' : 'Cotizacion';
         return $pdf->stream("{$prefix}_{$quotation->serie?->prefijo}{$quotation->folio}.pdf");
@@ -289,6 +226,8 @@ class QuotationController extends Controller
 
     public function downloadPdf(Quotation $quotation)
     {
+        $this->authorize('view', $quotation);
+
         $pdf = $this->generatePdf($quotation);
         $prefix = $quotation->cfdi_status === 'timbrada' ? 'Factura' : 'Cotizacion';
         return $pdf->download("{$prefix}_{$quotation->serie?->prefijo}{$quotation->folio}.pdf");
@@ -328,29 +267,41 @@ class QuotationController extends Controller
 
     public function destroy(Quotation $quotation)
     {
+        if ($quotation->cfdi_status === 'timbrada') {
+            return redirect()->route('quotations.index')
+                ->with('error', 'No es posible eliminar una cotización que ya ha sido timbrada ante el SAT.');
+        }
+
         $quotation->delete();
         return redirect()->route('quotations.index')->with('success', 'Cotización eliminada correctamente.');
     }
 
     public function markAsAccepted(Quotation $quotation)
     {
+        $this->authorize('update', $quotation);
+
         $quotation->update(['status' => 'aceptado']);
 
         // Registrar en historial del cliente
+        $prefijo = $quotation->serie?->prefijo ?? '';
         ClientComment::create([
             'client_id' => $quotation->client_id,
             'user_id' => Auth::id(),
-            'content' => "✅ Cotización Aceptada: {$quotation->serie->prefijo}{$quotation->folio} | Monto: $" . number_format($quotation->total, 2) . " {$quotation->moneda}."
+            'content' => "✅ Cotización Aceptada: {$prefijo}{$quotation->folio} | Monto: $" . number_format($quotation->total, 2) . " {$quotation->moneda}."
         ]);
 
         // Regenerar resumen inteligente en segundo plano
-        GenerateClientAiSummary::dispatch($quotation->client);
+        if ($quotation->client) {
+            GenerateClientAiSummary::dispatch($quotation->client);
+        }
 
         return redirect()->route('quotations.index')->with('success', 'Cotización marcada como aceptada.');
     }
 
     public function sendEmail(Request $request, Quotation $quotation)
     {
+        $this->authorize('update', $quotation);
+
         $request->validate([
             'email_to' => 'required|email',
             'email_cc' => 'nullable|email',
@@ -395,7 +346,8 @@ class QuotationController extends Controller
             // Generar el PDF
             $pdf = $this->generatePdf($quotation);
             $pdfData = $pdf->output();
-            $pdfName = "Cotizacion_{$quotation->serie->prefijo}{$quotation->folio}.pdf";
+            $prefijo = $quotation->serie?->prefijo ?? '';
+            $pdfName = "Cotizacion_{$prefijo}{$quotation->folio}.pdf";
 
             // Enviar el correo
             $mail = Mail::to($clientEmail);
@@ -409,12 +361,77 @@ class QuotationController extends Controller
             ClientComment::create([
                 'client_id' => $quotation->client_id,
                 'user_id' => $user->id,
-                'content' => "📧 Cotización Enviada por Correo: {$quotation->serie->prefijo}{$quotation->folio} a {$clientEmail}."
+                'content' => "📧 Cotización Enviada por Correo: {$prefijo}{$quotation->folio} a {$clientEmail}."
             ]);
 
             return back()->with('success', 'Cotización enviada correctamente a ' . $clientEmail);
         } catch (\Exception $e) {
             return back()->with('error', 'Error al enviar el correo: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Calcula importes, descuentos e impuestos redondeados por partida y total,
+     * e inyecta claves SAT desde el producto si están ausentes.
+     */
+    private function calculateItems(array $itemsData): array
+    {
+        $taxIds = collect($itemsData)->pluck('tax_id')->filter()->unique();
+        $taxes = \App\Models\Tax::whereIn('id', $taxIds)->get()->keyBy('id');
+
+        $productIds = collect($itemsData)->pluck('product_id')->filter()->unique();
+        $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
+
+        $itemsToCreate = [];
+        $quotationSubtotal = 0;
+        $quotationTaxTotal = 0;
+
+        foreach ($itemsData as $itemData) {
+            $cantidad = (float) ($itemData['cantidad'] ?? 1);
+            $precioUnitario = (float) ($itemData['precio_unitario'] ?? 0);
+            $baseSubtotal = round($cantidad * $precioUnitario, 2);
+
+            $discountPercentage = (float) ($itemData['discount_percentage'] ?? 0);
+            $discountAmount = round($baseSubtotal * ($discountPercentage / 100), 2);
+            $itemSubtotal = round($baseSubtotal - $discountAmount, 2);
+
+            $itemTaxAmount = 0;
+            if (!empty($itemData['tax_id'])) {
+                $tax = $taxes->get($itemData['tax_id']);
+                if ($tax && !$tax->exento) {
+                    $itemTaxAmount = round($itemSubtotal * ($tax->tasa / 100), 2);
+                }
+            }
+
+            $product = !empty($itemData['product_id']) ? $products->get($itemData['product_id']) : null;
+            $claveProdServ = $itemData['sat_clave_prod_serv'] ?? ($product?->sat_clave_prod_serv ?? null);
+            $claveUnidad = $itemData['sat_clave_unidad'] ?? ($product?->sat_clave_unidad ?? null);
+
+            $itemsToCreate[] = [
+                'product_id' => $itemData['product_id'] ?? null,
+                'tax_id' => $itemData['tax_id'] ?? null,
+                'nombre_item' => $itemData['nombre_item'],
+                'descripcion_item' => $itemData['descripcion_item'] ?? null,
+                'sat_clave_prod_serv' => $claveProdServ,
+                'sat_clave_unidad' => $claveUnidad,
+                'cantidad' => $cantidad,
+                'precio_unitario' => $precioUnitario,
+                'discount_percentage' => $discountPercentage,
+                'discount_amount' => $discountAmount,
+                'subtotal' => $itemSubtotal,
+                'tax_amount' => $itemTaxAmount,
+                'total_con_tax' => round($itemSubtotal + $itemTaxAmount, 2),
+            ];
+
+            $quotationSubtotal += $itemSubtotal;
+            $quotationTaxTotal += $itemTaxAmount;
+        }
+
+        return [
+            'items' => $itemsToCreate,
+            'subtotal' => round($quotationSubtotal, 2),
+            'iva' => round($quotationTaxTotal, 2),
+            'total' => round($quotationSubtotal + $quotationTaxTotal, 2),
+        ];
     }
 }
