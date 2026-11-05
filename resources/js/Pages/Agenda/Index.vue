@@ -30,7 +30,7 @@ const calendarOptions = ref({
     select: handleDateSelect,
     eventClick: handleEventClick,
     eventDrop: handleEventDrop,
-    locale: esLocale, // Completamente en español
+    locale: esLocale,
 });
 
 const fullCalendarRef = ref(null);
@@ -72,8 +72,8 @@ async function fetchEvents(info, successCallback, failureCallback) {
                 client_name: event.client ? event.client.razon_social : null,
                 assigned_name: event.assigned_user ? event.assigned_user.name : null,
             },
-            backgroundColor: '#0091DA',
-            borderColor: '#007bb5'
+            backgroundColor: '#465FFF',
+            borderColor: '#3641F5'
         }));
         successCallback(events);
     } catch (error) {
@@ -86,10 +86,9 @@ function handleDateSelect(selectInfo) {
     let start = selectInfo.start;
     let end = selectInfo.end;
     
-    // Adjust time for all-day selections to start at current time or 9 AM
     if (selectInfo.allDay) {
         start.setHours(9, 0, 0);
-        end = new Date(start.getTime() + 60 * 60 * 1000); // +1 hour
+        end = new Date(start.getTime() + 60 * 60 * 1000);
     }
 
     form.reset();
@@ -196,11 +195,7 @@ function refreshCalendar() {
 async function generateRoute() {
     try {
         isLoadingRoute.value = true;
-        // Obtenemos la fecha actual del calendario (si no está montado, usamos hoy)
-        const calendarEl = document.querySelector('.fc');
         let dateStr = new Date().toISOString().slice(0, 10);
-        
-        // Consultar backend
         const response = await axios.get('/agenda/route', { params: { date: dateStr } });
         const stops = response.data;
         
@@ -234,92 +229,94 @@ async function generateRoute() {
 function closeRouteModal() {
     isRouteModalOpen.value = false;
 }
-
-
 </script>
 
 <template>
     <Head title="Agenda y Calendario" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <div class="flex justify-between items-center">
-                <h2 class="font-semibold text-xl text-slate-800 leading-tight">Agenda y Calendario</h2>
-                <button @click="generateRoute" class="inline-flex items-center px-4 py-2 bg-[#84BD00] border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-[#6fa000] focus:bg-[#6fa000] active:bg-[#6fa000] focus:outline-none focus:ring-2 focus:ring-[#84BD00] focus:ring-offset-2 transition ease-in-out duration-150">
-                    <svg v-if="isLoadingRoute" class="animate-spin -ml-1 mr-3 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    <span v-else class="mr-2">📍</span>
-                    Ruta del Día
-                </button>
-            </div>
-        </template>
-
-        <div class="py-12">
-            <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-                <div class="bg-white overflow-hidden shadow-sm sm:rounded-xl">
-                    <div class="p-6 bg-white border-b border-gray-200">
-                        <FullCalendar ref="fullCalendarRef" :options="calendarOptions" />
-                    </div>
+        <div class="space-y-6">
+            <!-- Header TailAdmin -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Agenda y Calendario</h1>
+                    <p class="text-sm text-gray-500 mt-1">Organiza tus citas, visitas y genera el itinerario del día.</p>
                 </div>
+                <div class="flex items-center gap-3">
+                    <button @click="generateRoute" class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#12B76A] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#0e9a59] transition-colors">
+                        <svg v-if="isLoadingRoute" class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <svg v-else class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        Ruta del Día
+                    </button>
+                </div>
+            </div>
+
+            <!-- Calendar Card TailAdmin -->
+            <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
+                <FullCalendar ref="fullCalendarRef" :options="calendarOptions" />
             </div>
         </div>
 
         <!-- Modal for Create/Edit/View Event -->
-        <div v-if="isModalOpen" class="fixed z-10 inset-0 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-            <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" @click="closeModal"></div>
+        <div v-if="isModalOpen" class="fixed z-50 inset-0 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity" aria-hidden="true" @click="closeModal"></div>
                 <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-theme-lg border border-gray-200 transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
                     <form @submit.prevent="submit">
-                        <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                            <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">
+                        <div class="p-6">
+                            <h3 class="text-lg font-semibold text-gray-800" id="modal-title">
                                 {{ isEditing ? 'Ver / Editar Cita' : 'Nueva Cita' }}
                             </h3>
                             <div class="mt-4 space-y-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700">Título</label>
-                                    <input type="text" v-model="form.title" class="mt-1 focus:ring-[#0091DA] focus:border-[#0091DA] block w-full shadow-sm sm:text-sm border-gray-300 rounded-md" required>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Título</label>
+                                    <input type="text" v-model="form.title" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700">Descripción (Opcional)</label>
-                                    <textarea v-model="form.description" rows="3" class="mt-1 focus:ring-[#0091DA] focus:border-[#0091DA] block w-full shadow-sm sm:text-sm border-gray-300 rounded-md"></textarea>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Descripción (Opcional)</label>
+                                    <textarea v-model="form.description" rows="3" class="w-full rounded-lg border border-gray-300 bg-transparent p-3 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10"></textarea>
                                 </div>
-                                <div class="grid grid-cols-2 gap-4">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label class="block text-sm font-medium text-gray-700">Inicio</label>
-                                        <input type="datetime-local" v-model="form.start_time" class="mt-1 focus:ring-[#0091DA] focus:border-[#0091DA] block w-full shadow-sm sm:text-sm border-gray-300 rounded-md" required>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Inicio</label>
+                                        <input type="datetime-local" v-model="form.start_time" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required>
                                     </div>
                                     <div>
-                                        <label class="block text-sm font-medium text-gray-700">Fin</label>
-                                        <input type="datetime-local" v-model="form.end_time" class="mt-1 focus:ring-[#0091DA] focus:border-[#0091DA] block w-full shadow-sm sm:text-sm border-gray-300 rounded-md" required>
+                                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Fin</label>
+                                        <input type="datetime-local" v-model="form.end_time" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required>
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700">Cliente Asociado (Opcional)</label>
-                                    <select v-model="form.client_id" class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-[#0091DA] focus:border-[#0091DA] sm:text-sm">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Cliente Asociado (Opcional)</label>
+                                    <select v-model="form.client_id" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10">
                                         <option value="">Ninguno</option>
                                         <option v-for="client in clients" :key="client.id" :value="client.id">{{ client.name }}</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700">Asignar a otro usuario (Opcional)</label>
-                                    <select v-model="form.assigned_user_id" class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-[#0091DA] focus:border-[#0091DA] sm:text-sm">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Asignar a otro usuario (Opcional)</label>
+                                    <select v-model="form.assigned_user_id" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10">
                                         <option value="">Solo yo</option>
                                         <option v-for="user in users" :key="user.id" :value="user.id">{{ user.name }}</option>
                                     </select>
                                 </div>
                             </div>
                         </div>
-                        <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                            <button type="submit" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-[#0091DA] text-base font-medium text-white hover:bg-[#007bb5] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#0091DA] sm:ml-3 sm:w-auto sm:text-sm" :disabled="form.processing">
-                                Guardar
+                        <div class="bg-gray-50/75 border-t border-gray-100 px-6 py-4 flex flex-col sm:flex-row-reverse gap-3">
+                            <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5]" :disabled="form.processing">
+                                Guardar Cita
                             </button>
-                            <button v-if="isEditing" type="button" @click="deleteEvent" class="mt-3 w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                            <button v-if="isEditing" type="button" @click="deleteEvent" class="inline-flex items-center justify-center rounded-lg bg-[#F04438] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-red-700">
                                 Eliminar
                             </button>
-                            <button type="button" @click="closeModal" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#0091DA] sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                            <button type="button" @click="closeModal" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
                                 Cancelar
                             </button>
                         </div>
@@ -329,30 +326,33 @@ function closeRouteModal() {
         </div>
 
         <!-- Route Modal -->
-        <div v-if="isRouteModalOpen" class="fixed z-10 inset-0 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-            <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true" @click="closeRouteModal"></div>
+        <div v-if="isRouteModalOpen" class="fixed z-50 inset-0 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity" aria-hidden="true" @click="closeRouteModal"></div>
                 <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-                    <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
-                        <div class="sm:flex sm:items-start">
-                            <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-blue-100 sm:mx-0 sm:h-10 sm:w-10">
-                                📍
+                <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-theme-lg border border-gray-200 transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                    <div class="p-6">
+                        <div class="flex items-start gap-4">
+                            <div class="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-[#ECF3FF] text-[#465FFF]">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
                             </div>
-                            <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
-                                <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">
+                            <div class="flex-1">
+                                <h3 class="text-lg font-semibold text-gray-800" id="modal-title">
                                     Itinerario de Hoy
                                 </h3>
                                 <div class="mt-4">
                                     <div v-if="routeStops.length === 0" class="text-sm text-gray-500">
                                         No hay citas con dirección asignada para el día de hoy.
                                     </div>
-                                    <ul v-else class="divide-y divide-gray-200">
-                                        <li v-for="(stop, index) in routeStops" :key="stop.id" class="py-4 flex">
-                                            <div class="ml-3">
-                                                <p class="text-sm font-medium text-gray-900">{{ index + 1 }}. {{ stop.time }} - {{ stop.client_name }}</p>
-                                                <p class="text-sm text-gray-500">{{ stop.address }}</p>
-                                                <p class="text-xs text-indigo-600 font-semibold">{{ stop.title }}</p>
+                                    <ul v-else class="divide-y divide-gray-100">
+                                        <li v-for="(stop, index) in routeStops" :key="stop.id" class="py-3 flex">
+                                            <div>
+                                                <p class="text-sm font-semibold text-gray-800">{{ index + 1 }}. {{ stop.time }} - {{ stop.client_name }}</p>
+                                                <p class="text-xs text-gray-500">{{ stop.address }}</p>
+                                                <p class="text-xs text-[#465FFF] font-medium mt-0.5">{{ stop.title }}</p>
                                             </div>
                                         </li>
                                     </ul>
@@ -360,11 +360,11 @@ function closeRouteModal() {
                             </div>
                         </div>
                     </div>
-                    <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                        <a v-if="mapsUrl" :href="mapsUrl" target="_blank" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-[#84BD00] text-base font-medium text-white hover:bg-[#6fa000] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#84BD00] sm:ml-3 sm:w-auto sm:text-sm">
+                    <div class="bg-gray-50/75 border-t border-gray-100 px-6 py-4 flex flex-col sm:flex-row-reverse gap-3">
+                        <a v-if="mapsUrl" :href="mapsUrl" target="_blank" class="inline-flex items-center justify-center rounded-lg bg-[#12B76A] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#0e9a59]">
                             Abrir en Google Maps
                         </a>
-                        <button type="button" @click="closeRouteModal" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">
+                        <button type="button" @click="closeRouteModal" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
                             Cerrar
                         </button>
                     </div>
@@ -375,19 +375,43 @@ function closeRouteModal() {
 </template>
 
 <style>
-/* Custom FullCalendar overrides for Tailwind aesthetic using AgendaSipNet blue */
+/* TailAdmin FullCalendar Overrides */
 .fc .fc-button-primary {
-    background-color: #0091DA !important;
-    border-color: #007bb5 !important;
+    background-color: #465FFF !important;
+    border-color: #465FFF !important;
+    border-radius: 0.5rem !important;
+    font-weight: 500 !important;
+    font-size: 0.875rem !important;
+    padding: 0.5rem 0.875rem !important;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+}
+.fc .fc-button-primary:not(:disabled):hover {
+    background-color: #3641F5 !important;
+    border-color: #3641F5 !important;
 }
 .fc .fc-button-primary:not(:disabled):active,
 .fc .fc-button-primary:not(:disabled).fc-button-active {
-    background-color: #007bb5 !important;
-    border-color: #00608e !important;
+    background-color: #3641F5 !important;
+    border-color: #3641F5 !important;
+}
+.fc-theme-standard th {
+    background-color: #F9FAFB !important;
+    border-color: #E5E7EB !important;
+    padding: 0.75rem 0.5rem !important;
+    font-weight: 600 !important;
+    font-size: 0.75rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    color: #6B7280 !important;
+}
+.fc-theme-standard td, .fc-theme-standard .fc-scrollgrid {
+    border-color: #E5E7EB !important;
 }
 .fc-event {
     cursor: pointer;
-    border-radius: 4px;
-    padding: 2px 4px;
+    border-radius: 0.375rem !important;
+    padding: 2px 6px !important;
+    font-size: 0.75rem !important;
+    font-weight: 500 !important;
 }
 </style>

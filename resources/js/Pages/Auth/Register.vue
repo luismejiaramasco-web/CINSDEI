@@ -2,7 +2,6 @@
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
-import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 
@@ -22,92 +21,90 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Register" />
+        <Head title="Crear Cuenta" />
 
-        <form @submit.prevent="submit">
-            <div>
-                <InputLabel for="name" value="Name" />
-
-                <TextInput
-                    id="name"
-                    type="text"
-                    class="mt-1 block w-full"
-                    v-model="form.name"
-                    required
-                    autofocus
-                    autocomplete="name"
-                />
-
-                <InputError class="mt-2" :message="form.errors.name" />
+        <div class="w-full max-w-md mx-auto">
+            <div class="mb-6 sm:mb-8">
+                <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Crear Cuenta</h1>
+                <p class="text-sm text-gray-500 mt-2">
+                    Ingresa tus datos para registrar una cuenta en AgendaSIPNET.
+                </p>
             </div>
 
-            <div class="mt-4">
-                <InputLabel for="email" value="Email" />
+            <form @submit.prevent="submit" class="space-y-4">
+                <div>
+                    <InputLabel for="name" value="Nombre Completo" class="mb-1.5" />
+                    <TextInput
+                        id="name"
+                        type="text"
+                        class="w-full"
+                        v-model="form.name"
+                        required
+                        autofocus
+                        autocomplete="name"
+                        placeholder="Juan Pérez"
+                    />
+                    <InputError class="mt-1" :message="form.errors.name" />
+                </div>
 
-                <TextInput
-                    id="email"
-                    type="email"
-                    class="mt-1 block w-full"
-                    v-model="form.email"
-                    required
-                    autocomplete="username"
-                />
+                <div>
+                    <InputLabel for="email" value="Correo Electrónico" class="mb-1.5" />
+                    <TextInput
+                        id="email"
+                        type="email"
+                        class="w-full"
+                        v-model="form.email"
+                        required
+                        autocomplete="username"
+                        placeholder="tu@correo.com"
+                    />
+                    <InputError class="mt-1" :message="form.errors.email" />
+                </div>
 
-                <InputError class="mt-2" :message="form.errors.email" />
-            </div>
+                <div>
+                    <InputLabel for="password" value="Contraseña" class="mb-1.5" />
+                    <TextInput
+                        id="password"
+                        type="password"
+                        class="w-full"
+                        v-model="form.password"
+                        required
+                        autocomplete="new-password"
+                    />
+                    <InputError class="mt-1" :message="form.errors.password" />
+                </div>
 
-            <div class="mt-4">
-                <InputLabel for="password" value="Password" />
+                <div>
+                    <InputLabel for="password_confirmation" value="Confirmar Contraseña" class="mb-1.5" />
+                    <TextInput
+                        id="password_confirmation"
+                        type="password"
+                        class="w-full"
+                        v-model="form.password_confirmation"
+                        required
+                        autocomplete="new-password"
+                    />
+                    <InputError class="mt-1" :message="form.errors.password_confirmation" />
+                </div>
 
-                <TextInput
-                    id="password"
-                    type="password"
-                    class="mt-1 block w-full"
-                    v-model="form.password"
-                    required
-                    autocomplete="new-password"
-                />
+                <div class="pt-2">
+                    <button
+                        type="submit"
+                        :disabled="form.processing"
+                        class="w-full inline-flex items-center justify-center rounded-lg bg-[#465FFF] py-3 px-5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50 transition-colors"
+                    >
+                        <span v-if="form.processing">Registrando...</span>
+                        <span v-else>Crear Cuenta</span>
+                    </button>
+                </div>
 
-                <InputError class="mt-2" :message="form.errors.password" />
-            </div>
-
-            <div class="mt-4">
-                <InputLabel
-                    for="password_confirmation"
-                    value="Confirm Password"
-                />
-
-                <TextInput
-                    id="password_confirmation"
-                    type="password"
-                    class="mt-1 block w-full"
-                    v-model="form.password_confirmation"
-                    required
-                    autocomplete="new-password"
-                />
-
-                <InputError
-                    class="mt-2"
-                    :message="form.errors.password_confirmation"
-                />
-            </div>
-
-            <div class="mt-4 flex items-center justify-end">
-                <Link
-                    :href="route('login')"
-                    class="rounded-md text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
-                >
-                    Already registered?
-                </Link>
-
-                <PrimaryButton
-                    class="ms-4"
-                    :class="{ 'opacity-25': form.processing }"
-                    :disabled="form.processing"
-                >
-                    Register
-                </PrimaryButton>
-            </div>
-        </form>
+                <div class="text-center pt-2">
+                    <span class="text-xs text-gray-500">¿Ya tienes cuenta? </span>
+                    <Link :href="route('login')" class="text-xs font-semibold text-[#465FFF] hover:text-[#3641F5]">
+                        Inicia Sesión
+                    </Link>
+                </div>
+            </form>
+        </div>
     </GuestLayout>
 </template>

@@ -44,44 +44,29 @@ const getRoleLabel = (role) => {
     <Head title="Gestión de Equipo" />
 
     <AuthenticatedLayout>
-        <div class="min-h-screen py-6 px-4 sm:px-6 lg:px-8 bg-gray-100 flex justify-center text-left font-sans transition-colors duration-300">
-            <div class="w-full max-w-[1400px] flex flex-col gap-6">
-                
-                <!-- HEADER DE SECCIÓN -->
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 animate-fade-in group">
-                    <div class="flex items-center gap-4">
-                        <div class="bg-white p-3 rounded-2xl shadow-sm border border-gray-200 group-hover:shadow-md transition-all">
-                            <svg class="w-6 h-6 text-[#0091DA]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
-                        </div>
-                        <div>
-                            <h1 class="text-2xl font-black text-gray-900 tracking-tight">Gestión de Equipo</h1>
-                            <p class="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-0.5 flex items-center gap-2">
-                                <span class="w-2 h-2 bg-[#84BD00] rounded-full animate-pulse"></span>
-                                Administración de Usuarios y Accesos
-                            </p>
-                        </div>
-                    </div>
-                    
-                    <div class="flex items-center gap-3 w-full sm:w-auto">
-                        <div class="relative flex-1 sm:w-64">
-                            <input v-model="search" type="text" placeholder="Buscar por nombre o correo..." 
-                                   class="w-full bg-white border-gray-300 rounded-xl px-4 py-2.5 text-xs font-bold text-gray-700 focus:ring-[#0091DA] focus:border-[#0091DA] shadow-sm transition-all" />
-                            <svg class="w-4 h-4 absolute right-4 top-1/2 -translate-y-1/2 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-                        </div>
-                        <Link :href="route('users.create')">
-                            <AppButton variant="primary" class="shadow-xl shadow-blue-500/20 py-3 px-8 text-[10px] font-black uppercase tracking-widest transition-all bg-[#0091DA]">
-                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>
-                                Nuevo Usuario
-                            </AppButton>
-                        </Link>
-                    </div>
+        <div class="space-y-6">
+            <!-- HEADER TAILADMIN -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Gestión de Equipo</h1>
+                    <p class="text-sm text-gray-500 mt-1">Administración de usuarios y accesos a la plataforma</p>
                 </div>
+                
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <div class="relative flex-1 sm:w-64">
+                        <input v-model="search" type="text" placeholder="Buscar colaborador..." 
+                               class="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-sm text-gray-800 focus:ring-3 focus:ring-[#465FFF]/10 focus:border-[#465FFF] shadow-theme-xs outline-none transition-all placeholder:text-gray-400" />
+                    </div>
+                    <AppButton :href="route('users.create')" variant="primary">
+                        <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>
+                        Nuevo Usuario
+                    </AppButton>
+                </div>
+            </div>
 
-                <!-- TABLA DE USUARIOS -->
-                <div class="bg-white rounded-2xl shadow-xl border border-gray-300 overflow-hidden relative animate-fade-in" style="animation-delay: 0.1s;">
-                    <div class="h-2 w-full bg-gradient-to-r from-[#0091DA] via-[#84BD00] to-[#FFC20E]"></div>
-                    
-                    <div class="overflow-x-auto">
+            <!-- TABLA TAILADMIN -->
+            <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
+                <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-gray-200">
@@ -171,7 +156,6 @@ const getRoleLabel = (role) => {
                     </p>
                 </div>
             </div>
-        </div>
     </AuthenticatedLayout>
 </template>
 

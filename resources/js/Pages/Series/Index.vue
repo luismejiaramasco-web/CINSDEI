@@ -62,34 +62,23 @@ const deleteSerie = (id) => {
     <Head title="Series y Folios" />
 
     <AuthenticatedLayout>
-        <div class="min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans">
-            <div class="max-w-7xl mx-auto flex flex-col gap-8">
-                
-                <!-- HEADER ESTILO PREMIUM -->
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 animate-fade-in">
-                    <div>
-                        <h2 class="text-xl sm:text-2xl font-black text-slate-950  tracking-tight flex items-center gap-3 transition-colors uppercase">
-                             <div class="w-2 h-8 bg-red-600 rounded-full shadow-[0_0_10px_rgba(227,6,19,0.3)]"></div>
-                             GESTIÓN DE SERIES Y FOLIOS
-                        </h2>
-                        <p class="text-[10px] font-black text-slate-500  mt-1 uppercase tracking-widest ml-5 transition-colors">
-                            Control de numeración para documentos fiscales y comerciales
-                        </p>
-                    </div>
-                    
-                    <AppButton @click="openModal()" variant="danger" class="w-full sm:w-auto shadow-sm hover:shadow-md py-2 px-6 text-xs font-black uppercase tracking-widest transition-all">
-                        <div class="bg-white/20 rounded mr-2 px-1 py-0.5">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M12 4v16m8-8H4"></path></svg>
-                        </div>
-                        Nueva Serie
-                    </AppButton>
+        <div class="space-y-6">
+            <!-- HEADER TAILADMIN -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Gestión de Series y Folios</h1>
+                    <p class="text-sm text-gray-500 mt-1">Control de numeración para documentos fiscales y comerciales</p>
                 </div>
+                
+                <AppButton @click="openModal()" variant="primary">
+                    <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    Nueva Serie
+                </AppButton>
+            </div>
 
-                <!-- TABLA ESTILO PREMIUM -->
-                <div class="bg-white  rounded-2xl shadow-sm border border-slate-200  overflow-hidden animate-fade-in flex flex-col transition-all" style="animation-delay: 0.1s;">
-                    <div class="h-1.5 w-full bg-gradient-to-r from-[#0091DA] via-slate-700 to-[#0091DA]  opacity-80"></div>
-
-                    <div class="overflow-x-auto">
+            <!-- TABLA TAILADMIN -->
+            <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
+                <div class="overflow-x-auto">
                         <table class="w-full text-left whitespace-nowrap">
                             <thead class="bg-slate-50  text-slate-500  text-[10px] uppercase font-black tracking-widest border-b border-slate-200  transition-colors">
                                 <tr>
@@ -129,7 +118,6 @@ const deleteSerie = (id) => {
                     </div>
                 </div>
             </div>
-        </div>
 
         <!-- MODAL -->
         <AppModal 

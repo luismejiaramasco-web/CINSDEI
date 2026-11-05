@@ -39,6 +39,7 @@ const submit = () => {
 };
 
 const logoPreview = ref(null);
+const logoError = ref(false);
 const onLogoChange = (e) => {
     const file = e.target.files[0];
     if (file) {
@@ -66,21 +67,21 @@ const onKeyChange = (e) => {
     <Head title="Configuración de Empresa" />
 
     <AuthenticatedLayout>
-        <template #header>
-            <h2 class="font-black text-xl text-gray-800 leading-tight tracking-widest">Configuración de Empresa</h2>
-        </template>
+        <div class="space-y-6">
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Configuración de Empresa</h1>
+                <p class="text-sm text-gray-500 mt-1">Datos fiscales, logo institucional y credenciales de timbrado</p>
+            </div>
 
-        <div class="py-12">
-            <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
-                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg border border-gray-100 p-8">
-                    <form @submit.prevent="submit" class="space-y-6">
+            <div class="rounded-2xl border border-gray-200 bg-white p-6 sm:p-8 shadow-theme-xs">
+                <form @submit.prevent="submit" class="space-y-6">
                         
                         <!-- LOGO SECTION -->
                         <div class="flex items-center gap-8 border-b border-gray-100 pb-8">
                             <div class="shrink-0">
                                 <div class="h-32 w-32 rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden relative group">
                                     <img v-if="logoPreview" :src="logoPreview" class="h-full w-full object-contain" />
-                                    <img v-else-if="company?.logo_path" :src="'/storage/' + company.logo_path" class="h-full w-full object-contain" />
+                                    <img v-else-if="company?.logo_path && !logoError" :src="'/storage/' + company.logo_path" @error="logoError = true" class="h-full w-full object-contain" />
                                     <svg v-else class="h-12 w-12 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor font-thin">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                     </svg>
@@ -187,6 +188,5 @@ const onKeyChange = (e) => {
                     </form>
                 </div>
             </div>
-        </div>
     </AuthenticatedLayout>
 </template>

@@ -27,32 +27,23 @@ const getBadgeColor = (tipo) => {
     <Head title="Catálogo Maestro de Items" />
 
     <AuthenticatedLayout>
-        <div class="py-6 px-4 sm:px-6 lg:px-8 bg-slate-50 flex justify-center text-left font-sans transition-colors duration-300">
-            <div class="w-full max-w-[1400px] flex flex-col gap-6">
-                
-                <!-- HEADER PREMIUM -->
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 animate-fade-in">
-                    <div>
-                        <div class="flex items-center gap-3">
-                            <div class="w-1.5 h-10 bg-red-600 rounded-full shadow-[0_0_12px_rgba(227,6,19,0.3)]"></div>
-                            <div>
-                                <h1 class="text-2xl font-black text-gray-900 tracking-tight">Catálogo de Productos y Servicios</h1>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <Link :href="route('products.create')" class="w-full sm:w-auto">
-                        <AppButton variant="primary" class="w-full sm:w-auto shadow-xl shadow-blue-500/20 py-3 px-8 text-[10px] font-black uppercase tracking-widest transition-all bg-[#0091DA]">
-                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
-                            Alta de Registro
-                        </AppButton>
-                    </Link>
+        <div class="space-y-6">
+            <!-- HEADER TAILADMIN -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Catálogo de Productos y Servicios</h1>
+                    <p class="text-sm text-gray-500 mt-1">Administración y control maestro de items</p>
                 </div>
+                
+                <AppButton :href="route('products.create')" variant="primary">
+                    <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    Alta de Registro
+                </AppButton>
+            </div>
 
-                <!-- CONTENEDOR DE TABLA -->
-                <div class="bg-white rounded-2xl shadow-xl border border-gray-300 overflow-hidden relative animate-fade-in" style="animation-delay: 0.1s;">
-                    <div class="h-2 w-full bg-gradient-to-r from-[#0091DA] via-[#E30613] to-[#84BD00]"></div>
-                                    <div>
+            <!-- CONTENEDOR DE TABLA -->
+            <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
+                <div>
                         <!-- DESKTOP TABLE -->
                         <div class="hidden md:block overflow-x-auto">
                             <table class="w-full text-left whitespace-nowrap">
@@ -191,7 +182,6 @@ const getBadgeColor = (tipo) => {
                     </div>
                 </div>
             </div>
-        </div>
 
         <!-- FLOATING ACTION BUTTON (MOBILE) -->
         <Link 

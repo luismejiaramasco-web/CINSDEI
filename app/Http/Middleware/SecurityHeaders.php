@@ -18,9 +18,9 @@ class SecurityHeaders
         $response = $next($request);
 
         // 1. Content Security Policy (CSP)
-        // Incluimos Google Fonts y servicios de IA comunes
-        $scriptSrc = "'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com";
-        $connectSrc = "'self' https://api.openai.com https://generativelanguage.googleapis.com https://fonts.googleapis.com https://fonts.gstatic.com";
+        // Incluimos Google Fonts, Cloudflare Analytics y servicios de IA comunes
+        $scriptSrc = "'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com https://static.cloudflareinsights.com";
+        $connectSrc = "'self' https://api.openai.com https://generativelanguage.googleapis.com https://fonts.googleapis.com https://fonts.gstatic.com https://cloudflareinsights.com";
 
         // SOPORTE PARA VITE EN DESARROLLO LOCAL
         if (config('app.env') === 'local') {
