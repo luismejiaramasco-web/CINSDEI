@@ -2,90 +2,158 @@
 @tailwind components;
 @tailwind utilities;
 
-/* === Base Global === */
+/* === Base Global TailAdmin === */
 html, body { 
-    /* Eliminamos height 100% para permitir scroll natural */ 
+    /* Scroll natural */ 
 }
 
 body {
     margin: 0;
     font-family: 'Inter', sans-serif;
-    /* Fondo base claro para el modo light */
-    @apply bg-gray-50 text-gray-900; 
+    @apply bg-[#F1F5F9] text-[#1C2434]; 
 }
 
-h1, h2, h3 { @apply font-bold text-gray-800; }
+h1, h2, h3, h4, h5, h6 { 
+    @apply font-bold text-[#1C2434]; 
+}
 
 @layer components {
 
-    /* --- TARJETA CLÁSICA SÓLIDA --- */
+    /* --- TARJETA TAILADMIN --- */
     .card {
-        @apply w-full h-auto bg-white rounded-xl border border-gray-100 shadow-md transition-all duration-300;
+        @apply w-full h-auto bg-white rounded-md border border-[#E2E8F0] shadow-sm transition-all duration-200;
     }
     .card:hover {
-        @apply shadow-lg;
+        @apply shadow-md;
     }
 
-    /* --- INPUTS --- */
+    /* --- INPUTS TAILADMIN --- */
     .input {
-        @apply block w-full px-4 py-3 rounded-lg border transition-all duration-200 shadow-sm;
-        @apply bg-white border-gray-300 text-gray-900;
+        @apply block w-full px-4 py-2.5 rounded-md border border-[#E2E8F0] bg-white text-[#1C2434] text-sm transition-all duration-200 shadow-sm outline-none;
     }
 
     .input:focus {
-        @apply border-blue-500;
-        box-shadow: 0 0 0 4px rgba(0, 145, 218, 0.15);
+        @apply border-[#3C50E0];
+        box-shadow: 0 0 0 3px rgba(60, 80, 224, 0.15);
         outline: none;
     }
     
-    .input::placeholder { @apply text-gray-400; }
+    .input::placeholder { @apply text-[#8A99AD]; }
 
-    /* --- BOTONES --- */
+    /* --- BOTONES TAILADMIN --- */
     .btn {
-        @apply px-6 py-3 rounded-lg font-bold text-sm shadow-sm transition-all duration-300 uppercase tracking-wider relative overflow-hidden;
-        background-color: #E30613;
-        color: white;
+        @apply inline-flex items-center justify-center px-6 py-2.5 rounded-md font-medium text-sm shadow-sm transition-all duration-200 text-white cursor-pointer;
+        background-color: #3C50E0;
         border: 1px solid transparent;
     }
 
     .btn:hover {
-        background: linear-gradient(to right, #E30613, #ff3333);
-        box-shadow: 0 8px 20px -5px rgba(227, 6, 19, 0.5); 
+        background-color: #3044D6;
+        box-shadow: 0 4px 12px -2px rgba(60, 80, 224, 0.35);
         transform: translateY(-1px);
     }
     
     .btn:active {
         transform: translateY(0px);
-        box-shadow: 0 4px 10px -5px rgba(227, 6, 19, 0.5);
+        box-shadow: 0 2px 6px -2px rgba(60, 80, 224, 0.35);
     }
 
-    /* --- ETIQUETAS --- */
-    .label { @apply block text-sm font-bold text-gray-700 mb-1.5 ml-1 uppercase tracking-tight; }
+    /* --- ETIQUETAS TAILADMIN --- */
+    .label { 
+        @apply block text-xs font-semibold text-[#1C2434] mb-2 uppercase tracking-wider; 
+    }
 
-    /* --- TABLAS --- */
-    .table-container { @apply overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm; }
+    /* --- TABLAS TAILADMIN --- */
+    .table-container { 
+        @apply overflow-hidden rounded-md border border-[#E2E8F0] bg-white shadow-sm; 
+    }
     
-    table { @apply w-full text-left border-collapse; }
+    table { 
+        @apply w-full text-left border-collapse; 
+    }
     
-    thead { @apply bg-gray-50 text-gray-500 text-[10px] uppercase font-black tracking-widest border-b border-gray-200; }
+    thead { 
+        @apply bg-[#F7F9FC] text-[#64748B] text-xs uppercase font-semibold tracking-wider border-b border-[#E2E8F0]; 
+    }
     
-    th { @apply px-6 py-4; }
+    th { 
+        @apply px-5 py-3.5 font-semibold text-[#64748B]; 
+    }
     
-    tbody tr { @apply border-b border-gray-100 last:border-0 hover:bg-gray-50 transition-colors; }
+    tbody tr { 
+        @apply border-b border-[#EEEEEE] last:border-0 hover:bg-[#F7F9FC]/70 transition-colors; 
+    }
     
-    td { @apply px-6 py-4 text-gray-700; }
+    td { 
+        @apply px-5 py-4 text-sm text-[#1C2434]; 
+    }
 }
 
-/* === Scrollbars === */
+/* === MAPEO DE COLORES TAILADMIN PARA CLASES PREEXISTENTES === */
+[class*="bg-[#0091DA]"], [class*="bg-[#007BB8]"], [class*="bg-[#007bb8]"], [class*="bg-[#007bb5]"] {
+    background-color: #3C50E0 !important;
+}
+[class*="hover:bg-[#007BB8]"]:hover, [class*="hover:bg-[#0091DA]"]:hover {
+    background-color: #3044D6 !important;
+}
+[class*="text-[#0091DA]"], [class*="text-[#007bb8]"] {
+    color: #3C50E0 !important;
+}
+[class*="border-[#0091DA]"] {
+    border-color: #3C50E0 !important;
+}
+[class*="focus:border-[#0091DA]"]:focus {
+    border-color: #3C50E0 !important;
+}
+
+[class*="bg-[#E30613]"], [class*="bg-[#C20510]"], [class*="bg-[#c40510]"] {
+    background-color: #D34053 !important;
+}
+[class*="hover:bg-[#C20510]"]:hover, [class*="hover:bg-[#E30613]"]:hover {
+    background-color: #B93243 !important;
+}
+[class*="text-[#E30613]"] {
+    color: #D34053 !important;
+}
+[class*="border-[#E30613]"] {
+    border-color: #D34053 !important;
+}
+
+[class*="bg-[#84BD00]"], [class*="bg-[#6D9B00]"], [class*="bg-[#6fa000]"] {
+    background-color: #219653 !important;
+}
+[class*="hover:bg-[#6D9B00]"]:hover, [class*="hover:bg-[#84BD00]"]:hover {
+    background-color: #1A7943 !important;
+}
+[class*="text-[#84BD00]"] {
+    color: #219653 !important;
+}
+
+[class*="bg-[#FFC20E]"], [class*="bg-[#E5AF0D]"] {
+    background-color: #FFA70B !important;
+}
+[class*="hover:bg-[#E5AF0D]"]:hover, [class*="hover:bg-[#FFC20E]"]:hover {
+    background-color: #E09207 !important;
+}
+[class*="text-[#FFC20E]"] {
+    color: #FFA70B !important;
+}
+
+/* === Scrollbars TailAdmin === */
 ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-    @apply bg-transparent;
+    background: #F1F5F9;
 }
 
 ::-webkit-scrollbar-thumb {
-    @apply bg-gray-300 rounded-full hover:bg-gray-400 transition-colors;
+    background: #CBD5E1;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #94A3B8;
 }

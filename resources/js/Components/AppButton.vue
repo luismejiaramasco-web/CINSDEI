@@ -31,14 +31,14 @@ const props = defineProps({
 });
 
 const variantClasses = computed(() => {
-    const baseClasses = "flex items-center justify-center px-6 py-3 rounded-xl font-bold text-sm transition-all duration-300 transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed gap-2";
+    const baseClasses = "inline-flex items-center justify-center px-5 py-2.5 rounded-md font-medium text-sm transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed gap-2 select-none shadow-sm";
     
     const variants = {
-        primary: "bg-[#0091DA] hover:bg-[#007BB8] text-white shadow-lg shadow-blue-500/20",
-        secondary: "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200",
-        danger: "bg-[#E30613] hover:bg-[#C20510] text-white shadow-lg shadow-red-500/20",
-        success: "bg-[#84BD00] hover:bg-[#6D9B00] text-white shadow-lg shadow-green-500/20",
-        warning: "bg-[#FFC20E] hover:bg-[#E5AF0D] text-white shadow-lg shadow-yellow-500/20",
+        primary: "bg-[#3C50E0] hover:bg-[#3044D6] text-white hover:shadow-md",
+        secondary: "bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#1C2434] border border-[#E2E8F0]",
+        danger: "bg-[#D34053] hover:bg-[#B93243] text-white hover:shadow-md",
+        success: "bg-[#219653] hover:bg-[#1A7943] text-white hover:shadow-md",
+        warning: "bg-[#FFA70B] hover:bg-[#E09207] text-white hover:shadow-md",
     };
 
     return `${baseClasses} ${variants[props.variant] || variants.primary}`;

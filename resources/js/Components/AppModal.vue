@@ -62,16 +62,16 @@ watch(
 
 // Clases dinámicas según el tipo
 const headerColor = {
-    success: 'bg-[#0091DA]', // O tu verde #388E3C
-    danger: 'bg-[#E30613]',
-    info: 'bg-[#0091DA]',
-    warning: 'bg-[#FFC20E]'
+    success: 'bg-[#219653]',
+    danger: 'bg-[#D34053]',
+    info: 'bg-[#3C50E0]',
+    warning: 'bg-[#FFA70B]'
 };
 const iconColor = {
-    success: 'text-[#0091DA] bg-blue-50 border-blue-100',
-    danger: 'text-[#E30613] bg-red-50 border-red-100',
-    info: 'text-[#0091DA] bg-blue-50 border-blue-100',
-    warning: 'text-[#FFC20E] bg-yellow-50 border-yellow-100',
+    success: 'text-[#219653] bg-green-50 border-green-100',
+    danger: 'text-[#D34053] bg-red-50 border-red-100',
+    info: 'text-[#3C50E0] bg-blue-50 border-blue-100',
+    warning: 'text-[#FFA70B] bg-yellow-50 border-yellow-100',
 };
 
 const maxWidthClass = {
@@ -115,7 +115,7 @@ const maxWidthClass = {
                     leave-from-class="opacity-100 translate-y-0 sm:scale-100"
                     leave-to-class="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                 >
-                    <div v-show="show" class="mb-6 bg-white rounded-2xl overflow-hidden shadow-2xl transform transition-all sm:w-full sm:mx-auto border border-gray-200"
+                    <div v-show="show" class="mb-6 bg-white rounded-md overflow-hidden shadow-2xl transform transition-all sm:w-full sm:mx-auto border border-[#E2E8F0]"
                         :class="maxWidthClass">
                         
                         <!-- MODO NORMAL CON DECORACIÓN -->

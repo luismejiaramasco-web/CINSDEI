@@ -9,9 +9,9 @@ use Illuminate\Support\Facades\Cache;
 
 class SatCatalogService
 {
-    protected $satCatalogos;
+    protected ?SatCatalogos $satCatalogos = null;
 
-    private $db;
+    private ?\PDO $db = null;
 
     public function __construct()
     {

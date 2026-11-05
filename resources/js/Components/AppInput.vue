@@ -46,7 +46,7 @@ defineExpose({ focus: () => input.value.focus() });
 
 <template>
     <div class="w-full">
-        <label v-if="label" class="block text-sm font-black text-gray-700 mb-2 tracking-wide">
+        <label v-if="label" class="block text-xs font-semibold text-[#1C2434] uppercase tracking-wider mb-2">
             {{ label }}
         </label>
 
@@ -55,10 +55,10 @@ defineExpose({ focus: () => input.value.focus() });
                 ref="input"
                 :type="type"
                 :class="[
-                    'w-full px-4 py-3 bg-gray-50 border rounded-xl text-gray-900 font-bold focus:ring-2 focus:ring-offset-0 transition-all placeholder-gray-400 disabled:opacity-60 disabled:cursor-not-allowed',
+                    'w-full px-4 py-2.5 bg-white border rounded-md text-[#1C2434] text-sm font-normal focus:ring-2 focus:ring-offset-0 transition-all placeholder-[#8A99AD] disabled:opacity-60 disabled:cursor-not-allowed shadow-sm',
                     error 
-                        ? 'border-[#E30613] focus:border-[#E30613] focus:ring-[#E30613]/20' 
-                        : 'border-gray-300 focus:border-[#0091DA] focus:ring-[#0091DA]/20'
+                        ? 'border-[#D34053] focus:border-[#D34053] focus:ring-[#D34053]/20' 
+                        : 'border-[#E2E8F0] focus:border-[#3C50E0] focus:ring-[#3C50E0]/20'
                 ]"
                 :value="modelValue"
                 @input="$emit('update:modelValue', $event.target.value)"
@@ -67,13 +67,13 @@ defineExpose({ focus: () => input.value.focus() });
             />
             
             <div v-if="error" class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                <svg class="h-5 w-5 text-[#E30613]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="h-5 w-5 text-[#D34053]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
             </div>
         </div>
 
-        <p v-if="error" class="text-xs text-[#E30613] mt-1.5 font-bold animate-fade-in-up">
+        <p v-if="error" class="text-xs text-[#D34053] mt-1.5 font-medium animate-fade-in-up">
             {{ error }}
         </p>
     </div>

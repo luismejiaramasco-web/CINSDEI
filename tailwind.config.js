@@ -18,6 +18,19 @@ export default {
                 sans: ['Inter', ...defaultTheme.fontFamily.sans],
             },
             colors: {
+                // TailAdmin Design Tokens
+                stroke: '#E2E8F0',
+                'stroke-dark': '#2E3A47',
+                boxdark: '#24303F',
+                'boxdark-2': '#1A222C',
+                bodydark: '#AEB7C0',
+                bodydark1: '#DEE4EE',
+                bodydark2: '#8A99AD',
+                graydark: '#333A48',
+                whiten: '#F1F5F9',
+                'tailadmin-black': '#1C2434',
+                'tailadmin-primary': '#3C50E0',
+
                 // 3. Paleta de colores Agendasipnet (CiberWin)
                 // Estos nombres los puedes usar como 'text-ciber-gold' o 'bg-ciber-wine'
                 ciber: {
