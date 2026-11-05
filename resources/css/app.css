@@ -2,70 +2,64 @@
 @tailwind components;
 @tailwind utilities;
 
-/* === Base Global TailAdmin === */
-html, body { 
-    /* Scroll natural */ 
-}
-
+/* === TailAdmin v2 Base Global === */
 body {
     margin: 0;
-    font-family: 'Inter', sans-serif;
-    @apply bg-[#F1F5F9] text-[#1C2434]; 
+    font-family: 'Outfit', 'Inter', sans-serif;
+    @apply bg-gray-50 text-gray-800 antialiased; 
 }
 
 h1, h2, h3, h4, h5, h6 { 
-    @apply font-bold text-[#1C2434]; 
+    @apply font-bold text-gray-800; 
 }
 
 @layer components {
 
-    /* --- TARJETA TAILADMIN --- */
+    /* --- TARJETA TAILADMIN v2 --- */
     .card {
-        @apply w-full h-auto bg-white rounded-md border border-[#E2E8F0] shadow-sm transition-all duration-200;
+        @apply w-full h-auto bg-white rounded-2xl border border-gray-200 shadow-theme-xs transition-all duration-200;
     }
     .card:hover {
-        @apply shadow-md;
+        @apply shadow-theme-md;
     }
 
-    /* --- INPUTS TAILADMIN --- */
+    /* --- INPUTS TAILADMIN v2 --- */
     .input {
-        @apply block w-full px-4 py-2.5 rounded-md border border-[#E2E8F0] bg-white text-[#1C2434] text-sm transition-all duration-200 shadow-sm outline-none;
+        @apply block w-full px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm shadow-theme-xs transition-all duration-200 outline-none;
     }
 
     .input:focus {
-        @apply border-[#3C50E0];
-        box-shadow: 0 0 0 3px rgba(60, 80, 224, 0.15);
+        @apply border-[#465FFF];
+        box-shadow: 0 0 0 3px rgba(70, 95, 255, 0.15);
         outline: none;
     }
     
-    .input::placeholder { @apply text-[#8A99AD]; }
+    .input::placeholder { @apply text-gray-400; }
 
-    /* --- BOTONES TAILADMIN --- */
+    /* --- BOTONES TAILADMIN v2 --- */
     .btn {
-        @apply inline-flex items-center justify-center px-6 py-2.5 rounded-md font-medium text-sm shadow-sm transition-all duration-200 text-white cursor-pointer;
-        background-color: #3C50E0;
+        @apply inline-flex items-center justify-center px-4 py-2.5 rounded-lg font-medium text-sm shadow-theme-xs transition-all duration-200 text-white cursor-pointer gap-2;
+        background-color: #465FFF;
         border: 1px solid transparent;
     }
 
     .btn:hover {
-        background-color: #3044D6;
-        box-shadow: 0 4px 12px -2px rgba(60, 80, 224, 0.35);
-        transform: translateY(-1px);
+        background-color: #3641F5;
+        box-shadow: 0 4px 12px -2px rgba(70, 95, 255, 0.25);
     }
     
     .btn:active {
-        transform: translateY(0px);
-        box-shadow: 0 2px 6px -2px rgba(60, 80, 224, 0.35);
+        transform: translateY(1px);
     }
 
-    /* --- ETIQUETAS TAILADMIN --- */
+    /* --- ETIQUETAS TAILADMIN v2 --- */
     .label { 
-        @apply block text-xs font-semibold text-[#1C2434] mb-2 uppercase tracking-wider; 
+        @apply block text-sm font-medium text-gray-700 mb-1.5; 
     }
 
-    /* --- TABLAS TAILADMIN --- */
+    /* --- TABLAS TAILADMIN v2 --- */
     .table-container { 
-        @apply overflow-hidden rounded-md border border-[#E2E8F0] bg-white shadow-sm; 
+        @apply overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs; 
     }
     
     table { 
@@ -73,70 +67,91 @@ h1, h2, h3, h4, h5, h6 {
     }
     
     thead { 
-        @apply bg-[#F7F9FC] text-[#64748B] text-xs uppercase font-semibold tracking-wider border-b border-[#E2E8F0]; 
+        @apply border-b border-gray-100 bg-gray-50/75 text-xs font-semibold text-gray-500 uppercase tracking-wider; 
     }
     
     th { 
-        @apply px-5 py-3.5 font-semibold text-[#64748B]; 
+        @apply px-5 py-3.5 font-semibold text-gray-500 text-xs; 
     }
     
     tbody tr { 
-        @apply border-b border-[#EEEEEE] last:border-0 hover:bg-[#F7F9FC]/70 transition-colors; 
+        @apply border-b border-gray-100 last:border-0 hover:bg-gray-50/80 transition-colors; 
     }
     
     td { 
-        @apply px-5 py-4 text-sm text-[#1C2434]; 
+        @apply px-5 py-4 text-sm text-gray-700; 
+    }
+
+    /* --- TAILADMIN v2 SIDEBAR MENU UTILITIES --- */
+    .menu-item {
+        @apply relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-200;
+    }
+
+    .menu-item-active {
+        @apply bg-[#ECF3FF] text-[#465FFF] shadow-theme-xs font-semibold;
+    }
+
+    .menu-item-inactive {
+        @apply text-gray-700 hover:bg-gray-100 hover:text-gray-900;
+    }
+
+    .menu-item-icon-active {
+        @apply text-[#465FFF];
+    }
+
+    .menu-item-icon-inactive {
+        @apply text-gray-500 group-hover:text-gray-700;
     }
 }
 
-/* === MAPEO DE COLORES TAILADMIN PARA CLASES PREEXISTENTES === */
-[class*="bg-[#0091DA]"], [class*="bg-[#007BB8]"], [class*="bg-[#007bb8]"], [class*="bg-[#007bb5]"] {
-    background-color: #3C50E0 !important;
+/* === MAPEO DE COLORES TAILADMIN v2 (BRAND-500 #465FFF) === */
+[class*="bg-[#0091DA]"], [class*="bg-[#007BB8]"], [class*="bg-[#007bb8]"], [class*="bg-[#007bb5]"], [class*="bg-[#3C50E0]"] {
+    background-color: #465FFF !important;
 }
-[class*="hover:bg-[#007BB8]"]:hover, [class*="hover:bg-[#0091DA]"]:hover {
-    background-color: #3044D6 !important;
+[class*="hover:bg-[#007BB8]"]:hover, [class*="hover:bg-[#0091DA]"]:hover, [class*="hover:bg-[#3044D6]"]:hover {
+    background-color: #3641F5 !important;
 }
-[class*="text-[#0091DA]"], [class*="text-[#007bb8]"] {
-    color: #3C50E0 !important;
+[class*="text-[#0091DA]"], [class*="text-[#007bb8]"], [class*="text-[#3C50E0]"] {
+    color: #465FFF !important;
 }
-[class*="border-[#0091DA]"] {
-    border-color: #3C50E0 !important;
+[class*="border-[#0091DA]"], [class*="border-[#3C50E0]"] {
+    border-color: #465FFF !important;
 }
-[class*="focus:border-[#0091DA]"]:focus {
-    border-color: #3C50E0 !important;
-}
-
-[class*="bg-[#E30613]"], [class*="bg-[#C20510]"], [class*="bg-[#c40510]"] {
-    background-color: #D34053 !important;
-}
-[class*="hover:bg-[#C20510]"]:hover, [class*="hover:bg-[#E30613]"]:hover {
-    background-color: #B93243 !important;
-}
-[class*="text-[#E30613]"] {
-    color: #D34053 !important;
-}
-[class*="border-[#E30613]"] {
-    border-color: #D34053 !important;
+[class*="focus:border-[#0091DA]"]:focus, [class*="focus:border-[#3C50E0]"]:focus {
+    border-color: #465FFF !important;
 }
 
-[class*="bg-[#84BD00]"], [class*="bg-[#6D9B00]"], [class*="bg-[#6fa000]"] {
-    background-color: #219653 !important;
+[class*="bg-[#E30613]"], [class*="bg-[#C20510]"], [class*="bg-[#c40510]"], [class*="bg-[#D34053]"] {
+    background-color: #F04438 !important;
 }
-[class*="hover:bg-[#6D9B00]"]:hover, [class*="hover:bg-[#84BD00]"]:hover {
-    background-color: #1A7943 !important;
+[class*="hover:bg-[#C20510]"]:hover, [class*="hover:bg-[#E30613]"]:hover, [class*="hover:bg-[#B93243]"]:hover {
+    background-color: #D92D20 !important;
 }
-[class*="text-[#84BD00]"] {
-    color: #219653 !important;
+[class*="text-[#E30613]"], [class*="text-[#D34053]"] {
+    color: #F04438 !important;
+}
+[class*="border-[#E30613]"], [class*="border-[#D34053]"] {
+    border-color: #F04438 !important;
 }
 
-[class*="bg-[#FFC20E]"], [class*="bg-[#E5AF0D]"] {
-    background-color: #FFA70B !important;
+[class*="bg-[#84BD00]"], [class*="bg-[#6D9B00]"], [class*="bg-[#6fa000]"], [class*="bg-[#219653]"] {
+    background-color: #12B76A !important;
 }
-[class*="hover:bg-[#E5AF0D]"]:hover, [class*="hover:bg-[#FFC20E]"]:hover {
-    background-color: #E09207 !important;
+[class*="hover:bg-[#6D9B00]"]:hover, [class*="hover:bg-[#84BD00]"]:hover, [class*="hover:bg-[#1A7943]"]:hover {
+    background-color: #039855 !important;
 }
-[class*="text-[#FFC20E]"] {
-    color: #FFA70B !important;
+[class*="text-[#84BD00]"], [class*="text-[#219653]"] {
+    color: #12B76A !important;
+}
+
+[class*="bg-[#FFC20E]"], [class*="bg-[#E5AF0D]"], [class*="bg-[#FFA70B]"] {
+    background-color: #F79009 !important;
+}
+[class*="hover:bg-[#E5AF0D]"]:hover, [class*="hover:bg-[#FFC20E]"]:hover, [class*="hover:bg-[#E09207]"]:hover {
+    background-color: #DC6803 !important;
+}
+[class*="text-[#FFC20E]"], [class*="text-[#FFA70B]"] {
+    color: #F79009 !important;
 }
 
 /* === Scrollbars TailAdmin === */
@@ -146,14 +161,14 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::-webkit-scrollbar-track {
-    background: #F1F5F9;
+    background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #CBD5E1;
-    border-radius: 4px;
+    background: #E5E7EB;
+    border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #94A3B8;
+    background: #D1D5DB;
 }

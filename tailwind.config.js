@@ -14,10 +14,24 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                // 2. Definimos 'Inter' como la fuente principal según tu CSS global.
-                sans: ['Inter', ...defaultTheme.fontFamily.sans],
+                // TailAdmin v2 official font Outfit with Inter fallback
+                sans: ['Outfit', 'Inter', ...defaultTheme.fontFamily.sans],
             },
             colors: {
+                // TailAdmin v2 Brand Colors
+                brand: {
+                    50: '#ECF3FF',
+                    100: '#DDE9FF',
+                    200: '#C2D6FF',
+                    300: '#9CB9FF',
+                    400: '#7592FF',
+                    500: '#465FFF',
+                    600: '#3641F5',
+                    700: '#2A31D8',
+                    800: '#252DAE',
+                    900: '#262E89',
+                    950: '#0C1024',
+                },
                 // TailAdmin Design Tokens
                 stroke: '#E2E8F0',
                 'stroke-dark': '#2E3A47',
@@ -29,7 +43,7 @@ export default {
                 graydark: '#333A48',
                 whiten: '#F1F5F9',
                 'tailadmin-black': '#1C2434',
-                'tailadmin-primary': '#3C50E0',
+                'tailadmin-primary': '#465FFF',
 
                 // 3. Paleta de colores Agendasipnet (CiberWin)
                 // Estos nombres los puedes usar como 'text-ciber-gold' o 'bg-ciber-wine'
@@ -46,6 +60,12 @@ export default {
             // 4. Añadimos soporte para desenfoque más profundo (útil para Glassmorphism)
             backdropBlur: {
                 xs: '2px',
+            },
+            boxShadow: {
+                'theme-xs': '0px 1px 2px 0px rgba(16, 24, 40, 0.05)',
+                'theme-sm': '0px 1px 3px 0px rgba(16, 24, 40, 0.1), 0px 1px 2px 0px rgba(16, 24, 40, 0.06)',
+                'theme-md': '0px 4px 8px -2px rgba(16, 24, 40, 0.1), 0px 2px 4px -2px rgba(16, 24, 40, 0.06)',
+                'theme-lg': '0px 12px 16px -4px rgba(16, 24, 40, 0.08), 0px 4px 6px -2px rgba(16, 24, 40, 0.03)',
             }
         },
     },

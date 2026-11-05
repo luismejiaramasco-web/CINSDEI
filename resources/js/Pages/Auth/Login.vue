@@ -1,9 +1,9 @@
 <script setup>
 import Checkbox from '@/Components/Checkbox.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
-import AppButton from '@/Components/AppButton.vue'; // <--- Usamos tu nuevo botón
-import AppInput from '@/Components/AppInput.vue';   // <--- Usamos tu nuevo input
+import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
 defineProps({
     canResetPassword: { type: Boolean },
@@ -16,6 +16,8 @@ const form = useForm({
     remember: false,
 });
 
+const showPassword = ref(false);
+
 const submit = () => {
     form.post(route('login'), {
         onFinish: () => form.reset('password'),
@@ -25,96 +27,151 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Acceso - Agendasipnet" />
+        <Head title="Iniciar Sesión - AgendaSipNet" />
 
-        <div class="w-full bg-white animate-fade-in relative z-10 transition-all duration-300">
-            
-            <div class="h-1.5 w-full bg-gradient-to-r from-[#6F1132] via-[#C09B57] to-[#6F1132]"></div>
-
-            <div class="px-6 py-10 sm:p-10">
-                <div class="mb-10 text-center">
-                    <h1 class="text-3xl sm:text-4xl font-black tracking-tight mb-2">
-                        <span class="text-gray-900">Agenda</span><span class="text-[#6F1132]">SipNet</span>
-                    </h1>
-                    
-                    <p class="text-[10px] font-black text-gray-400 tracking-[0.2em] uppercase">
-                        Control Operativo Inteligente
-                    </p>
-                    
-                    <div class="flex justify-center gap-1.5 mt-6 opacity-60">
-                          <div class="h-1 w-6 rounded-full bg-[#6F1132]"></div> 
-                          <div class="h-1 w-6 rounded-full bg-[#C09B57]"></div> 
-                          <div class="h-1 w-6 rounded-full bg-[#6F1132]"></div> 
-                    </div>
+        <!-- LEFT HALF: FORMULARIO OFICIAL TAILADMIN -->
+        <div class="flex w-full flex-1 flex-col justify-center px-6 sm:px-12 lg:w-1/2 py-10 max-w-lg mx-auto">
+            <div class="w-full">
+                <!-- Mobile brand logo -->
+                <div class="mb-6 lg:hidden flex items-center gap-3">
+                    <ApplicationLogo class="h-10 w-auto" />
+                    <span class="text-xl font-bold text-gray-900 tracking-tight">AgendaSipNet</span>
                 </div>
 
-                <div v-if="status" class="mb-6 text-[11px] font-black text-[#84BD00] text-center uppercase tracking-widest border border-green-100 bg-green-50/50 py-3 rounded-xl transition-all">
+                <!-- Header -->
+                <div class="mb-8">
+                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight mb-2">
+                        Iniciar Sesión
+                    </h1>
+                    <p class="text-sm text-gray-500">
+                        Ingresa tu correo y contraseña para acceder a la plataforma.
+                    </p>
+                </div>
+
+                <!-- Status alert -->
+                <div v-if="status" class="mb-6 text-sm font-medium text-[#12B76A] bg-green-50 border border-green-200 p-3 rounded-lg">
                     {{ status }}
                 </div>
 
-                <form @submit.prevent="submit" class="space-y-6">
-                    <div class="space-y-5">
-                        <AppInput 
-                            label="E-Mail de Operador"
-                            v-model="form.email"
+                <form @submit.prevent="submit" class="space-y-5">
+                    <!-- Email -->
+                    <div>
+                        <label for="email" class="mb-1.5 block text-sm font-medium text-gray-700">
+                            Correo Electrónico <span class="text-red-500">*</span>
+                        </label>
+                        <input
+                            id="email"
                             type="email"
-                            :error="form.errors.email"
-                            placeholder="usuario@agendasipnet.com"
+                            v-model="form.email"
+                            required
                             autofocus
-                            required
+                            placeholder="operador@agendasipnet.com"
+                            class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-[#465FFF] focus:ring-3 focus:ring-[#465FFF]/10 focus:outline-none transition-all"
+                            :class="{ 'border-[#F04438] focus:border-[#F04438] focus:ring-[#F04438]/10': form.errors.email }"
                         />
-
-                        <AppInput 
-                            label="Contraseña Dinámica"
-                            v-model="form.password"
-                            type="password"
-                            :error="form.errors.password"
-                            placeholder="••••••••"
-                            required
-                        />
+                        <p v-if="form.errors.email" class="text-xs text-[#F04438] mt-1.5 font-medium">
+                            {{ form.errors.email }}
+                        </p>
                     </div>
 
-                    <div class="flex items-center justify-between px-1">
-                        <label class="flex items-center cursor-pointer group">
-                            <Checkbox name="remember" v-model:checked="form.remember" 
-                                class="rounded border-gray-300 text-[#0091DA] focus:ring-[#0091DA]" />
-                            <span class="ms-2 text-xs text-gray-500 group-hover:text-gray-900 transition-colors font-bold uppercase tracking-tighter">
-                                Sesión Persistente
+                    <!-- Password -->
+                    <div>
+                        <label for="password" class="mb-1.5 block text-sm font-medium text-gray-700">
+                            Contraseña <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <input
+                                id="password"
+                                :type="showPassword ? 'text' : 'password'"
+                                v-model="form.password"
+                                required
+                                placeholder="••••••••"
+                                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pe-11 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-[#465FFF] focus:ring-3 focus:ring-[#465FFF]/10 focus:outline-none transition-all"
+                                :class="{ 'border-[#F04438] focus:border-[#F04438] focus:ring-[#F04438]/10': form.errors.password }"
+                            />
+                            <button
+                                type="button"
+                                @click="showPassword = !showPassword"
+                                class="absolute top-1/2 right-3.5 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-gray-600 transition-colors p-1"
+                            >
+                                <svg v-if="!showPassword" class="h-5 w-5 fill-current" viewBox="0 0 20 20" fill="none">
+                                    <path fill-rule="evenodd" clip-rule="evenodd" d="M4.638 3.577a.75.75 0 00-1.06 1.06l1.275 1.277a8.03 8.03 0 00-2.437 3.545.75.75 0 000 .487 8.019 8.019 0 0011.083 4.614l1.864 1.863a.75.75 0 101.06-1.06L4.638 3.576zm7.723 9.844l-1.914-1.913c-.14.034-.289.053-.44.053h-.015a1.858 1.858 0 01-1.803-2.312l-2.27-2.27a6.532 6.532 0 00-1.996 2.723 6.518 6.518 0 008.438 3.72zm3.716-3.719a6.516 6.516 0 01-1.257 2.03l1.061 1.06a8.012 8.012 0 001.704-2.846.75.75 0 000-.487A8.019 8.019 0 007.522 4.433l1.23a6.519 6.519 0 017.326 4.04z" />
+                                </svg>
+                                <svg v-else class="h-5 w-5 fill-current" viewBox="0 0 20 20" fill="none">
+                                    <path fill-rule="evenodd" clip-rule="evenodd" d="M10 13.862a6.519 6.519 0 01-6.077-4.16 6.519 6.519 0 0112.154 0A6.519 6.519 0 0110 13.862zm0-9.819a8.019 8.019 0 00-7.585 5.416.75.75 0 000 .487 8.019 8.019 0 0015.17 0 .75.75 0 000-.487A8.019 8.019 0 0010 4.043zm-.008 3.801a1.858 1.858 0 100 3.716h.014a1.858 1.858 0 000-3.716h-.014z" />
+                                </svg>
+                            </button>
+                        </div>
+                        <p v-if="form.errors.password" class="text-xs text-[#F04438] mt-1.5 font-medium">
+                            {{ form.errors.password }}
+                        </p>
+                    </div>
+
+                    <!-- Checkbox & Forgot Password -->
+                    <div class="flex items-center justify-between">
+                        <label class="flex items-center cursor-pointer select-none">
+                            <Checkbox name="remember" v-model:checked="form.remember" />
+                            <span class="ms-2.5 text-sm text-gray-700">
+                                Mantener sesión iniciada
                             </span>
                         </label>
 
                         <Link
                             v-if="canResetPassword"
                             :href="route('password.request')"
-                            class="text-[10px] text-gray-400 hover:text-[#0091DA] transition-colors font-black uppercase tracking-widest underline underline-offset-4 decoration-transparent hover:decoration-current"
+                            class="text-sm font-medium text-[#465FFF] hover:text-[#3641F5] transition-colors"
                         >
-                            ¿Olvidaste el acceso?
+                            ¿Olvidaste tu contraseña?
                         </Link>
                     </div>
 
-                    <div class="pt-4">
-                        <AppButton 
-                            variant="primary" 
-                            type="submit" 
-                            class="w-full justify-center py-5 rounded-2xl shadow-xl shadow-blue-500/10 text-xs font-black tracking-[0.2em] uppercase"
+                    <!-- Submit Button -->
+                    <div class="pt-2">
+                        <button
+                            type="submit"
                             :disabled="form.processing"
+                            class="flex w-full items-center justify-center rounded-lg bg-[#465FFF] px-4 py-3 text-sm font-medium text-white shadow-theme-xs transition-all hover:bg-[#3641F5] active:translate-y-px disabled:opacity-50 select-none"
                         >
-                            {{ form.processing ? 'Verificando...' : 'Iniciar Sesión' }}
-                        </AppButton>
+                            <span v-if="form.processing" class="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                            Entrar al Sistema
+                        </button>
                     </div>
                 </form>
             </div>
-            
-            <div class="bg-gray-50 py-5 text-center border-t border-gray-100">
-                <span class="text-[9px] text-gray-400 font-black tracking-[0.3em] uppercase opacity-60">
-                    Propulsado por AgendaSipNet Core
-                </span>
+        </div>
+
+        <!-- RIGHT HALF: COVER OFICIAL TAILADMIN -->
+        <div class="relative hidden min-h-screen w-full items-center justify-center bg-[#0C1024] lg:flex lg:w-1/2 overflow-hidden select-none">
+            <!-- Grid Shape Top-Right -->
+            <div class="absolute top-0 right-0 w-full max-w-[450px] pointer-events-none opacity-60">
+                <img src="/images/shape/grid-01.svg" alt="grid shape" class="w-full" />
+            </div>
+
+            <!-- Grid Shape Bottom-Left -->
+            <div class="absolute bottom-0 left-0 w-full max-w-[450px] rotate-180 pointer-events-none opacity-60">
+                <img src="/images/shape/grid-01.svg" alt="grid shape" class="w-full" />
+            </div>
+
+            <!-- Cover Content -->
+            <div class="relative z-10 flex flex-col items-center text-center px-10 max-w-md">
+                <div class="h-20 w-20 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center p-3 mb-6 shadow-2xl">
+                    <ApplicationLogo class="h-full w-auto" />
+                </div>
+
+                <h2 class="text-3xl font-extrabold text-white tracking-tight mb-3">
+                    AgendaSipNet
+                </h2>
+
+                <p class="text-sm text-gray-400 leading-relaxed">
+                    Plataforma integral para control operativo, cotizaciones, agenda y seguimiento de clientes industriales.
+                </p>
+
+                <div class="mt-8 flex items-center gap-2">
+                    <span class="h-1.5 w-8 rounded-full bg-[#465FFF]"></span>
+                    <span class="h-1.5 w-2 rounded-full bg-white/20"></span>
+                    <span class="h-1.5 w-2 rounded-full bg-white/20"></span>
+                </div>
             </div>
         </div>
     </GuestLayout>
 </template>
-
-<style scoped>
-.animate-fade-in { animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-@keyframes fadeInUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
-</style>

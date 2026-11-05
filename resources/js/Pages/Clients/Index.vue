@@ -32,31 +32,24 @@ const deleteClient = () => {
     <Head title="Panel de Control" />
 
     <AuthenticatedLayout>
-        <div class="py-6 px-3 sm:px-6 lg:px-8">
-            <div class="max-w-7xl mx-auto flex flex-col gap-6 font-sans">
-                
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 animate-fade-in">
-                    <div>
-                        <h2 class="text-xl sm:text-2xl font-black text-slate-950 tracking-tight flex items-center gap-2 transition-colors">
-                             <div class="w-2 h-8 bg-red-600 rounded-full shadow-[0_0_10px_rgba(227,6,19,0.3)]"></div>
-                             Gestión de Clientes
-                        </h2>
-                        <p class="text-xs font-black text-slate-500 mt-0.5 tracking-wide transition-colors">
-                            Administración centralizada de cartera industrial
-                        </p>
-                    </div>
-                    
-                    <AppButton :href="route('clients.create')" variant="danger" class="w-full sm:w-auto shadow-sm hover:shadow-md py-1.5 px-4 text-xs font-black transition-all">
-                        <div class="bg-white/20 rounded mr-1.5 px-1 py-0.5">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M12 4v16m8-8H4"></path></svg>
-                        </div>
-                        Nuevo Cliente
-                    </AppButton>
+        <div class="space-y-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">
+                        Gestión de Clientes
+                    </h1>
+                    <p class="text-sm text-gray-500 mt-1">
+                        Administración centralizada de cartera y clientes
+                    </p>
                 </div>
+                
+                <AppButton :href="route('clients.create')" variant="primary">
+                    <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    Nuevo Cliente
+                </AppButton>
+            </div>
 
-                <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden animate-fade-in flex flex-col transition-all" style="animation-delay: 0.1s;">
-                    
-                    <div class="h-1 w-full bg-gradient-to-r from-slate-900 via-slate-700 to-slate-900 opacity-80"></div>
+            <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
 
                     <div class="p-3 sm:p-4 border-b border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row justify-between items-center gap-4 transition-colors">
                         <div class="relative w-full max-w-sm group">
@@ -202,7 +195,6 @@ const deleteClient = () => {
                     </div>
                 </div>
             </div>
-        </div>
 
         <Teleport to="body">
             <AppModal :show="showDeleteModal" type="danger" maxWidth="sm" title="¿ELIMINAR CLIENTE?" @close="closeDeleteModal">

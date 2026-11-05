@@ -103,32 +103,28 @@ const submitEmail = () => {
     <Head title="Bandeja de Cotizaciones" />
 
     <AuthenticatedLayout>
-        <div class="min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans">
-            <div class="max-w-7xl mx-auto flex flex-col gap-8">
-                
-                <!-- HEADER ESTILO PREMIUM -->
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 animate-fade-in">
-                    <div>
-                        <h2 class="text-xl sm:text-2xl font-black text-slate-950 tracking-tight flex items-center gap-3 transition-colors">
-                             <div class="w-2 h-8 bg-red-600 rounded-full shadow-[0_0_10px_rgba(227,6,19,0.3)]"></div>
-                             Bandeja de Cotizaciones
-                        </h2>
-                        <p class="text-[10px] font-black text-slate-500 mt-1 tracking-widest ml-5 transition-colors">
-                            Seguimiento y control de presupuestos industriales emitidos
-                        </p>
-                    </div>
-                    
-                    <AppButton :href="route('quotations.create')" variant="primary" class="w-full sm:w-auto shadow-sm hover:shadow-md py-2 px-6 text-xs font-black uppercase tracking-widest bg-[#0091DA] text-white">
-                        <div class="bg-white/20 rounded mr-2 px-1 py-0.5">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="4" d="M12 4v16m8-8H4"></path></svg>
-                        </div>
-                        Generar Cotización
-                    </AppButton>
+        <div class="space-y-6">
+            <!-- HEADER TAILADMIN v2 -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">
+                        Bandeja de Cotizaciones
+                    </h1>
+                    <p class="text-sm text-gray-500 mt-1">
+                        Seguimiento y control de presupuestos emitidos
+                    </p>
                 </div>
+                
+                <AppButton :href="route('quotations.create')" variant="primary">
+                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    Generar Cotización
+                </AppButton>
+            </div>
 
-                <!-- TABLA ESTILO PREMIUM -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden animate-fade-in flex flex-col transition-all" style="animation-delay: 0.1s;">
-                    <div class="h-1.5 w-full bg-gradient-to-r from-[#0091DA] via-slate-700 to-[#0091DA] opacity-80"></div>
+            <!-- TABLA TAILADMIN v2 -->
+            <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden flex flex-col">
 
                     <div v-if="quotations.data.length === 0" class="p-20 text-center transition-colors">
                         <div class="mx-auto h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-6 shadow-inner">
@@ -255,7 +251,6 @@ const submitEmail = () => {
                     </div>
                 </div>
             </div>
-        </div>
 
         <!-- FLOATING ACTION BUTTON (MOBILE) -->
         <Link 

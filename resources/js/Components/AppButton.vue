@@ -31,14 +31,14 @@ const props = defineProps({
 });
 
 const variantClasses = computed(() => {
-    const baseClasses = "inline-flex items-center justify-center px-5 py-2.5 rounded-md font-medium text-sm transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed gap-2 select-none shadow-sm";
+    const baseClasses = "inline-flex items-center justify-center px-4 py-2.5 rounded-lg font-medium text-sm transition-all duration-200 active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed gap-2 select-none shadow-theme-xs";
     
     const variants = {
-        primary: "bg-[#3C50E0] hover:bg-[#3044D6] text-white hover:shadow-md",
-        secondary: "bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#1C2434] border border-[#E2E8F0]",
-        danger: "bg-[#D34053] hover:bg-[#B93243] text-white hover:shadow-md",
-        success: "bg-[#219653] hover:bg-[#1A7943] text-white hover:shadow-md",
-        warning: "bg-[#FFA70B] hover:bg-[#E09207] text-white hover:shadow-md",
+        primary: "bg-[#465FFF] hover:bg-[#3641F5] text-white hover:shadow-theme-sm",
+        secondary: "bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200",
+        danger: "bg-[#F04438] hover:bg-[#D92D20] text-white hover:shadow-theme-sm",
+        success: "bg-[#12B76A] hover:bg-[#039855] text-white hover:shadow-theme-sm",
+        warning: "bg-[#F79009] hover:bg-[#DC6803] text-white hover:shadow-theme-sm",
     };
 
     return `${baseClasses} ${variants[props.variant] || variants.primary}`;
