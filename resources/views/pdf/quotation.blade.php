@@ -5,7 +5,12 @@
     <title>Cotización_{{ $quotation->serie?->prefijo ?? '' }}{{ $quotation->folio }}</title>
     <style>
         /* CORE RESET */
-        @page { margin: 1.2cm 1.2cm 1.5cm 1.2cm; }
+        @page { 
+            margin-top: 1.0cm;
+            margin-left: 1.2cm;
+            margin-right: 1.2cm;
+            margin-bottom: 2.2cm;
+        }
 
         @font-face {
             font-family: 'Poppins';
@@ -103,14 +108,16 @@
 
         /* TABLA DE ITEMS */
         .table-rounded-wrapper {
-            border: 2px solid #e2e8f0;
-            border-radius: 10px;
-            overflow: hidden;
-            margin-top: 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            margin-top: 8px;
         }
         .items-table {
             width: 100%;
             border-collapse: collapse;
+        }
+        .items-table thead {
+            display: table-header-group;
         }
         .items-table thead th {
             background-color: #0f172a;
@@ -127,17 +134,19 @@
             vertical-align: top;
             font-weight: bold;
         }
+        .items-table tr {
+            page-break-inside: auto;
+        }
         .item-title {
             font-weight: 800;
             color: #0f172a;
-            font-size: 11px;
+            font-size: 10.5px;
         }
         .item-desc {
-            font-size: 10px;
+            font-size: 9.5px;
             color: #475569;
-            margin-top: 5px;
-            line-height: 1.2;
-            white-space: pre-wrap;
+            margin-top: 4px;
+            line-height: 1.35;
             word-wrap: break-word;
         }
 
@@ -148,37 +157,41 @@
         .grand-total-row td {
             color: #ffffff !important;
             font-weight: 800;
-            padding: 10px 15px;
+            padding: 8px 12px;
         }
 
         /* NOTAS Y FOOTER */
         .notes-content {
-            font-size: 10px;
-            font-weight: bold;
+            font-size: 9.5px;
+            font-weight: normal;
             color: #1e293b;
             background-color: #f8fafc;
-            padding: 10px;
-            border-radius: 8px;
+            padding: 8px 10px;
+            border-radius: 6px;
             border: 1px solid #e2e8f0;
-            white-space: pre-wrap;
             word-wrap: break-word;
-            line-height: 0.85;
+            line-height: 1.35;
         }
 
         .base-contact {
             position: fixed;
-            bottom: 20px;
+            bottom: -1.5cm;
             left: 0;
             right: 0;
             text-align: center;
-            border-top: 2px solid #f1f5f9;
-            padding-top: 15px;
-            font-size: 9px;
-            color: #0f172a;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 6px;
+            font-size: 8.5px;
+            color: #475569;
             font-weight: 800;
         }
         .summary-box {
-            margin-top: 15px;
+            margin-top: 12px;
+            page-break-inside: avoid;
+        }
+        .footer-wrap {
+            margin-top: 12px;
+            page-break-inside: avoid;
         }
     </style>
 </head>
@@ -263,7 +276,7 @@
                     <td>
                         <div class="item-title">{{ $item->nombre_item }}</div>
                         @if($item->descripcion_item)
-                            <div class="item-desc">{!! nl2br(e($item->descripcion_item)) !!}</div>
+                            <div class="item-desc">{!! nl2br(e(trim($item->descripcion_item))) !!}</div>
                         @endif
                         @if($item->discount_percentage > 0)
                             <div style="font-size: 8px; color: #E30613; font-weight: bold; margin-top: 2px;">
@@ -279,7 +292,7 @@
         </table>
     </div>
 
-    <div class="summary-box" style="margin-top: 15px;">
+    <div class="summary-box">
         <div class="table-rounded-wrapper" style="width: 280px; margin-left: auto;">
             <table class="items-table">
                 <tr>
@@ -302,7 +315,7 @@
 
     <div class="footer-wrap">
         <div class="section-label">Notas y Condiciones</div>
-        <div class="notes-content">{!! $quotation->notas ? nl2br(e($quotation->notas)) : 'Esta cotización tiene una validez de 7 días naturales.' !!}</div>
+        <div class="notes-content">{!! $quotation->notas ? nl2br(e(trim($quotation->notas))) : 'Esta cotización tiene una validez de 7 días naturales.' !!}</div>
     </div>
 
     <div class="base-contact">
