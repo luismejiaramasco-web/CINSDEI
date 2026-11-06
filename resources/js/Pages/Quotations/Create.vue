@@ -134,7 +134,14 @@ const submit = () => {
             return;
         }
     }
-    form.post(route('quotations.store'));
+    form.post(route('quotations.store'), {
+        onError: (errors) => {
+            const errorList = Object.values(errors);
+            if (errorList.length > 0) {
+                alert('No se pudo guardar la cotización:\n\n• ' + errorList.join('\n• '));
+            }
+        }
+    });
 };
 
 onMounted(() => {
@@ -167,6 +174,18 @@ onMounted(() => {
             </div>
 
             <form novalidate @submit.prevent="submit" class="space-y-6">
+                <!-- Resumen de Errores de Validación -->
+                <div v-if="form.hasErrors" class="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-700 space-y-1">
+                    <div class="font-bold flex items-center gap-1.5 text-sm text-red-800">
+                        <svg class="size-4 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        <span>No se pudo guardar la cotización. Corrige los siguientes puntos:</span>
+                    </div>
+                    <ul class="list-disc list-inside space-y-0.5 ps-1">
+                        <li v-for="(error, key) in form.errors" :key="key">{{ error }}</li>
+                    </ul>
+                </div>
                 <!-- Tarjeta 1: Cliente y Moneda -->
                 <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
                     <div class="border-b border-gray-100 pb-3 mb-5">
