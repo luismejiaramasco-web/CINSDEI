@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
+import AppButton from '@/Components/AppButton.vue';
 import FullCalendar from '@fullcalendar/vue3';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
@@ -99,6 +100,19 @@ function handleDateSelect(selectInfo) {
     isModalOpen.value = true;
     
     selectInfo.view.calendar.unselect();
+}
+
+function openNewEventModal() {
+    const start = new Date();
+    start.setMinutes(0, 0, 0);
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    
+    form.reset();
+    form.start_time = toLocalISOString(start).slice(0, 16);
+    form.end_time = toLocalISOString(end).slice(0, 16);
+    
+    isEditing.value = false;
+    isModalOpen.value = true;
 }
 
 function handleEventClick(clickInfo) {
@@ -254,6 +268,12 @@ function closeRouteModal() {
                         </svg>
                         Ruta del Día
                     </button>
+                    <AppButton @click="openNewEventModal" variant="primary">
+                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                        Nueva Cita
+                    </AppButton>
                 </div>
             </div>
 
@@ -376,36 +396,63 @@ function closeRouteModal() {
 
 <style>
 /* TailAdmin FullCalendar Overrides */
-.fc .fc-button-primary {
-    background-color: #465FFF !important;
-    border-color: #465FFF !important;
+.fc .fc-toolbar {
+    margin-bottom: 1.5rem !important;
+}
+.fc .fc-toolbar-title {
+    font-size: 1.25rem !important;
+    font-weight: 700 !important;
+    color: #1F2A37 !important;
+}
+.fc .fc-button {
+    background-color: #FFFFFF !important;
+    border: 1px solid #E5E7EB !important;
+    color: #374151 !important;
     border-radius: 0.5rem !important;
     font-weight: 500 !important;
-    font-size: 0.875rem !important;
+    font-size: 0.8125rem !important;
     padding: 0.5rem 0.875rem !important;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+    box-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.05) !important;
+    text-transform: capitalize !important;
+    transition: all 0.15s ease-in-out !important;
 }
-.fc .fc-button-primary:not(:disabled):hover {
-    background-color: #3641F5 !important;
-    border-color: #3641F5 !important;
+.fc .fc-button:hover:not(:disabled) {
+    background-color: #F9FAFB !important;
+    border-color: #D1D5DB !important;
+    color: #111827 !important;
 }
 .fc .fc-button-primary:not(:disabled):active,
 .fc .fc-button-primary:not(:disabled).fc-button-active {
-    background-color: #3641F5 !important;
-    border-color: #3641F5 !important;
+    background-color: #465FFF !important;
+    border-color: #465FFF !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 1px 2px 0 rgba(70, 95, 255, 0.2) !important;
 }
 .fc-theme-standard th {
     background-color: #F9FAFB !important;
-    border-color: #E5E7EB !important;
+    border-color: #F2F4F7 !important;
     padding: 0.75rem 0.5rem !important;
-    font-weight: 600 !important;
+    font-weight: 500 !important;
     font-size: 0.75rem !important;
     text-transform: uppercase !important;
     letter-spacing: 0.05em !important;
-    color: #6B7280 !important;
+    color: #667085 !important;
 }
 .fc-theme-standard td, .fc-theme-standard .fc-scrollgrid {
-    border-color: #E5E7EB !important;
+    border-color: #F2F4F7 !important;
+}
+.fc .fc-daygrid-day-number {
+    font-size: 0.8125rem !important;
+    font-weight: 500 !important;
+    color: #344054 !important;
+    padding: 0.5rem !important;
+}
+.fc .fc-day-today {
+    background-color: rgba(70, 95, 255, 0.04) !important;
+}
+.fc .fc-day-today .fc-daygrid-day-number {
+    color: #465FFF !important;
+    font-weight: 700 !important;
 }
 .fc-event {
     cursor: pointer;
@@ -413,5 +460,11 @@ function closeRouteModal() {
     padding: 2px 6px !important;
     font-size: 0.75rem !important;
     font-weight: 500 !important;
+    box-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.05) !important;
+    transition: transform 0.1s ease !important;
+}
+.fc-event:hover {
+    transform: translateY(-1px);
+    opacity: 0.95;
 }
 </style>
