@@ -23,6 +23,16 @@ const getBadgeColor = (tipo) => {
     };
     return colors[tipo] || 'bg-gray-100 text-gray-700';
 };
+
+const pageUrl = (url) => {
+    if (!url) return '#';
+    try {
+        const u = new URL(url, window.location.origin);
+        return u.pathname + u.search;
+    } catch (e) {
+        return url;
+    }
+};
 </script><template>
     <Head title="Catálogo Maestro de Items" />
 
@@ -99,12 +109,12 @@ const getBadgeColor = (tipo) => {
                                         </td>
                                         <!-- ACCIONES -->
                                         <td class="px-6 py-3 whitespace-nowrap text-right pr-6">
-                                            <div class="flex items-center justify-end gap-2">
-                                                <Link v-if="product.id" :href="route('products.edit', product.id)" class="p-2 rounded-lg bg-blue-50 text-[#0091DA] hover:bg-[#0091DA] hover:text-white transition-all shadow-sm border border-blue-100">
-                                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                                            <div class="flex items-center justify-end gap-1.5">
+                                                <Link v-if="product.id" :href="route('products.edit', product.id)" class="inline-flex items-center justify-center p-1.5 text-gray-500 hover:text-[#465FFF] hover:bg-gray-100 rounded-lg transition-colors" title="Editar">
+                                                    <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
                                                 </Link>
-                                                <button @click="deleteProduct(product.id)" class="p-2 rounded-lg bg-red-50 text-[#E30613] hover:bg-[#E30613] hover:text-white transition-all shadow-sm border border-red-100">
-                                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                <button @click="deleteProduct(product.id)" class="inline-flex items-center justify-center p-1.5 text-gray-500 hover:text-[#F04438] hover:bg-red-50 rounded-lg transition-colors" title="Eliminar">
+                                                    <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
                                                 </button>
                                             </div>
                                         </td>
@@ -161,21 +171,22 @@ const getBadgeColor = (tipo) => {
                         </div>
                         
                         <!-- PAGINACIÓN -->
-                        <div v-if="products.data.length > 0" class="px-6 py-5 border-t border-gray-100 flex flex-col items-center gap-4 bg-gray-50/30">
-                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                                Mostrando <span class="text-slate-900">{{ products.from }}</span> - <span class="text-slate-900">{{ products.to }}</span> de <span class="text-slate-900">{{ products.total }}</span>
+                        <div v-if="products.data.length > 0" class="px-6 py-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4 bg-gray-50/75">
+                            <div class="text-xs text-gray-500">
+                                Mostrando <span class="font-semibold text-gray-700">{{ products.from }}</span> a <span class="font-semibold text-gray-700">{{ products.to }}</span> de <span class="font-semibold text-gray-700">{{ products.total }}</span> items
                             </div>
-                            <div class="flex gap-1.5 overflow-x-auto pb-2 w-full justify-center px-4 custom-paginator">
+                            <div class="flex gap-1.5 overflow-x-auto">
                                 <Link 
                                     v-for="link in products.links" 
                                     :key="link.label" 
-                                    :href="link.url ?? '#'" 
+                                    :href="pageUrl(link.url)" 
                                     v-html="link.label" 
-                                    class="px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border shadow-sm shrink-0"
+                                    preserve-scroll preserve-state
+                                    class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border shadow-theme-xs shrink-0 whitespace-nowrap"
                                     :class="link.active 
-                                        ? 'bg-[#0091DA] border-[#0091DA] text-white shadow-lg shadow-blue-500/20' 
-                                        : 'bg-white border-slate-200 text-slate-500 hover:border-[#0091DA] hover:text-[#0091DA]'"
-                                    :style="!link.url ? 'opacity: 0.3; pointer-events: none;' : ''"
+                                        ? 'bg-[#465FFF] border-[#465FFF] text-white font-semibold' 
+                                        : 'bg-white border-gray-200 text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF]'"
+                                    :style="!link.url ? 'opacity: 0.4; pointer-events: none;' : ''"
                                 />
                             </div>
                         </div>

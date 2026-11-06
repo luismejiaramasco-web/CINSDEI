@@ -97,6 +97,16 @@ const submitEmail = () => {
         }
     });
 };
+
+const pageUrl = (url) => {
+    if (!url) return '#';
+    try {
+        const u = new URL(url, window.location.origin);
+        return u.pathname + u.search;
+    } catch (e) {
+        return url;
+    }
+};
 </script>
 
 <template>
@@ -177,22 +187,22 @@ const submitEmail = () => {
                                         <td class="px-6 py-4 whitespace-nowrap text-[10px] font-black text-slate-500 uppercase tracking-tighter transition-colors">
                                             {{ new Date(quotation.created_at).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) }}
                                         </td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-right pr-10">
-                                            <div class="flex items-center justify-end gap-2 transition-all">
-                                                <a :href="route('quotations.view', quotation.id)" target="_blank" class="p-2 rounded-lg bg-blue-50 text-[#0091DA] hover:bg-[#0091DA] hover:text-white transition-all transform hover:scale-105 shadow-sm" title="Ver PDF">
-                                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                                        <td class="px-6 py-4 whitespace-nowrap text-right pr-6">
+                                            <div class="flex items-center justify-end gap-1.5 transition-all">
+                                                <a :href="route('quotations.view', quotation.id)" target="_blank" class="inline-flex items-center justify-center p-1.5 text-gray-500 hover:text-[#465FFF] hover:bg-gray-100 rounded-lg transition-colors" title="Ver PDF">
+                                                    <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>
                                                 </a>
-                                                <button @click="openEmailModal(quotation)" class="p-2 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white transition-all transform hover:scale-105 shadow-sm" title="Enviar Correo">
-                                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                                                <button @click="openEmailModal(quotation)" class="inline-flex items-center justify-center p-1.5 text-gray-500 hover:text-[#465FFF] hover:bg-gray-100 rounded-lg transition-colors" title="Enviar Correo">
+                                                    <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" /></svg>
                                                 </button>
-                                                <Link v-if="quotation.cfdi_status !== 'timbrada'" :href="route('quotations.edit', quotation.id)" class="p-2 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white transition-all transform hover:scale-105 shadow-sm" title="Editar">
-                                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                                                <Link v-if="quotation.cfdi_status !== 'timbrada'" :href="route('quotations.edit', quotation.id)" class="inline-flex items-center justify-center p-1.5 text-gray-500 hover:text-[#465FFF] hover:bg-gray-100 rounded-lg transition-colors" title="Editar">
+                                                    <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
                                                 </Link>
-                                                <button v-if="quotation.status !== 'aceptado'" @click="markAsAccepted(quotation.id)" class="p-2 rounded-lg bg-green-50 text-[#84BD00] hover:bg-[#84BD00] hover:text-white transition-all transform hover:scale-105 shadow-sm" title="Aceptar">
-                                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" /></svg>
+                                                <button v-if="quotation.status !== 'aceptado'" @click="markAsAccepted(quotation.id)" class="inline-flex items-center justify-center p-1.5 text-gray-500 hover:text-[#12B76A] hover:bg-emerald-50 rounded-lg transition-colors" title="Aceptar">
+                                                    <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
                                                 </button>
-                                                <button v-if="quotation.cfdi_status !== 'timbrada'" @click="deleteQuotation(quotation.id)" class="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all transform hover:scale-105 shadow-sm" title="Eliminar">
-                                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                <button v-if="quotation.cfdi_status !== 'timbrada'" @click="deleteQuotation(quotation.id)" class="inline-flex items-center justify-center p-1.5 text-gray-500 hover:text-[#F04438] hover:bg-red-50 rounded-lg transition-colors" title="Eliminar">
+                                                    <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
                                                 </button>
                                             </div>
                                         </td>
@@ -241,13 +251,14 @@ const submitEmail = () => {
                     </div>
 
                     <!-- PAGINACIÓN -->
-                    <div v-if="quotations.links.length > 3" class="px-6 py-5 bg-slate-50 border-t border-slate-100 flex justify-center gap-2 overflow-x-auto transition-colors">
-                        <Link v-for="link in quotations.links" :key="link.label" :href="link.url ?? '#'" v-html="link.label" 
-                            class="px-3 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all border shadow-sm shrink-0 whitespace-nowrap"
+                    <div v-if="quotations.links.length > 3" class="px-6 py-4 bg-gray-50/75 border-t border-gray-100 flex justify-center gap-1.5 overflow-x-auto">
+                        <Link v-for="link in quotations.links" :key="link.label" :href="pageUrl(link.url)" v-html="link.label" 
+                            preserve-scroll preserve-state
+                            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border shadow-theme-xs shrink-0 whitespace-nowrap"
                             :class="link.active 
-                                ? 'bg-red-600 border-red-600 text-white shadow-lg' 
-                                : 'bg-white border-slate-200 text-slate-500 hover:border-[#0091DA] hover:text-[#0091DA]'"
-                            :style="!link.url ? 'opacity: 0.3; pointer-events: none;' : ''" />
+                                ? 'bg-[#465FFF] border-[#465FFF] text-white font-semibold' 
+                                : 'bg-white border-gray-200 text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF]'"
+                            :style="!link.url ? 'opacity: 0.4; pointer-events: none;' : ''" />
                     </div>
                 </div>
             </div>

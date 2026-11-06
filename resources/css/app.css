@@ -105,52 +105,52 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* === MAPEO DE COLORES TAILADMIN v2 (BRAND-500 #465FFF) === */
-[class*="bg-[#0091DA]"], [class*="bg-[#007BB8]"], [class*="bg-[#007bb8]"], [class*="bg-[#007bb5]"], [class*="bg-[#3C50E0]"] {
+.bg-\[\#0091DA\], .bg-\[\#007BB8\], .bg-\[\#007bb8\], .bg-\[\#007bb5\], .bg-\[\#3C50E0\] {
     background-color: #465FFF !important;
 }
-[class*="hover:bg-[#007BB8]"]:hover, [class*="hover:bg-[#0091DA]"]:hover, [class*="hover:bg-[#3044D6]"]:hover {
+.hover\:bg-\[\#007BB8\]:hover, .hover\:bg-\[\#0091DA\]:hover, .hover\:bg-\[\#3044D6\]:hover {
     background-color: #3641F5 !important;
 }
-[class*="text-[#0091DA]"], [class*="text-[#007bb8]"], [class*="text-[#3C50E0]"] {
+.text-\[\#0091DA\], .text-\[\#007bb8\], .text-\[\#3C50E0\] {
     color: #465FFF !important;
 }
-[class*="border-[#0091DA]"], [class*="border-[#3C50E0]"] {
+.border-\[\#0091DA\], .border-\[\#3C50E0\] {
     border-color: #465FFF !important;
 }
-[class*="focus:border-[#0091DA]"]:focus, [class*="focus:border-[#3C50E0]"]:focus {
+.focus\:border-\[\#0091DA\]:focus, .focus\:border-\[\#3C50E0\]:focus {
     border-color: #465FFF !important;
 }
 
-[class*="bg-[#E30613]"], [class*="bg-[#C20510]"], [class*="bg-[#c40510]"], [class*="bg-[#D34053]"] {
+.bg-\[\#E30613\], .bg-\[\#C20510\], .bg-\[\#c40510\], .bg-\[\#D34053\] {
     background-color: #F04438 !important;
 }
-[class*="hover:bg-[#C20510]"]:hover, [class*="hover:bg-[#E30613]"]:hover, [class*="hover:bg-[#B93243]"]:hover {
+.hover\:bg-\[\#C20510\]:hover, .hover\:bg-\[\#E30613\]:hover, .hover\:bg-\[\#B93243\]:hover {
     background-color: #D92D20 !important;
 }
-[class*="text-[#E30613]"], [class*="text-[#D34053]"] {
+.text-\[\#E30613\], .text-\[\#D34053\] {
     color: #F04438 !important;
 }
-[class*="border-[#E30613]"], [class*="border-[#D34053]"] {
+.border-\[\#E30613\], .border-\[\#D34053\] {
     border-color: #F04438 !important;
 }
 
-[class*="bg-[#84BD00]"], [class*="bg-[#6D9B00]"], [class*="bg-[#6fa000]"], [class*="bg-[#219653]"] {
+.bg-\[\#84BD00\], .bg-\[\#6D9B00\], .bg-\[\#6fa000\], .bg-\[\#219653\] {
     background-color: #12B76A !important;
 }
-[class*="hover:bg-[#6D9B00]"]:hover, [class*="hover:bg-[#84BD00]"]:hover, [class*="hover:bg-[#1A7943]"]:hover {
+.hover\:bg-\[\#6D9B00\]:hover, .hover\:bg-\[\#84BD00\]:hover, .hover\:bg-\[\#1A7943\]:hover {
     background-color: #039855 !important;
 }
-[class*="text-[#84BD00]"], [class*="text-[#219653]"] {
+.text-\[\#84BD00\], .text-\[\#219653\] {
     color: #12B76A !important;
 }
 
-[class*="bg-[#FFC20E]"], [class*="bg-[#E5AF0D]"], [class*="bg-[#FFA70B]"] {
+.bg-\[\#FFC20E\], .bg-\[\#E5AF0D\], .bg-\[\#FFA70B\] {
     background-color: #F79009 !important;
 }
-[class*="hover:bg-[#E5AF0D]"]:hover, [class*="hover:bg-[#FFC20E]"]:hover, [class*="hover:bg-[#E09207]"]:hover {
+.hover\:bg-\[\#E5AF0D\]:hover, .hover\:bg-\[\#FFC20E\]:hover, .hover\:bg-\[\#E09207\]:hover {
     background-color: #DC6803 !important;
 }
-[class*="text-[#FFC20E]"], [class*="text-[#FFA70B]"] {
+.text-\[\#FFC20E\], .text-\[\#FFA70B\] {
     color: #F79009 !important;
 }
 

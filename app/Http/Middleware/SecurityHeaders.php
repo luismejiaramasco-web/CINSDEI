@@ -29,6 +29,9 @@ class SecurityHeaders
         }
 
         $csp = "default-src 'self'; ";
+        if (config('app.env') !== 'local') {
+            $csp .= "upgrade-insecure-requests; ";
+        }
         $csp .= "script-src $scriptSrc; ";
         $csp .= "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com; ";
         $csp .= "font-src 'self' https://fonts.gstatic.com data:; ";
