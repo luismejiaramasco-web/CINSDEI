@@ -143,6 +143,18 @@ const copyToClipboard = async () => {
         console.error('Error al copiar: ', err);
     }
 };
+
+const renderCommentText = (text) => {
+    if (!text) return '';
+    const escaped = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    return escaped.replace(urlRegex, (url) => {
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-[#465FFF] font-semibold underline underline-offset-2 hover:text-[#3641F5] break-all">${url}</a>`;
+    });
+};
 </script>
 
 <template>
@@ -151,21 +163,21 @@ const copyToClipboard = async () => {
     <AuthenticatedLayout>
         <div class="space-y-6">
             <!-- Header TailAdmin -->
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <div class="h-12 w-12 rounded-xl flex items-center justify-center font-bold text-base shadow-theme-xs shrink-0"
+                    <div class="size-11 sm:size-12 rounded-xl flex items-center justify-center font-bold text-base shadow-theme-xs shrink-0"
                         :class="client.tipo_persona === 'fisica' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-[#E8F8F0] text-[#12B76A]'">
-                        <svg v-if="client.tipo_persona === 'fisica'" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg v-if="client.tipo_persona === 'fisica'" class="size-5 sm:size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                         </svg>
-                        <svg v-else class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg v-else class="size-5 sm:size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                         </svg>
                     </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h1 class="text-2xl font-bold text-gray-800 tracking-tight">{{ client.razon_social }}</h1>
-                            <span class="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-mono font-medium text-gray-600 border border-gray-200">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <h1 class="text-lg sm:text-2xl font-bold text-gray-800 tracking-tight break-words">{{ client.razon_social }}</h1>
+                            <span class="rounded-md bg-gray-100 px-2 py-0.5 text-[11px] sm:text-xs font-mono font-medium text-gray-600 border border-gray-200">
                                 {{ client.rfc }}
                             </span>
                         </div>
@@ -174,10 +186,10 @@ const copyToClipboard = async () => {
                 </div>
 
                 <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
-                    <Link :href="route('clients.index')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 w-full sm:w-auto">
+                    <Link :href="route('clients.index')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 w-full sm:w-auto">
                         Volver
                     </Link>
-                    <Link :href="route('clients.edit', client.id)" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] w-full sm:w-auto">
+                    <Link :href="route('clients.edit', client.id)" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] w-full sm:w-auto">
                         Editar Cliente
                     </Link>
                 </div>
@@ -381,7 +393,7 @@ const copyToClipboard = async () => {
                     :class="activeMobileTab === 'bitacora' ? 'block' : 'hidden lg:block'"
                 >
                     <!-- Encabezado Bitácora -->
-                    <div class="p-4 sm:p-5 border-b border-gray-100 flex items-center justify-between">
+                    <div class="p-3.5 sm:p-5 border-b border-gray-100 flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
                                 <svg class="w-5 h-5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -402,7 +414,7 @@ const copyToClipboard = async () => {
                     </div>
 
                     <!-- Resumen IA opcional -->
-                    <div v-if="client.ai_summary" class="p-4 sm:p-5 border-b border-gray-100 bg-[#F9FAFB]">
+                    <div v-if="client.ai_summary" class="p-3.5 sm:p-5 border-b border-gray-100 bg-[#F9FAFB]">
                         <div class="flex items-center justify-between mb-2">
                             <span class="text-xs font-semibold uppercase tracking-wider text-[#465FFF] flex items-center gap-1.5">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
@@ -417,7 +429,7 @@ const copyToClipboard = async () => {
                     </div>
 
                     <!-- Lista de Comentarios -->
-                    <div class="flex-1 p-4 sm:p-5 space-y-4 overflow-y-auto max-h-[500px]">
+                    <div class="flex-1 p-3.5 sm:p-5 space-y-3.5 overflow-y-auto max-h-[55vh] sm:max-h-[520px] lg:max-h-[600px] no-scrollbar">
                         <div v-if="filteredComments.length === 0" class="py-12 text-center">
                             <svg class="w-12 h-12 text-gray-300 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
@@ -425,21 +437,21 @@ const copyToClipboard = async () => {
                             <p class="text-sm font-medium text-gray-500">No hay actividad registrada.</p>
                         </div>
 
-                        <div v-for="comment in filteredComments" :key="comment.id" class="flex gap-3">
-                            <div class="h-9 w-9 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-xs font-semibold text-gray-700 shrink-0 overflow-hidden">
+                        <div v-for="comment in filteredComments" :key="comment.id" class="flex gap-2.5 sm:gap-3">
+                            <div class="size-8 sm:size-9 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-xs font-semibold text-gray-700 shrink-0 overflow-hidden mt-0.5">
                                 <img v-if="comment.user.foto_path" :src="'/storage/' + comment.user.foto_path" class="h-full w-full object-cover" />
                                 <span v-else>{{ getInitials(comment.user.name) }}</span>
                             </div>
-                            <div class="flex-1 rounded-xl bg-gray-50/75 p-3.5 border border-gray-100">
-                                <div class="flex items-center justify-between mb-1">
-                                    <span class="text-xs font-semibold text-gray-800">{{ comment.user.name }}</span>
-                                    <span class="text-[11px] text-gray-400">{{ formatDate(comment.created_at) }}</span>
+                            <div class="flex-1 min-w-0 rounded-2xl bg-gray-50/80 p-3 sm:p-4 border border-gray-200/80 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs sm:text-sm font-bold text-gray-900 truncate">{{ comment.user.name }}</span>
+                                    <span class="text-[11px] text-gray-400 font-medium shrink-0">{{ formatDate(comment.created_at) }}</span>
                                 </div>
-                                <p class="text-sm text-gray-700 whitespace-pre-wrap">{{ comment.content }}</p>
-                                <div v-if="comment.file_path" class="mt-3">
-                                    <img v-if="isImage(comment.file_path)" :src="getFileUrl(comment.file_path)" class="max-w-xs rounded-lg border border-gray-200 shadow-theme-xs cursor-pointer" onclick="window.open(this.src)" />
+                                <div class="text-xs sm:text-sm text-gray-800 leading-relaxed whitespace-pre-wrap break-words" v-html="renderCommentText(comment.content)"></div>
+                                <div v-if="comment.file_path" class="mt-2.5 pt-1">
+                                    <img v-if="isImage(comment.file_path)" :src="getFileUrl(comment.file_path)" class="max-w-full sm:max-w-xs rounded-xl border border-gray-200 shadow-theme-xs cursor-pointer hover:opacity-95" onclick="window.open(this.src)" />
                                     <a v-else :href="getFileUrl(comment.file_path)" target="_blank" class="inline-flex items-center gap-2 rounded-lg bg-white border border-gray-200 px-3 py-1.5 text-xs font-medium text-[#465FFF] shadow-theme-xs hover:bg-gray-50">
-                                        <svg class="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                                        <svg class="size-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
                                         Descargar archivo adjunto
                                     </a>
                                 </div>
@@ -447,25 +459,53 @@ const copyToClipboard = async () => {
                         </div>
                     </div>
 
-                    <!-- Input / Formulario de Envío -->
-                    <div class="p-4 border-t border-gray-100">
+                    <!-- Input / Formulario de Envío Ergonómico -->
+                    <div class="p-3 sm:p-4 border-t border-gray-100 bg-gray-50/40 rounded-b-2xl">
                         <div v-if="form.file" class="flex items-center justify-between bg-[#ECF3FF] px-3 py-1.5 rounded-lg mb-2 text-xs text-[#465FFF]">
-                            <span class="truncate">{{ form.file.name }}</span>
-                            <button @click="removeFile" class="text-gray-400 hover:text-red-500 font-bold ml-2">✕</button>
+                            <div class="flex items-center gap-1.5 truncate">
+                                <svg class="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                                </svg>
+                                <span class="truncate">{{ form.file.name }}</span>
+                            </div>
+                            <button type="button" @click="removeFile" class="text-gray-400 hover:text-red-500 font-bold ml-2">✕</button>
                         </div>
 
-                        <form @submit.prevent="submitComment" class="flex items-center gap-2">
+                        <form @submit.prevent="submitComment" class="space-y-2.5">
                             <input type="file" ref="fileInput" @change="handleFileChange" class="hidden" accept="image/*,.pdf,.doc,.docx">
                             
-                            <button type="button" @click="triggerFileInput" class="p-2.5 rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-700 shadow-theme-xs" title="Adjuntar archivo">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>
-                            </button>
+                            <textarea 
+                                v-model="form.content" 
+                                rows="2" 
+                                placeholder="Escribe un comentario, nota o llamada con el cliente..." 
+                                class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm text-gray-800 placeholder:text-gray-400 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10 resize-none transition-all"
+                                required
+                            ></textarea>
 
-                            <input v-model="form.content" type="text" placeholder="Escribe un comentario o nota..." class="h-11 flex-1 rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required />
+                            <div class="flex items-center justify-between gap-2">
+                                <button 
+                                    type="button" 
+                                    @click="triggerFileInput" 
+                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 shadow-theme-xs transition-colors" 
+                                    title="Adjuntar archivo o imagen"
+                                >
+                                    <svg class="size-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                                    </svg>
+                                    <span>Adjuntar</span>
+                                </button>
 
-                            <button type="submit" :disabled="!form.content && !form.file" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50">
-                                Enviar
-                            </button>
+                                <button 
+                                    type="submit" 
+                                    :disabled="!form.content && !form.file" 
+                                    class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#465FFF] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50 transition-colors"
+                                >
+                                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                                    </svg>
+                                    <span>Publicar Nota</span>
+                                </button>
+                            </div>
                         </form>
                     </div>
                 </div>
