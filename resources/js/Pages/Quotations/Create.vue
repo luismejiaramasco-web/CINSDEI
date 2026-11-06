@@ -125,6 +125,12 @@ const submit = () => {
             alert(`Por favor ingresa el nombre para la partida #${i + 1}.`);
             return;
         }
+        // Si el concepto supera 255 caracteres, mover automáticamente el exceso a la descripción
+        if (item.nombre_item.length > 255) {
+            const raw = item.nombre_item;
+            item.nombre_item = raw.substring(0, 250);
+            item.descripcion_item = (raw.substring(250) + (item.descripcion_item ? '\n' + item.descripcion_item : '')).trim();
+        }
         if (!item.cantidad || Number(item.cantidad) <= 0) {
             alert(`Por favor ingresa una cantidad válida en la partida #${i + 1}.`);
             return;
@@ -305,8 +311,8 @@ onMounted(() => {
                                             modalTitle="Catálogo de Productos"
                                             @change="onProductSelect(index)"
                                         />
-                                        <input v-model="item.nombre_item" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" placeholder="Nombre en PDF..." />
-                                        <textarea v-model="item.descripcion_item" rows="2" class="w-full rounded-lg border border-gray-300 bg-transparent p-2.5 text-xs text-gray-600 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" placeholder="Especificaciones adicionales..."></textarea>
+                                        <input v-model="item.nombre_item" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" placeholder="Título o concepto breve de la partida..." />
+                                        <textarea v-model="item.descripcion_item" rows="2" class="w-full rounded-lg border border-gray-300 bg-transparent p-2.5 text-xs text-gray-600 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" placeholder="Descripción detallada, especificaciones técnicas, alcances..."></textarea>
                                     </td>
                                     <td class="px-3 py-4">
                                         <input type="number" step="0.01" v-model="item.cantidad" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-2 py-2 text-center text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" min="0.01" />
@@ -379,13 +385,13 @@ onMounted(() => {
                                 <input 
                                     v-model="item.nombre_item" 
                                     class="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
-                                    placeholder="Nombre para el cliente en PDF..." 
+                                    placeholder="Título o concepto breve de la partida..." 
                                 />
                                 <textarea 
                                     v-model="item.descripcion_item" 
                                     rows="2" 
                                     class="w-full rounded-lg border border-gray-300 bg-white p-2.5 text-xs text-gray-600 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
-                                    placeholder="Especificaciones adicionales..."
+                                    placeholder="Descripción detallada, especificaciones técnicas, alcances..."
                                 ></textarea>
                             </div>
 
