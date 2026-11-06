@@ -80,23 +80,23 @@ const deleteSerie = (id) => {
             <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
                 <div class="overflow-x-auto">
                         <table class="w-full text-left whitespace-nowrap">
-                            <thead class="bg-slate-50  text-slate-500  text-[10px] uppercase font-black tracking-widest border-b border-slate-200  transition-colors">
+                            <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
                                 <tr>
-                                    <th class="px-6 py-4">Nombre de la Serie</th>
-                                    <th class="px-6 py-4">Prefijo ID</th>
-                                    <th class="px-6 py-4">Siguiente Folio</th>
-                                    <th class="px-6 py-4 text-right pr-10">Acciones</th>
+                                    <th class="px-6 py-3.5">Nombre de la Serie</th>
+                                    <th class="px-6 py-3.5">Prefijo</th>
+                                    <th class="px-6 py-3.5">Siguiente Folio</th>
+                                    <th class="px-6 py-3.5 text-right pr-6">Acciones</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100  bg-white  transition-colors text-xs">
-                                <tr v-for="serie in series" :key="serie.id" class="group hover:bg-slate-50/80  transition-all duration-150">
+                            <tbody class="divide-y divide-gray-100 text-sm">
+                                <tr v-for="serie in series" :key="serie.id" class="hover:bg-gray-50/60 transition-colors">
                                     <td class="px-6 py-4">
-                                        <div class="text-slate-950  font-black text-sm uppercase tracking-tight transition-colors">{{ serie.nombre }}</div>
+                                        <div class="font-medium text-gray-800">{{ serie.nombre }}</div>
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap font-mono">
-                                        <span class="px-2.5 py-1 bg-blue-50  text-[#0091DA]  rounded border border-blue-100  font-black text-[10px] shadow-sm transition-colors uppercase">{{ serie.prefijo || '---' }}</span>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <span class="font-mono text-xs font-medium text-gray-700 bg-gray-100 px-2.5 py-1 rounded-md border border-gray-200 uppercase">{{ serie.prefijo || '---' }}</span>
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-black text-[#0091DA]  transition-colors">
+                                    <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
                                         {{ serie.ultimo_folio + 1 }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right pr-6">

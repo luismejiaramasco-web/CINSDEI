@@ -14,9 +14,9 @@ const props = defineProps({
 const getStatusColor = (status) => {
     const colors = {
         'borrador': 'bg-gray-100 text-gray-700',
-        'enviado': 'bg-blue-100 text-blue-700',
-        'aceptado': 'bg-green-100 text-green-700',
-        'rechazado': 'bg-red-100 text-red-700'
+        'enviado': 'bg-blue-50 text-blue-700',
+        'aceptado': 'bg-emerald-50 text-emerald-700',
+        'rechazado': 'bg-red-50 text-red-700'
     };
     return colors[status] || 'bg-gray-100 text-gray-700';
 };
@@ -153,38 +153,38 @@ const pageUrl = (url) => {
                         <!-- DESKTOP TABLE -->
                         <div class="hidden md:block overflow-x-auto">
                             <table class="w-full text-left whitespace-nowrap">
-                                <thead class="bg-slate-50 text-slate-500 text-[10px] uppercase font-black tracking-widest border-b border-slate-200 transition-colors">
+                                <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
                                     <tr>
-                                        <th class="px-6 py-4 font-black">Folio</th>
-                                        <th class="px-6 py-4 font-black text-center">Estado</th>
-                                        <th class="px-6 py-4 font-black">Cliente / Razón Social</th>
-                                        <th class="px-6 py-4 font-black">Importe Total</th>
-                                        <th class="px-6 py-4 font-black">Emisión</th>
-                                        <th class="px-6 py-4 text-right pr-10 font-black">Acciones</th>
+                                        <th class="px-6 py-3.5">Folio</th>
+                                        <th class="px-6 py-3.5 text-center">Estado</th>
+                                        <th class="px-6 py-3.5">Cliente / Razón Social</th>
+                                        <th class="px-6 py-3.5">Importe Total</th>
+                                        <th class="px-6 py-3.5">Emisión</th>
+                                        <th class="px-6 py-3.5 text-right pr-6">Acciones</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-slate-100 bg-white transition-colors text-xs">
-                                    <tr v-for="quotation in quotations.data" :key="quotation.id" class="group hover:bg-slate-50/80 transition-all duration-150 border-l-4 border-transparent hover:border-l-[#0091DA]">
+                                <tbody class="divide-y divide-gray-100 text-sm">
+                                    <tr v-for="quotation in quotations.data" :key="quotation.id" class="hover:bg-gray-50/60 transition-colors">
                                         <td class="px-6 py-4">
-                                            <div class="text-sm font-black text-slate-950 uppercase tracking-tight">
+                                            <div class="font-semibold text-gray-800">
                                                 {{ quotation.serie?.prefijo }}{{ String(quotation.folio).padStart(4, '0') }}
                                             </div>
                                         </td>
                                         <td class="px-6 py-4 text-center">
-                                            <span :class="getStatusColor(quotation.status)" class="px-2.5 py-1 rounded-md font-black text-[9px] uppercase tracking-widest border border-current opacity-90 shadow-sm transition-colors">
+                                            <span :class="getStatusColor(quotation.status)" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize">
                                                 {{ quotation.status }}
                                             </span>
                                         </td>
                                         <td class="px-6 py-4">
-                                            <div class="text-xs font-black text-slate-900 truncate max-w-xs transition-colors">{{ quotation.client?.razon_social }}</div>
+                                            <div class="font-medium text-gray-800 truncate max-w-xs">{{ quotation.client?.razon_social }}</div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            <div class="text-sm font-black text-[#84BD00] transition-colors">
+                                            <div class="font-semibold text-gray-900">
                                                 ${{ Number(quotation.total).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}
-                                                <span class="text-[9px] font-black text-slate-400 ml-1 uppercase">{{ quotation.moneda }}</span>
+                                                <span class="text-xs font-normal text-gray-500 ml-1 uppercase">{{ quotation.moneda }}</span>
                                             </div>
                                         </td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-[10px] font-black text-slate-500 uppercase tracking-tighter transition-colors">
+                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                                             {{ new Date(quotation.created_at).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) }}
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap text-right pr-6">

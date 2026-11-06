@@ -57,58 +57,55 @@ const pageUrl = (url) => {
                         <!-- DESKTOP TABLE -->
                         <div class="hidden md:block overflow-x-auto">
                             <table class="w-full text-left whitespace-nowrap">
-                                <thead class="bg-slate-50 text-slate-500 text-[9px] font-black tracking-widest border-b border-gray-200 uppercase transition-colors">
+                                <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
                                     <tr>
-                                        <th class="px-6 py-4 w-32">Código</th>
-                                        <th class="px-6 py-4">Concepto / Descripción Técnica</th>
-                                        <th class="px-6 py-4 text-center w-32">Categoría</th>
-                                        <th class="px-6 py-4">Claves Fiscales (SAT)</th>
-                                        <th class="px-6 py-4 w-48">Inversión Base</th>
-                                        <th class="px-6 py-4 text-right pr-10 w-40">Acciones</th>
+                                        <th class="px-6 py-3.5 w-32">Código</th>
+                                        <th class="px-6 py-3.5">Concepto / Descripción</th>
+                                        <th class="px-6 py-3.5 text-center w-32">Categoría</th>
+                                        <th class="px-6 py-3.5">Claves SAT</th>
+                                        <th class="px-6 py-3.5 w-48">Precio Unitario</th>
+                                        <th class="px-6 py-3.5 text-right pr-6 w-32">Acciones</th>
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-slate-100 bg-white transition-colors text-xs">
-                                    <tr v-for="product in products.data" :key="product.id" class="group hover:bg-slate-50/50 transition-all duration-150">
+                                <tbody class="divide-y divide-gray-100 text-sm">
+                                    <tr v-for="product in products.data" :key="product.id" class="hover:bg-gray-50/60 transition-colors">
                                         <!-- CÓDIGO -->
-                                        <td class="px-6 py-3">
-                                            <span class="text-[10px] font-black text-[#0091DA] bg-blue-50/50 px-2 py-1 rounded-md border border-blue-100/50 shadow-sm tracking-tighter uppercase">{{ product.codigo || 'S/C' }}</span>
+                                        <td class="px-6 py-4">
+                                            <span class="font-mono text-xs font-medium text-gray-700 bg-gray-100 px-2.5 py-1 rounded-md border border-gray-200">
+                                                {{ product.codigo || 'S/C' }}
+                                            </span>
                                         </td>
                                         <!-- CONCEPTO -->
-                                        <td class="px-6 py-3">
-                                            <div class="flex flex-col leading-tight">
-                                                <span class="text-slate-950 font-black text-xs tracking-tight uppercase">{{ product.nombre }}</span>
-                                                <span class="text-[9px] font-bold text-slate-400 mt-0.5 max-w-sm truncate italic">{{ product.descripcion || 'SIN ESPECIFICACIONES TÉCNICAS' }}</span>
+                                        <td class="px-6 py-4">
+                                            <div class="flex flex-col">
+                                                <span class="font-medium text-gray-800">{{ product.nombre }}</span>
+                                                <span class="text-xs text-gray-500 mt-0.5 max-w-sm truncate">{{ product.descripcion || 'Sin descripción adicional' }}</span>
                                             </div>
                                         </td>
                                         <!-- CATEGORÍA -->
-                                        <td class="px-6 py-3 text-center">
-                                            <span :class="getBadgeColor(product.tipo)" class="px-2 py-0.5 rounded-md font-black text-[8px] tracking-[0.1em] uppercase border border-current opacity-80 shadow-sm inline-block">
+                                        <td class="px-6 py-4 text-center">
+                                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize"
+                                                :class="product.tipo === 'servicio' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700'">
                                                 {{ product.tipo }}
                                             </span>
                                         </td>
                                         <!-- FISCAL -->
-                                        <td class="px-6 py-3">
-                                            <div class="flex items-center gap-3">
-                                                <div class="flex items-center gap-1.5">
-                                                    <span class="text-[8px] font-black text-slate-400 uppercase">SAT:</span>
-                                                    <span class="text-[10px] font-black text-slate-700 tracking-tight">{{ product.sat_clave_prod_serv }}</span>
-                                                </div>
-                                                <div class="w-px h-3 bg-slate-200"></div>
-                                                <div class="flex items-center gap-1.5">
-                                                    <span class="text-[8px] font-black text-slate-400 uppercase">UNID:</span>
-                                                    <span class="text-[10px] font-bold text-slate-500 tracking-tighter">{{ product.sat_clave_unidad }}</span>
-                                                </div>
+                                        <td class="px-6 py-4">
+                                            <div class="flex items-center gap-2 text-xs text-gray-600 font-mono">
+                                                <span>{{ product.sat_clave_prod_serv }}</span>
+                                                <span class="text-gray-300">/</span>
+                                                <span>{{ product.sat_clave_unidad }}</span>
                                             </div>
                                         </td>
                                         <!-- PRECIO -->
-                                        <td class="px-6 py-3">
-                                            <div class="text-xs font-black text-slate-950">
+                                        <td class="px-6 py-4">
+                                            <div class="font-semibold text-gray-900">
                                                 ${{ Number(product.precio_unitario).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}
-                                                <span class="text-[8px] font-black text-[#84BD00] ml-1 uppercase">MXN</span>
+                                                <span class="text-xs font-normal text-gray-500 ml-1">MXN</span>
                                             </div>
                                         </td>
                                         <!-- ACCIONES -->
-                                        <td class="px-6 py-3 whitespace-nowrap text-right pr-6">
+                                        <td class="px-6 py-4 whitespace-nowrap text-right pr-6">
                                             <div class="flex items-center justify-end gap-2">
                                                 <Link v-if="product.id" :href="route('products.edit', product.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Editar">
                                                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>

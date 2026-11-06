@@ -83,33 +83,33 @@ const deleteTax = (id) => {
             <!-- TABLA TAILADMIN -->
             <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
                 <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-slate-100  text-left">
-                            <thead class="bg-slate-50  text-slate-500  text-[10px] uppercase font-black tracking-widest border-b border-slate-200  transition-colors">
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
                                 <tr>
-                                    <th class="px-6 py-4">Clave / Alias</th>
-                                    <th class="px-6 py-4">Tipo</th>
-                                    <th class="px-6 py-4">Valor (%)</th>
-                                    <th class="px-6 py-4 text-center">Condición</th>
-                                    <th class="px-6 py-4 text-right pr-10">Acciones</th>
+                                    <th class="px-6 py-3.5">Impuesto</th>
+                                    <th class="px-6 py-3.5">Tipo</th>
+                                    <th class="px-6 py-3.5">Tasa (%)</th>
+                                    <th class="px-6 py-3.5 text-center">Condición</th>
+                                    <th class="px-6 py-3.5 text-right pr-6">Acciones</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100  bg-white  transition-colors text-xs">
-                                <tr v-for="tax in taxes" :key="tax.id" class="group hover:bg-slate-50/80  transition-all duration-150">
+                            <tbody class="divide-y divide-gray-100 text-sm">
+                                <tr v-for="tax in taxes" :key="tax.id" class="hover:bg-gray-50/60 transition-colors">
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="text-sm font-black text-slate-950">{{ tax.nombre }}</div>
-                                        <div class="text-[10px] font-black text-[#0091DA] tracking-widest mt-0.5 uppercase">{{ tax.clave }}</div>
+                                        <div class="font-medium text-gray-800">{{ tax.nombre }}</div>
+                                        <div class="text-xs text-gray-500 mt-0.5 uppercase font-mono">{{ tax.clave }}</div>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <span class="px-2 py-1 rounded bg-gray-50  text-gray-700  font-black text-[10px] tracking-widest uppercase border border-gray-200  shadow-sm transition-colors">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize bg-gray-100 text-gray-700">
                                             {{ tax.tipo }}
                                         </span>
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-black text-slate-950  transition-colors">
+                                    <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
                                         {{ Number(tax.tasa) }}%
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-center">
-                                        <span v-if="tax.exento" class="text-[10px] font-black text-sky-700  bg-sky-50  px-2.5 py-1 rounded-md border border-sky-100  uppercase tracking-tighter italic shadow-sm transition-colors">Exento de Impuesto</span>
-                                        <span v-else class="text-[10px] font-black text-slate-400  uppercase tracking-widest ml-1 transition-colors">Gravado</span>
+                                        <span v-if="tax.exento" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">Exento</span>
+                                        <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Gravado</span>
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-right pr-6">
                                         <div class="flex items-center justify-end gap-2">

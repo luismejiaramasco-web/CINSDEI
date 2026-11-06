@@ -67,55 +67,47 @@ const getRoleLabel = (role) => {
             <!-- TABLA TAILADMIN -->
             <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
                 <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-slate-50 border-b border-gray-200">
-                                    <th class="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-left whitespace-nowrap">Usuario</th>
-                                    <th class="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-center whitespace-nowrap w-40">Rol / Puesto</th>
-                                    <th class="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-left whitespace-nowrap">Contacto Principal</th>
-                                    <th class="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-center whitespace-nowrap">Alta en Sistema</th>
-                                    <th class="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right pr-10 w-40">Acciones</th>
+                        <table class="w-full text-left whitespace-nowrap">
+                            <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
+                                <tr>
+                                    <th class="px-6 py-3.5">Usuario</th>
+                                    <th class="px-6 py-3.5 text-center">Rol / Puesto</th>
+                                    <th class="px-6 py-3.5">Correo</th>
+                                    <th class="px-6 py-3.5 text-center">Fecha Alta</th>
+                                    <th class="px-6 py-3.5 text-right pr-6">Acciones</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100">
-                                <tr v-for="user in filteredUsers" :key="user.id" class="hover:bg-slate-50/80 transition-all duration-150 group">
+                            <tbody class="divide-y divide-gray-100 text-sm">
+                                <tr v-for="user in filteredUsers" :key="user.id" class="hover:bg-gray-50/60 transition-colors">
                                     <!-- INFO USUARIO -->
                                     <td class="px-6 py-4">
-                                        <div class="flex items-center gap-4">
-                                            <div class="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200 overflow-hidden shrink-0">
+                                        <div class="flex items-center gap-3">
+                                            <div class="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200 overflow-hidden shrink-0">
                                                 <img v-if="user.foto_path" :src="'/storage/' + user.foto_path" class="h-full w-full object-cover" />
-                                                <span v-else class="text-xs font-black text-[#0091DA]">{{ user.name.charAt(0) }}</span>
+                                                <span v-else class="text-xs font-medium text-[#465FFF]">{{ user.name.charAt(0) }}</span>
                                             </div>
-                                            <div class="flex flex-col leading-tight text-left">
-                                                <span class="text-xs font-black text-gray-900 uppercase tracking-tight">{{ user.name }}</span>
-                                                <span class="text-[9px] font-bold text-gray-400 mt-1 uppercase tracking-wider italic">
-                                                    {{ user.apodo ? '@' + user.apodo : 'SIN APODO' }}
-                                                </span>
+                                            <div class="flex flex-col">
+                                                <span class="font-medium text-gray-800">{{ user.name }}</span>
+                                                <span class="text-xs text-gray-500" v-if="user.apodo">@{{ user.apodo }}</span>
                                             </div>
                                         </div>
                                     </td>
 
                                     <!-- ROL -->
                                     <td class="px-6 py-4 text-center">
-                                        <span :class="getRoleBadge(user.rol)" class="px-3 py-1 rounded-full font-black text-[9px] uppercase tracking-widest border shadow-sm inline-block">
+                                        <span :class="getRoleBadge(user.rol)" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize">
                                             {{ getRoleLabel(user.rol) }}
                                         </span>
                                     </td>
 
                                     <!-- CORREO -->
-                                    <td class="px-6 py-4">
-                                        <div class="flex items-center gap-2">
-                                            <svg class="h-3 w-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2-2v10a2 2 0 002 2z" /></svg>
-                                            <span class="text-[11px] font-bold text-gray-600 lowercase">{{ user.email }}</span>
-                                        </div>
+                                    <td class="px-6 py-4 text-sm text-gray-600">
+                                        {{ user.email }}
                                     </td>
 
                                     <!-- FECHA ALTA -->
-                                    <td class="px-6 py-4 text-center">
-                                        <div class="flex flex-col items-center">
-                                            <span class="text-[10px] font-black text-gray-700 tracking-tighter">{{ new Date(user.created_at).toLocaleDateString('es-MX', { year: 'numeric', month: 'short', day: 'numeric' }) }}</span>
-                                            <span class="text-[8px] font-bold text-gray-400 uppercase tracking-widest">{{ new Date(user.created_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) }}</span>
-                                        </div>
+                                    <td class="px-6 py-4 text-center text-sm text-gray-500">
+                                        {{ new Date(user.created_at).toLocaleDateString('es-MX', { year: 'numeric', month: 'short', day: 'numeric' }) }}
                                     </td>
 
                                     <!-- ACCIONES -->
