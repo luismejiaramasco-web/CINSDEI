@@ -6,10 +6,10 @@
     <style>
         /* CORE RESET */
         @page { 
-            margin-top: 1.0cm;
+            margin-top: 0.8cm;
             margin-left: 1.2cm;
             margin-right: 1.2cm;
-            margin-bottom: 2.2cm;
+            margin-bottom: 1.4cm;
         }
 
         @font-face {
@@ -107,14 +107,11 @@
         }
 
         /* TABLA DE ITEMS */
-        .table-rounded-wrapper {
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            margin-top: 8px;
-        }
         .items-table {
             width: 100%;
             border-collapse: collapse;
+            margin-top: 8px;
+            border: 1px solid #e2e8f0;
         }
         .items-table thead {
             display: table-header-group;
@@ -122,14 +119,14 @@
         .items-table thead th {
             background-color: #0f172a;
             color: #ffffff;
-            padding: 8px 12px;
+            padding: 7px 10px;
             text-align: left;
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 800;
             text-transform: uppercase;
         }
         .items-table tbody td {
-            padding: 8px 12px;
+            padding: 7px 10px;
             border-bottom: 1px solid #f1f5f9;
             vertical-align: top;
             font-weight: bold;
@@ -140,13 +137,13 @@
         .item-title {
             font-weight: 800;
             color: #0f172a;
-            font-size: 10.5px;
+            font-size: 10px;
         }
         .item-desc {
-            font-size: 9.5px;
+            font-size: 9px;
             color: #475569;
-            margin-top: 4px;
-            line-height: 1.35;
+            margin-top: 3px;
+            line-height: 1.25;
             word-wrap: break-word;
         }
 
@@ -162,25 +159,25 @@
 
         /* NOTAS Y FOOTER */
         .notes-content {
-            font-size: 9.5px;
-            font-weight: normal;
+            font-size: 10px;
+            font-weight: bold;
             color: #1e293b;
             background-color: #f8fafc;
-            padding: 8px 10px;
-            border-radius: 6px;
+            padding: 10px;
+            border-radius: 8px;
             border: 1px solid #e2e8f0;
             word-wrap: break-word;
-            line-height: 1.35;
+            line-height: 1.2;
         }
 
         .base-contact {
             position: fixed;
-            bottom: -1.5cm;
+            bottom: -0.9cm;
             left: 0;
             right: 0;
             text-align: center;
             border-top: 1px solid #e2e8f0;
-            padding-top: 6px;
+            padding-top: 5px;
             font-size: 8.5px;
             color: #475569;
             font-weight: 800;
@@ -257,60 +254,56 @@
         </tr>
     </table>
 
-    <div class="table-rounded-wrapper">
-        <table class="items-table">
-            <thead>
-                <tr>
-                    <th style="width: 8%; text-align: center;">ID</th>
-                    <th style="width: 12%; text-align: center;">CANT.</th>
-                    <th style="width: 50%;">CONCEPTO</th>
-                    <th style="width: 15%; text-align: right;">P. UNITARIO</th>
-                    <th style="width: 15%; text-align: right;">IMPORTE</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($quotation->items as $index => $item)
-                <tr>
-                    <td style="text-align: center; color: #64748b;">{{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }}</td>
-                    <td style="text-align: center; font-weight: 800;">{{ number_format($item->cantidad, 2) }}</td>
-                    <td>
-                        <div class="item-title">{{ $item->nombre_item }}</div>
-                        @if($item->descripcion_item)
-                            <div class="item-desc">{!! nl2br(e(trim($item->descripcion_item))) !!}</div>
-                        @endif
-                        @if($item->discount_percentage > 0)
-                            <div style="font-size: 8px; color: #E30613; font-weight: bold; margin-top: 2px;">
-                                Descuento: {{ number_format($item->discount_percentage, 0) }}% (-${{ number_format($item->discount_amount, 2) }})
-                            </div>
-                        @endif
-                    </td>
-                    <td style="text-align: right;">${{ number_format($item->precio_unitario, 2) }}</td>
-                    <td style="text-align: right; font-weight: 800;">${{ number_format($item->subtotal, 2) }}</td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th style="width: 8%; text-align: center;">ID</th>
+                <th style="width: 12%; text-align: center;">CANT.</th>
+                <th style="width: 50%;">CONCEPTO</th>
+                <th style="width: 15%; text-align: right;">P. UNITARIO</th>
+                <th style="width: 15%; text-align: right;">IMPORTE</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach($quotation->items as $index => $item)
+            <tr>
+                <td style="text-align: center; color: #64748b;">{{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }}</td>
+                <td style="text-align: center; font-weight: 800;">{{ number_format($item->cantidad, 2) }}</td>
+                <td>
+                    <div class="item-title">{{ $item->nombre_item }}</div>
+                    @if($item->descripcion_item)
+                        <div class="item-desc">{!! nl2br(e(trim($item->descripcion_item))) !!}</div>
+                    @endif
+                    @if($item->discount_percentage > 0)
+                        <div style="font-size: 8px; color: #E30613; font-weight: bold; margin-top: 2px;">
+                            Descuento: {{ number_format($item->discount_percentage, 0) }}% (-${{ number_format($item->discount_amount, 2) }})
+                        </div>
+                    @endif
+                </td>
+                <td style="text-align: right;">${{ number_format($item->precio_unitario, 2) }}</td>
+                <td style="text-align: right; font-weight: 800;">${{ number_format($item->subtotal, 2) }}</td>
+            </tr>
+            @endforeach
+        </tbody>
+    </table>
 
     <div class="summary-box">
-        <div class="table-rounded-wrapper" style="width: 280px; margin-left: auto;">
-            <table class="items-table">
-                <tr>
-                    <td style="background-color: #f8fafc; color: #64748b; width: 45%; border-bottom: 1px solid #e2e8f0;">Subtotal</td>
-                    <td style="text-align: right; width: 55%; font-weight: 800;">${{ number_format($quotation->subtotal, 2) }}</td>
-                </tr>
-                @if($quotation->iva > 0)
-                <tr>
-                    <td style="background-color: #f8fafc; color: #64748b; border-bottom: 1px solid #e2e8f0;">IVA</td>
-                    <td style="text-align: right; font-weight: 800;">${{ number_format($quotation->iva, 2) }}</td>
-                </tr>
-                @endif
-                <tr class="grand-total-row">
-                    <td style="text-transform: uppercase;">Total Neto</td>
-                    <td style="font-size: 16px; text-align: right;">${{ number_format($quotation->total, 2) }}</td>
-                </tr>
-            </table>
-        </div>
+        <table class="items-table" style="width: 260px; margin-left: auto; margin-top: 0;">
+            <tr>
+                <td style="background-color: #f8fafc; color: #64748b; width: 45%; border-bottom: 1px solid #e2e8f0;">Subtotal</td>
+                <td style="text-align: right; width: 55%; font-weight: 800;">${{ number_format($quotation->subtotal, 2) }}</td>
+            </tr>
+            @if($quotation->iva > 0)
+            <tr>
+                <td style="background-color: #f8fafc; color: #64748b; border-bottom: 1px solid #e2e8f0;">IVA</td>
+                <td style="text-align: right; font-weight: 800;">${{ number_format($quotation->iva, 2) }}</td>
+            </tr>
+            @endif
+            <tr class="grand-total-row">
+                <td style="text-transform: uppercase;">Total Neto</td>
+                <td style="font-size: 16px; text-align: right;">${{ number_format($quotation->total, 2) }}</td>
+            </tr>
+        </table>
     </div>
 
     <div class="footer-wrap">
