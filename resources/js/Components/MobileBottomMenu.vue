@@ -44,11 +44,11 @@ const emit = defineEmits(['close']);
                     <div class="flex items-center gap-4 mb-8 p-4 bg-slate-50 rounded-3xl border border-slate-100">
                         <div class="h-14 w-14 rounded-2xl overflow-hidden border-2 border-white shadow-md bg-white flex items-center justify-center">
                             <img v-if="user.foto_path" :src="'/storage/' + user.foto_path" class="h-full w-full object-cover" />
-                            <span v-else class="text-xl font-black text-[#0091DA] capitalize">{{ user.name.charAt(0) }}</span>
+                            <span v-else class="text-xl font-bold text-[#465FFF] capitalize">{{ user.name.charAt(0) }}</span>
                         </div>
                         <div>
-                            <p class="text-sm font-black text-slate-900 leading-tight">{{ user.name }}</p>
-                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{{ user.rol.replace('_', ' ') }}</p>
+                            <p class="text-sm font-semibold text-gray-800 leading-tight">{{ user.name }}</p>
+                            <p class="text-[10px] font-medium text-gray-400 uppercase tracking-wider mt-0.5">{{ user.rol.replace('_', ' ') }}</p>
                         </div>
                     </div>
 
@@ -56,34 +56,34 @@ const emit = defineEmits(['close']);
                     <div class="space-y-6">
                         <!-- Administración -->
                         <div>
-                            <p class="px-2 text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Módulos Administrativos</p>
+                            <p class="px-2 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Módulos Administrativos</p>
                             <div class="grid grid-cols-1 gap-2">
-                                <Link :href="route('users.index')" @click="emit('close')" class="flex items-center p-4 rounded-2xl bg-slate-50 border border-transparent hover:border-slate-200 active:bg-slate-100 transition-all group">
-                                    <div class="p-2 bg-white rounded-xl shadow-sm text-slate-600 group-hover:text-[#0091DA]"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg></div>
-                                    <span class="ml-4 text-xs font-black text-slate-700 uppercase tracking-tight">Gestión de Usuarios</span>
+                                <Link :href="route('users.index')" @click="emit('close')" class="flex items-center p-3.5 rounded-xl bg-gray-50 border border-gray-200 hover:border-[#465FFF] transition-all group">
+                                    <div class="p-2 bg-white rounded-lg shadow-theme-xs text-gray-500 group-hover:text-[#465FFF]"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg></div>
+                                    <span class="ml-3 text-sm font-medium text-gray-700">Gestión de Usuarios</span>
                                 </Link>
-                                <Link :href="route('series.index')" @click="emit('close')" class="flex items-center p-4 rounded-2xl bg-slate-50 border border-transparent hover:border-slate-200 active:bg-slate-100 transition-all group">
-                                    <div class="p-2 bg-white rounded-xl shadow-sm text-slate-600 group-hover:text-orange-600"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" /></svg></div>
-                                    <span class="ml-4 text-xs font-black text-slate-700 uppercase tracking-tight">Series y Folios</span>
+                                <Link :href="route('series.index')" @click="emit('close')" class="flex items-center p-3.5 rounded-xl bg-gray-50 border border-gray-200 hover:border-[#465FFF] transition-all group">
+                                    <div class="p-2 bg-white rounded-lg shadow-theme-xs text-gray-500 group-hover:text-[#465FFF]"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" /></svg></div>
+                                    <span class="ml-3 text-sm font-medium text-gray-700">Series y Folios</span>
                                 </Link>
-                                <Link :href="route('taxes.index')" @click="emit('close')" class="flex items-center p-4 rounded-2xl bg-slate-50 border border-transparent hover:border-slate-200 active:bg-slate-100 transition-all group">
-                                    <div class="p-2 bg-white rounded-xl shadow-sm text-slate-600 group-hover:text-[#84BD00]"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1" /></svg></div>
-                                    <span class="ml-4 text-xs font-black text-slate-700 uppercase tracking-tight">Capa de Impuestos</span>
+                                <Link :href="route('taxes.index')" @click="emit('close')" class="flex items-center p-3.5 rounded-xl bg-gray-50 border border-gray-200 hover:border-[#465FFF] transition-all group">
+                                    <div class="p-2 bg-white rounded-lg shadow-theme-xs text-gray-500 group-hover:text-[#465FFF]"><svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1" /></svg></div>
+                                    <span class="ml-3 text-sm font-medium text-gray-700">Capa de Impuestos</span>
                                 </Link>
                             </div>
                         </div>
 
                         <!-- Configuración -->
                         <div>
-                            <p class="px-2 text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Ajustes Personales</p>
+                            <p class="px-2 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Ajustes Personales</p>
                             <div class="grid grid-cols-2 gap-3">
-                                <Link :href="route('company.edit')" @click="emit('close')" class="flex flex-col items-center justify-center p-5 rounded-3xl bg-blue-50/50 border border-blue-100 group transition-all">
-                                    <svg class="w-6 h-6 text-[#0091DA] mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
-                                    <span class="text-[9px] font-black text-[#0091DA] uppercase tracking-widest">Empresa</span>
+                                <Link :href="route('company.edit')" @click="emit('close')" class="flex flex-col items-center justify-center p-4 rounded-xl bg-gray-50 border border-gray-200 hover:border-[#465FFF] group transition-all">
+                                    <svg class="w-6 h-6 text-gray-500 group-hover:text-[#465FFF] mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+                                    <span class="text-xs font-medium text-gray-700 group-hover:text-[#465FFF]">Empresa</span>
                                 </Link>
-                                <Link :href="route('profile.edit')" @click="emit('close')" class="flex flex-col items-center justify-center p-5 rounded-3xl bg-slate-50 border border-slate-200 group transition-all">
-                                    <svg class="w-6 h-6 text-slate-600 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
-                                    <span class="text-[9px] font-black text-slate-600 uppercase tracking-widest">Mi Perfil</span>
+                                <Link :href="route('profile.edit')" @click="emit('close')" class="flex flex-col items-center justify-center p-4 rounded-xl bg-gray-50 border border-gray-200 hover:border-[#465FFF] group transition-all">
+                                    <svg class="w-6 h-6 text-gray-500 group-hover:text-[#465FFF] mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+                                    <span class="text-xs font-medium text-gray-700 group-hover:text-[#465FFF]">Mi Perfil</span>
                                 </Link>
                             </div>
                         </div>

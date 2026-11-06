@@ -94,96 +94,110 @@ const onKeyChange = (e) => {
                             <div>
                                 <h3 class="text-sm font-black text-gray-900">Logo Institucional</h3>
                                 <p class="text-xs text-gray-500 mt-1">Este logo se utilizará en tus cotizaciones y facturas PDF.</p>
-                                <p class="text-[10px] text-[#0091DA] font-bold uppercase mt-2">Formatos: JPG, PNG, SVG (Max 2MB)</p>
+                                <p class="text-xs text-[#465FFF] font-semibold mt-2">Formatos: JPG, PNG, SVG (Máx. 2MB)</p>
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div class="md:col-span-2">
-                                <InputLabel for="nombre" value="Razón Social (sin régimen societario para CFDI 4.0)" />
-                                <TextInput id="nombre" type="text" class="mt-1 block w-full" v-model="form.nombre" required />
-                                <InputError class="mt-2" :message="form.errors.nombre" />
+                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Razón Social (sin régimen societario para CFDI 4.0) *</label>
+                                <TextInput id="nombre" type="text" class="w-full" v-model="form.nombre" required placeholder="Nombre de la empresa" />
+                                <InputError class="mt-1" :message="form.errors.nombre" />
                             </div>
 
                             <div>
-                                <InputLabel for="rfc" value="RFC del Emisor" />
-                                <TextInput id="rfc" type="text" class="mt-1 block w-full uppercase" v-model="form.rfc" />
-                                <InputError class="mt-2" :message="form.errors.rfc" />
+                                <label class="block text-sm font-medium text-gray-700 mb-1.5">RFC del Emisor *</label>
+                                <TextInput id="rfc" type="text" class="w-full uppercase" v-model="form.rfc" placeholder="XAXX010101000" />
+                                <InputError class="mt-1" :message="form.errors.rfc" />
                             </div>
 
                             <div>
-                                <InputLabel for="sat_regimen_fiscal" value="Régimen Fiscal (SAT)" />
-                                <select id="sat_regimen_fiscal" v-model="form.sat_regimen_fiscal" class="mt-1 block w-full border-gray-300 focus:border-[#0091DA] focus:ring-[#0091DA] rounded-lg shadow-sm text-sm">
+                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Régimen Fiscal (SAT) *</label>
+                                <select id="sat_regimen_fiscal" v-model="form.sat_regimen_fiscal" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10">
                                     <option value="">Selecciona un régimen...</option>
                                     <option v-for="regimen in regimenes" :key="regimen.id" :value="regimen.id">
                                         {{ regimen.id }} - {{ regimen.texto }}
                                     </option>
                                 </select>
-                                <InputError class="mt-2" :message="form.errors.sat_regimen_fiscal" />
+                                <InputError class="mt-1" :message="form.errors.sat_regimen_fiscal" />
                             </div>
 
                             <div class="md:col-span-2">
-                                <InputLabel for="direccion" value="Dirección Fiscal Completa" />
-                                <textarea id="direccion" class="mt-1 block w-full border-gray-300 focus:border-[#0091DA] focus:ring-[#0091DA] rounded-md shadow-sm" v-model="form.direccion" rows="2"></textarea>
-                                <InputError class="mt-2" :message="form.errors.direccion" />
+                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Dirección Fiscal Completa</label>
+                                <textarea id="direccion" class="w-full rounded-lg border border-gray-300 bg-transparent p-3 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" v-model="form.direccion" rows="2" placeholder="Calle, número, colonia, municipio, estado"></textarea>
+                                <InputError class="mt-1" :message="form.errors.direccion" />
                             </div>
 
                             <div>
-                                <InputLabel for="codigo_postal" value="Código Postal Fiscal (Lugar de Expedición)" />
-                                <TextInput id="codigo_postal" type="text" maxlength="5" class="mt-1 block w-full" v-model="form.codigo_postal" placeholder="Ej. 43800" />
-                                <InputError class="mt-2" :message="form.errors.codigo_postal" />
+                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Código Postal Fiscal *</label>
+                                <TextInput id="codigo_postal" type="text" maxlength="5" class="w-full" v-model="form.codigo_postal" placeholder="Ej. 43800" />
+                                <InputError class="mt-1" :message="form.errors.codigo_postal" />
                             </div>
 
                             <div>
-                                <InputLabel for="telefono" value="Teléfono de Contacto" />
-                                <TextInput id="telefono" type="text" class="mt-1 block w-full" v-model="form.telefono" />
-                                <InputError class="mt-2" :message="form.errors.telefono" />
+                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Teléfono de Contacto</label>
+                                <TextInput id="telefono" type="text" class="w-full" v-model="form.telefono" placeholder="Ej. 55 1234 5678" />
+                                <InputError class="mt-1" :message="form.errors.telefono" />
                             </div>
 
                             <div class="md:col-span-2">
-                                <InputLabel for="email" value="Correo Electrónico de Empresa" />
-                                <TextInput id="email" type="email" class="mt-1 block w-full" v-model="form.email" />
-                                <InputError class="mt-2" :message="form.errors.email" />
+                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Correo Electrónico de Empresa</label>
+                                <TextInput id="email" type="email" class="w-full" v-model="form.email" placeholder="contacto@empresa.com" />
+                                <InputError class="mt-1" :message="form.errors.email" />
                             </div>
                         </div>
 
                         <!-- CSD CERTIFICATES SECTION -->
                         <div class="border-t border-gray-100 pt-8 mt-8">
-                            <h3 class="text-sm font-black text-gray-900 mb-1">Certificado de Sello Digital (CSD) para Timbrado SAT</h3>
+                            <h3 class="text-base font-semibold text-gray-800 mb-1">Certificado de Sello Digital (CSD) para Timbrado SAT</h3>
                             <p class="text-xs text-gray-500 mb-6">Archivos requeridos para sellar electrónicamente tus facturas ante el SAT y Finkok.</p>
                             
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-50 p-6 rounded-xl border border-slate-200">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-gray-50/75 p-6 rounded-2xl border border-gray-200">
                                 <div>
-                                    <InputLabel for="csd_cer" value="Archivo Certificado (.cer)" />
-                                    <input id="csd_cer" type="file" @change="onCerChange" accept=".cer" class="mt-2 block w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-[#0091DA] file:text-white hover:file:bg-[#007bb5]" />
-                                    <p v-if="company?.csd_cer_path" class="text-[10px] text-green-600 font-bold mt-2">Certificado .cer cargado</p>
-                                    <p v-else class="text-[10px] text-amber-600 font-medium mt-2">Sin archivo .cer</p>
-                                    <InputError class="mt-2" :message="form.errors.csd_cer" />
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Archivo Certificado (.cer)</label>
+                                    <input id="csd_cer" type="file" @change="onCerChange" accept=".cer" class="mt-2 block w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#465FFF] file:text-white hover:file:bg-[#3641F5] cursor-pointer" />
+                                    <p v-if="company?.csd_cer_path" class="text-xs text-[#12B76A] font-medium mt-2 flex items-center gap-1">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                                        Certificado .cer cargado
+                                    </p>
+                                    <p v-else class="text-xs text-amber-600 font-medium mt-2">Sin archivo .cer</p>
+                                    <InputError class="mt-1" :message="form.errors.csd_cer" />
                                 </div>
 
                                 <div>
-                                    <InputLabel for="csd_key" value="Archivo Llave Privada (.key)" />
-                                    <input id="csd_key" type="file" @change="onKeyChange" accept=".key" class="mt-2 block w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-[#0091DA] file:text-white hover:file:bg-[#007bb5]" />
-                                    <p v-if="company?.csd_key_path" class="text-[10px] text-green-600 font-bold mt-2">Llave .key cargada</p>
-                                    <p v-else class="text-[10px] text-amber-600 font-medium mt-2">Sin archivo .key</p>
-                                    <InputError class="mt-2" :message="form.errors.csd_key" />
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Archivo Llave Privada (.key)</label>
+                                    <input id="csd_key" type="file" @change="onKeyChange" accept=".key" class="mt-2 block w-full text-xs text-gray-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#465FFF] file:text-white hover:file:bg-[#3641F5] cursor-pointer" />
+                                    <p v-if="company?.csd_key_path" class="text-xs text-[#12B76A] font-medium mt-2 flex items-center gap-1">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                                        Llave .key cargada
+                                    </p>
+                                    <p v-else class="text-xs text-amber-600 font-medium mt-2">Sin archivo .key</p>
+                                    <InputError class="mt-1" :message="form.errors.csd_key" />
                                 </div>
 
                                 <div>
-                                    <InputLabel for="csd_password" value="Contraseña de la Llave Privada" />
-                                    <TextInput id="csd_password" type="password" class="mt-1 block w-full text-sm" v-model="form.csd_password" placeholder="Contraseña CSD" />
-                                    <p v-if="company?.csd_password" class="text-[10px] text-green-600 font-bold mt-2">Contraseña configurada</p>
-                                    <p v-else class="text-[10px] text-amber-600 font-medium mt-2">Sin contraseña</p>
-                                    <InputError class="mt-2" :message="form.errors.csd_password" />
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Contraseña de la Llave Privada</label>
+                                    <TextInput id="csd_password" type="password" class="w-full" v-model="form.csd_password" placeholder="Contraseña CSD" />
+                                    <p v-if="company?.csd_password" class="text-xs text-[#12B76A] font-medium mt-2 flex items-center gap-1">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                                        Contraseña configurada
+                                    </p>
+                                    <p v-else class="text-xs text-amber-600 font-medium mt-2">Sin contraseña</p>
+                                    <InputError class="mt-1" :message="form.errors.csd_password" />
                                 </div>
                             </div>
                         </div>
 
                         <div class="flex items-center justify-end gap-4 border-t border-gray-100 pt-6">
-                            <div v-if="form.recentlySuccessful" class="text-sm font-bold text-green-600 animate-pulse tracking-widest">¡Guardado con éxito!</div>
-                            <PrimaryButton :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                                Guardar Cambios
-                            </PrimaryButton>
+                            <div v-if="form.recentlySuccessful" class="text-sm font-medium text-[#12B76A]">Cambios guardados correctamente</div>
+                            <button
+                                type="submit"
+                                :disabled="form.processing"
+                                class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-6 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50 transition-colors"
+                            >
+                                <span v-if="form.processing">Guardando...</span>
+                                <span v-else>Guardar Cambios</span>
+                            </button>
                         </div>
                     </form>
                 </div>

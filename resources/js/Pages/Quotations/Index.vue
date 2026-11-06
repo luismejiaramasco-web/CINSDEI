@@ -290,96 +290,60 @@ const pageUrl = (url) => {
         <!-- FLOATING ACTION BUTTON (MOBILE) -->
         <Link 
             :href="route('quotations.create')" 
-            class="lg:hidden fixed bottom-24 right-6 w-16 h-16 bg-[#0091DA] text-white rounded-full flex items-center justify-center shadow-2xl shadow-blue-600/40 z-[90] active:scale-90 transition-all duration-200 border-4 border-white/20"
+            class="lg:hidden fixed bottom-24 right-6 w-14 h-14 bg-[#465FFF] text-white rounded-full flex items-center justify-center shadow-theme-lg hover:bg-[#3641F5] z-[90] active:scale-95 transition-all"
         >
-            <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
         </Link>
     </AuthenticatedLayout>
 
-    <!-- Modal Enviar Correo Estilo Premium -->
-    <AppModal :show="isEmailModalOpen" @close="isEmailModalOpen = false" raw maxWidth="xl">
-        <div class="relative overflow-hidden bg-white rounded-3xl shadow-2xl border border-slate-200">
-            <!-- Header decorativo más limpio y claro -->
-            <div class="bg-white p-6 border-b border-slate-100 flex items-center justify-between">
-                <h3 class="text-xl font-black uppercase tracking-widest text-slate-800 flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                    </div>
-                    Enviar Cotización <span class="text-[#0091DA]">{{ currentQuotationFolio }}</span>
-                </h3>
-                <button @click="isEmailModalOpen = false" class="text-slate-400 hover:text-slate-600 transition-colors p-2 rounded-full hover:bg-slate-50">
-                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-                </button>
+    <!-- Modal Enviar Correo TailAdmin -->
+    <AppModal :show="isEmailModalOpen" @close="isEmailModalOpen = false" raw maxWidth="lg">
+        <div class="rounded-2xl bg-white shadow-theme-lg border border-gray-200 overflow-hidden">
+            <div class="p-6 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800">Enviar Cotización</h3>
+                    <p class="text-xs text-gray-500 mt-0.5">Folio: <span class="font-mono font-semibold text-[#465FFF]">{{ currentQuotationFolio }}</span></p>
+                </div>
+                <button @click="isEmailModalOpen = false" class="text-gray-400 hover:text-gray-600">✕</button>
             </div>
             
-            <form @submit.prevent="submitEmail" class="p-8 space-y-6">
-                <!-- Para -->
+            <form @submit.prevent="submitEmail" class="p-6 space-y-4">
                 <div>
-                    <label class="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
-                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                        Para (Correo Destino)
-                    </label>
-                    <input type="email" v-model="emailForm.email_to" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-[#0091DA] focus:ring-[#0091DA] focus:bg-white transition-colors shadow-sm" required>
-                    <div v-if="emailForm.errors.email_to" class="text-red-500 text-[10px] font-bold mt-1 tracking-wide">{{ emailForm.errors.email_to }}</div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Correo Destinatario *</label>
+                    <input type="email" v-model="emailForm.email_to" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" placeholder="cliente@correo.com" required />
+                    <div v-if="emailForm.errors.email_to" class="text-[#F04438] text-xs mt-1">{{ emailForm.errors.email_to }}</div>
                 </div>
 
-                <!-- Asunto -->
                 <div>
-                    <label class="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
-                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        Asunto
-                    </label>
-                    <input type="text" v-model="emailForm.subject" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-[#0091DA] focus:ring-[#0091DA] focus:bg-white transition-colors shadow-sm" required>
-                    <div v-if="emailForm.errors.subject" class="text-red-500 text-[10px] font-bold mt-1 tracking-wide">{{ emailForm.errors.subject }}</div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Asunto *</label>
+                    <input type="text" v-model="emailForm.subject" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required />
+                    <div v-if="emailForm.errors.subject" class="text-[#F04438] text-xs mt-1">{{ emailForm.errors.subject }}</div>
                 </div>
 
-                <!-- CC -->
                 <div>
-                    <label class="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
-                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                        CC (Con copia a) <span class="text-slate-400 font-medium normal-case ml-1 tracking-normal">(Opcional)</span>
-                    </label>
-                    <input type="email" v-model="emailForm.email_cc" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:border-[#0091DA] focus:ring-[#0091DA] focus:bg-white transition-colors shadow-sm">
-                    <div v-if="emailForm.errors.email_cc" class="text-red-500 text-[10px] font-bold mt-1 tracking-wide">{{ emailForm.errors.email_cc }}</div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Con Copia a (CC)</label>
+                    <input type="email" v-model="emailForm.email_cc" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" placeholder="copia@correo.com" />
+                    <div v-if="emailForm.errors.email_cc" class="text-[#F04438] text-xs mt-1">{{ emailForm.errors.email_cc }}</div>
                 </div>
 
-                <!-- Mensaje -->
                 <div>
-                    <label class="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
-                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7"/></svg>
-                        Cuerpo del Mensaje
-                    </label>
-                    <textarea v-model="emailForm.body" rows="5" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:border-[#0091DA] focus:ring-[#0091DA] focus:bg-white transition-colors shadow-sm resize-none" required></textarea>
-                    <div v-if="emailForm.errors.body" class="text-red-500 text-[10px] font-bold mt-1 tracking-wide">{{ emailForm.errors.body }}</div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Mensaje *</label>
+                    <textarea v-model="emailForm.body" rows="4" class="w-full rounded-lg border border-gray-300 bg-transparent p-3 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required></textarea>
+                    <div v-if="emailForm.errors.body" class="text-[#F04438] text-xs mt-1">{{ emailForm.errors.body }}</div>
                 </div>
 
-                <!-- Archivos Adjuntos -->
                 <div>
-                    <label class="block text-[11px] font-black text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-2">
-                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-                        Archivos Adicionales <span class="text-slate-400 font-medium normal-case ml-1 tracking-normal">(Opcional)</span>
-                    </label>
-                    <div class="relative">
-                        <input type="file" multiple @change="handleFileChange" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-black file:uppercase file:tracking-widest file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
-                    </div>
-                    <p class="text-[10px] text-slate-400 mt-2 font-medium">Puedes adjuntar hasta 5 archivos (máx. 10MB cada uno). El PDF de la cotización se adjunta automáticamente.</p>
-                    <div v-if="emailForm.errors.attachments" class="text-red-500 text-[10px] font-bold mt-1 tracking-wide">{{ emailForm.errors.attachments }}</div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Archivos Adicionales</label>
+                    <input type="file" multiple @change="handleFileChange" class="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#465FFF] file:text-white hover:file:bg-[#3641F5] cursor-pointer" />
+                    <p class="text-[11px] text-gray-400 mt-1">El PDF de la cotización se adjuntará automáticamente.</p>
                 </div>
 
-                <!-- Footer -->
-                <div class="flex justify-end gap-3 pt-6 border-t border-slate-100 mt-6">
-                    <button type="button" @click="isEmailModalOpen = false" class="px-6 py-3 bg-white border border-slate-200 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 transition-colors">
+                <div class="flex justify-end gap-3 pt-4 border-t border-gray-100">
+                    <button type="button" @click="isEmailModalOpen = false" class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
                         Cancelar
                     </button>
-                    <button type="submit" :disabled="emailForm.processing" class="px-8 py-3 bg-[#0091DA] text-white rounded-xl text-[11px] font-black uppercase tracking-widest shadow-lg shadow-blue-500/30 hover:bg-[#007bb8] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 flex items-center gap-2 transition-all">
-                        <span v-if="emailForm.processing" class="flex items-center gap-2">
-                            <svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                            Enviando...
-                        </span>
-                        <span v-else class="flex items-center gap-2">
-                            Enviar Correo Ahora
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                        </span>
+                    <button type="submit" :disabled="emailForm.processing" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-5 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50">
+                        {{ emailForm.processing ? 'Enviando...' : 'Enviar Correo' }}
                     </button>
                 </div>
             </form>

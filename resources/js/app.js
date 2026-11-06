@@ -30,7 +30,6 @@ createInertiaApp({
             .mount(el);
     },
     progress: {
-        // Actualicé este color al Azul Corporativo (#0091DA) en lugar del gris
-        color: '#0091DA',
+        color: '#465FFF',
     },
 });

@@ -132,39 +132,39 @@ const deleteSerie = (id) => {
         <AppModal 
             :show="showingModal" 
             @close="closeModal" 
-            :title="editingSerie ? 'MODIFICAR SERIE' : 'NUEVA CONFIGURACIÓN'"
+            :title="editingSerie ? 'Editar Serie' : 'Nueva Serie'"
             type="info"
         >
-            <form @submit.prevent="submit" id="serieForm" class="space-y-6 text-left p-1">
+            <form @submit.prevent="submit" id="serieForm" class="space-y-4 text-left">
                 <div>
-                    <InputLabel for="nombre" value="Nombre Descriptivo *" class="text-[10px] font-black uppercase tracking-widest text-[#0091DA] " />
-                    <TextInput id="nombre" type="text" class="mt-1 block w-full bg-gray-50  border-gray-200  rounded-xl font-black text-slate-950  transition-colors" v-model="form.nombre" placeholder="Ej. Facturación General" required />
-                    <InputError class="mt-2" :message="form.errors.nombre" />
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Nombre Descriptivo *</label>
+                    <TextInput id="nombre" type="text" class="w-full" v-model="form.nombre" placeholder="Ej. Facturación General" required />
+                    <InputError class="mt-1" :message="form.errors.nombre" />
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <InputLabel for="prefijo" value="Prefijo de la Serie *" class="text-[10px] font-black uppercase tracking-widest text-gray-400 " />
-                        <TextInput id="prefijo" type="text" class="mt-1 block w-full uppercase bg-gray-50  border-gray-200  rounded-xl font-black px-4 text-slate-950  transition-colors" v-model="form.prefijo" placeholder="Ej. FAC" />
-                        <InputError class="mt-2" :message="form.errors.prefijo" />
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Prefijo de la Serie *</label>
+                        <TextInput id="prefijo" type="text" class="w-full uppercase" v-model="form.prefijo" placeholder="Ej. FAC" />
+                        <InputError class="mt-1" :message="form.errors.prefijo" />
                     </div>
 
                     <div>
-                        <InputLabel for="ultimo_folio" value="Último Folio Utilizado *" class="text-[10px] font-black uppercase tracking-widest text-gray-400 " />
-                        <TextInput id="ultimo_folio" type="number" class="mt-1 block w-full bg-gray-50  border-gray-200  rounded-xl font-black px-4 text-slate-950  transition-colors" v-model="form.ultimo_folio" required />
-                        <InputError class="mt-2" :message="form.errors.ultimo_folio" />
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Último Folio Utilizado *</label>
+                        <TextInput id="ultimo_folio" type="number" class="w-full" v-model="form.ultimo_folio" required />
+                        <InputError class="mt-1" :message="form.errors.ultimo_folio" />
                     </div>
                 </div>
             </form>
 
             <template #footer>
-                <div class="flex flex-col gap-2 w-full">
-                    <AppButton @click="submit" variant="primary" :disabled="form.processing" class="w-full justify-center py-3.5 font-black text-xs uppercase tracking-widest">
-                        {{ editingSerie ? 'ACTUALIZAR SERIE' : 'GUARDAR CONFIGURACIÓN' }}
-                    </AppButton>
-                    <SecondaryButton @click="closeModal" class="w-full justify-center py-3.5 border-transparent bg-gray-100  hover:bg-gray-200  text-gray-600  font-black text-xs uppercase tracking-widest transition-all">
-                        CANCELAR
-                    </SecondaryButton>
+                <div class="flex flex-col sm:flex-row gap-2 w-full">
+                    <button type="button" @click="closeModal" class="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
+                        Cancelar
+                    </button>
+                    <button type="button" @click="submit" :disabled="form.processing" class="flex-1 rounded-lg bg-[#465FFF] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50">
+                        {{ editingSerie ? 'Actualizar Serie' : 'Guardar Serie' }}
+                    </button>
                 </div>
             </template>
         </AppModal>

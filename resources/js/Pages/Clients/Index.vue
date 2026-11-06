@@ -139,45 +139,48 @@ const pageUrl = (url) => {
                     </div>
 
                     <!-- VISTA MÓVIL ADAPTADA -->
-                    <div class="md:hidden flex flex-col divide-y divide-gray-200 bg-white transition-colors">
-                        <div v-for="client in clients.data" :key="client.id" class="p-5 flex flex-col gap-4 relative overflow-hidden">
-                            
-                            <div class="absolute left-0 top-0 bottom-0 w-1.5" 
-                                :class="client.tipo_persona === 'fisica' ? 'bg-[#0091DA]' : 'bg-[#84BD00]'"></div>
-
-                            <div class="flex justify-between items-start pl-2">
+                    <div class="md:hidden flex flex-col divide-y divide-gray-100 bg-white">
+                        <div v-for="client in clients.data" :key="client.id" class="p-5 flex flex-col gap-3">
+                            <div class="flex justify-between items-start">
                                 <div class="max-w-[70%]">
-                                    <Link :href="route('clients.show', client.id)" class="text-lg font-black text-gray-900 leading-tight hover:underline decoration-2 underline-offset-2 block uppercase tracking-tight">
+                                    <Link :href="route('clients.show', client.id)" class="text-base font-semibold text-gray-800 leading-snug hover:text-[#465FFF] block">
                                         {{ client.razon_social }}
                                     </Link>
-                                    <div class="text-[10px] font-bold text-gray-500 mt-1 uppercase tracking-tight">{{ client.regimen_fiscal }}</div>
+                                    <div class="text-xs text-gray-500 mt-0.5">{{ client.regimen_fiscal || 'Sin régimen' }}</div>
                                 </div>
-                                <span class="px-2.5 py-1 rounded-md text-[10px] font-black uppercase border shadow-sm shrink-0 transition-colors" 
-                                    :class="client.tipo_persona === 'fisica' ? 'bg-blue-50 text-[#0091DA] border-blue-200' : 'bg-green-50 text-[#84BD00] border-green-200'">
+                                <span class="px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider shrink-0" 
+                                    :class="client.tipo_persona === 'fisica' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-[#E8F8F0] text-[#12B76A]'">
                                     {{ client.tipo_persona === 'fisica' ? 'Física' : 'Moral' }}
                                 </span>
                             </div>
 
-                            <div class="flex flex-col gap-2 pl-2 font-black">
-                                <span class="font-mono text-gray-700 text-xs bg-gray-100 px-2 py-1 rounded border border-gray-300 inline-block w-fit">
+                            <div class="flex flex-col gap-1.5 text-xs">
+                                <span class="font-mono text-gray-700 bg-gray-50 px-2 py-1 rounded-md border border-gray-200 inline-block w-fit">
                                     {{ client.rfc }}
                                 </span>
-                                <div class="flex items-center gap-1.5 text-[10px] font-black text-gray-600 uppercase tracking-tighter">
-                                    <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                                <div class="flex items-center gap-1.5 text-gray-500">
+                                    <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                                     <span class="truncate">{{ client.municipio }}, {{ client.estado }}</span>
                                 </div>
                             </div>
 
-                            <div class="flex items-center justify-between gap-3 mt-1 pl-2 border-t border-gray-100 pt-3">
-                                <Link :href="route('clients.show', client.id)" class="flex-1 text-center py-2 rounded-lg bg-[#0091DA]/10 text-[#0091DA] font-black text-[10px] hover:bg-[#0091DA] hover:text-white transition-all uppercase tracking-widest">
-                                    VER
+                            <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                                <Link :href="route('clients.show', client.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
                                 </Link>
-                                <Link :href="route('clients.edit', client.id)" class="flex-1 text-center py-2 rounded-lg bg-amber-50  text-amber-600 border border-amber-200  font-black text-[10px] hover:bg-amber-500 hover:text-white transition-all uppercase tracking-widest">
-                                    EDITAR
+                                <Link :href="route('clients.edit', client.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:text-amber-600 hover:bg-gray-50 shadow-theme-xs">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
                                 </Link>
                                 <button v-if="$page.props.auth.user.rol !== 'atencion_al_cliente'" 
-                                        @click="confirmDelete(client)" class="flex-1 text-center py-2 rounded-lg bg-red-50  text-[#E30613] border border-red-200  font-black text-[10px] hover:bg-[#E30613] hover:text-white transition-all uppercase tracking-widest">
-                                    BORRAR
+                                        @click="confirmDelete(client)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:text-[#F04438] hover:bg-gray-50 shadow-theme-xs">
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
                                 </button>
                             </div>
                         </div>

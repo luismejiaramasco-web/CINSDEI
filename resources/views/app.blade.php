@@ -6,7 +6,7 @@
 
         <title inertia>{{ config('app.name', 'Agendasipnet') }}</title>
 
-        <meta name="theme-color" content="#0091DA"> 
+        <meta name="theme-color" content="#465FFF"> 
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <meta name="apple-mobile-web-app-title" content="SipNet">

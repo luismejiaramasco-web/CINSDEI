@@ -59,23 +59,23 @@ const dismissBanner = () => {
 
 <template>
     <div v-if="showBanner" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] w-[95%] max-w-[500px] animate-slide-up">
-        <div class="bg-white rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.2)] border border-gray-100 overflow-hidden relative border-t-4 border-t-[#0091DA]">
+        <div class="bg-white rounded-2xl shadow-theme-lg border border-gray-200 overflow-hidden relative border-t-4 border-t-[#465FFF]">
             
             <!-- CONTENIDO -->
             <div class="p-5 flex items-center gap-4">
                 <!-- LOGO/ICONO -->
-                <div class="h-14 w-14 bg-blue-50 rounded-2xl flex items-center justify-center border border-blue-100 shrink-0 shadow-sm">
-                    <img src="/images/icons/icon-192x192.png" alt="SipNet" class="h-10 w-10 object-contain" />
+                <div class="h-12 w-12 bg-[#ECF3FF] rounded-xl flex items-center justify-center border border-[#465FFF]/20 shrink-0">
+                    <img src="/images/icons/icon-192x192.png" alt="SipNet" class="h-8 w-8 object-contain" />
                 </div>
 
                 <div class="flex-1">
-                    <h4 class="text-xs font-black text-gray-900 uppercase tracking-tight leading-tight">Optimiza tu Experiencia</h4>
-                    <p class="text-[10px] font-bold text-gray-500 mt-1 leading-relaxed">
-                        Instala <span class="text-[#0091DA]">AgendaSipNet</span> en tu dispositivo para mayor rapidez y acceso directo.
+                    <h4 class="text-sm font-semibold text-gray-800 leading-tight">Optimiza tu Experiencia</h4>
+                    <p class="text-xs text-gray-500 mt-1 leading-relaxed">
+                        Instala <span class="text-[#465FFF] font-semibold">AgendaSIPNET</span> en tu dispositivo para mayor rapidez.
                     </p>
                 </div>
 
-                <button @click="dismissBanner" class="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-400">
+                <button @click="dismissBanner" class="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-400">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
             </div>
@@ -83,19 +83,19 @@ const dismissBanner = () => {
             <!-- ACCIONES -->
             <div class="px-5 pb-5 pt-1">
                 <template v-if="!isIOS">
-                    <AppButton @click="handleInstall" variant="primary" class="w-full py-3.5 text-[10px] font-black uppercase tracking-widest shadow-lg shadow-blue-500/30">
-                        INSTALAR APP
+                    <AppButton @click="handleInstall" variant="primary" class="w-full py-2.5 text-xs font-semibold shadow-theme-xs">
+                        Instalar Aplicación
                     </AppButton>
                 </template>
                 
                 <template v-else>
-                    <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-100/50">
-                        <div class="flex items-center gap-2 text-[10px] font-black text-[#0091DA] uppercase tracking-wider">
+                    <div class="bg-gray-50 rounded-xl p-3 border border-gray-200">
+                        <div class="flex items-center gap-2 text-xs font-semibold text-[#465FFF]">
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                             Para instalar en iPhone/iPad:
                         </div>
-                        <p class="text-[9px] font-bold text-gray-600 mt-2 flex items-center gap-1.5 leading-snug">
-                            Toca <svg class="h-4 w-4 text-[#0091DA]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 19v-7m0 0l-3 3m3-3l3 3M7 10h10M5 8h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V10a2 2 0 012-2z" /></svg> (Compartir) y luego <span class="font-black text-gray-900">"Añadir a pantalla de inicio"</span>.
+                        <p class="text-xs text-gray-600 mt-1.5 flex items-center gap-1.5 leading-snug">
+                            Toca <svg class="h-4 w-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 19v-7m0 0l-3 3m3-3l3 3M7 10h10M5 8h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V10a2 2 0 012-2z" /></svg> (Compartir) y luego <span class="font-semibold text-gray-900">"Añadir a pantalla de inicio"</span>.
                         </p>
                     </div>
                 </template>

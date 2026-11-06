@@ -144,63 +144,61 @@ const deleteTax = (id) => {
         <AppModal 
             :show="showingModal" 
             @close="closeModal" 
-            :title="editingTax ? 'AJUSTAR IMPUESTO' : 'NUEVO IMPUESTO'"
+            :title="editingTax ? 'Editar Impuesto' : 'Nuevo Impuesto'"
             type="info"
         >
-            <form @submit.prevent="submit" id="taxForm" class="space-y-6 text-left p-1">
+            <form @submit.prevent="submit" id="taxForm" class="space-y-4 text-left">
                 <div>
-                    <InputLabel for="nombre" value="Nombre del Impuesto *" class="text-[10px] font-black tracking-widest text-[#0091DA]" />
-                    <TextInput id="nombre" type="text" class="mt-1 block w-full bg-gray-50 border-gray-200 rounded-xl font-black text-slate-950 transition-colors" v-model="form.nombre" placeholder="Ej. IVA 16% Comercial" required />
-                    <InputError class="mt-2" :message="form.errors.nombre" />
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Nombre del Impuesto *</label>
+                    <TextInput id="nombre" type="text" class="w-full" v-model="form.nombre" placeholder="Ej. IVA 16% Comercial" required />
+                    <InputError class="mt-1" :message="form.errors.nombre" />
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <InputLabel for="clave" value="Clave / Tag CFDI *" class="text-[10px] font-black uppercase tracking-widest text-gray-400 " />
-                        <TextInput id="clave" type="text" class="mt-1 block w-full uppercase bg-gray-50  border-gray-200  rounded-xl font-black px-4 text-slate-950  transition-colors" v-model="form.clave" placeholder="Ej. IVA16" required />
-                        <InputError class="mt-2" :message="form.errors.clave" />
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Clave / Tag CFDI *</label>
+                        <TextInput id="clave" type="text" class="w-full uppercase" v-model="form.clave" placeholder="Ej. IVA16" required />
+                        <InputError class="mt-1" :message="form.errors.clave" />
                     </div>
                     <div>
-                        <InputLabel for="tipo" value="Tipo de Impuesto *" class="text-[10px] font-black uppercase tracking-widest text-gray-400 " />
-                        <select id="tipo" class="mt-1 block w-full bg-gray-50  border-gray-200  rounded-xl font-black text-xs text-slate-950  focus:ring-[#0091DA] focus:border-[#0091DA] transition-colors" v-model="form.tipo" required>
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Tipo de Impuesto *</label>
+                        <select id="tipo" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" v-model="form.tipo" required>
                             <option value="IVA">IVA (Trasladado)</option>
                             <option value="ISR">ISR (Retenido)</option>
                             <option value="IEPS">IEPS (Especial)</option>
                         </select>
-                        <InputError class="mt-2" :message="form.errors.tipo" />
+                        <InputError class="mt-1" :message="form.errors.tipo" />
                     </div>
                 </div>
 
-                <div class="bg-gray-50  p-5 rounded-2xl border border-gray-200  flex items-center justify-between transition-colors">
-                    <div class="space-y-1">
-                        <InputLabel for="exento" value="¿Es concepto Exento?" class="text-[10px] font-black uppercase tracking-widest text-gray-600 " />
-                        <p class="text-[9px] text-gray-400  font-bold leading-tight uppercase">El concepto no generará cálculo monetario</p>
+                <div class="bg-gray-50/75 p-4 rounded-xl border border-gray-200 flex items-center justify-between">
+                    <div>
+                        <label for="exento" class="text-sm font-medium text-gray-700 cursor-pointer">¿Es concepto Exento?</label>
+                        <p class="text-xs text-gray-500 mt-0.5">El concepto no generará cálculo monetario</p>
                     </div>
-                    <div class="px-2">
-                        <input type="checkbox" id="exento" v-model="form.exento" class="rounded border-gray-300  text-[#0091DA] shadow-sm focus:ring-[#0091DA] scale-150 cursor-pointer bg-white  transition-colors" />
-                    </div>
+                    <input type="checkbox" id="exento" v-model="form.exento" class="h-5 w-5 rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF] cursor-pointer" />
                 </div>
 
-                <div v-if="!form.exento" class="animate-fade-in">
-                    <InputLabel for="tasa" value="Porcentaje de Tasa (%) *" class="text-[10px] font-black uppercase tracking-widest text-[#84BD00] " />
-                    <div class="relative mt-1">
-                        <TextInput id="tasa" type="number" step="0.01" class="block w-full pr-12 bg-gray-50  border-gray-200  rounded-xl font-black text-slate-950  transition-colors" v-model="form.tasa" required />
-                        <div class="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
-                            <span class="text-sm font-black text-[#0091DA] ">%</span>
+                <div v-if="!form.exento">
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Porcentaje de Tasa (%) *</label>
+                    <div class="relative">
+                        <TextInput id="tasa" type="number" step="0.01" class="w-full pr-10" v-model="form.tasa" required />
+                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                            <span class="text-sm font-semibold text-gray-400">%</span>
                         </div>
                     </div>
-                    <InputError class="mt-2" :message="form.errors.tasa" />
+                    <InputError class="mt-1" :message="form.errors.tasa" />
                 </div>
             </form>
 
             <template #footer>
-                <div class="flex flex-col gap-2 w-full">
-                    <AppButton @click="submit" variant="primary" :disabled="form.processing" class="w-full justify-center py-3.5 font-black text-xs uppercase tracking-widest">
-                        {{ editingTax ? 'ACTUALIZAR IMPUESTO' : 'DAR DE ALTA IMPUESTO' }}
-                    </AppButton>
-                    <SecondaryButton @click="closeModal" class="w-full justify-center py-3.5 border-transparent bg-gray-100  hover:bg-gray-200  text-gray-600  font-black text-xs uppercase tracking-widest transition-all">
-                        CANCELAR
-                    </SecondaryButton>
+                <div class="flex flex-col sm:flex-row gap-2 w-full">
+                    <button type="button" @click="closeModal" class="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
+                        Cancelar
+                    </button>
+                    <button type="button" @click="submit" :disabled="form.processing" class="flex-1 rounded-lg bg-[#465FFF] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50">
+                        {{ editingTax ? 'Actualizar Impuesto' : 'Guardar Impuesto' }}
+                    </button>
                 </div>
             </template>
         </AppModal>
