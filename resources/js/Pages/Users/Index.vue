@@ -52,20 +52,31 @@ const getRoleLabel = (role) => {
                     <p class="text-sm text-gray-500 mt-1">Administración de usuarios y accesos a la plataforma</p>
                 </div>
                 
-                <div class="flex items-center gap-3 w-full sm:w-auto">
-                    <div class="relative flex-1 sm:w-64">
-                        <input v-model="search" type="text" placeholder="Buscar colaborador..." 
-                               class="w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-sm text-gray-800 focus:ring-3 focus:ring-[#465FFF]/10 focus:border-[#465FFF] shadow-theme-xs outline-none transition-all placeholder:text-gray-400" />
-                    </div>
-                    <AppButton :href="route('users.create')" variant="primary">
-                        <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>
-                        Nuevo Usuario
-                    </AppButton>
-                </div>
+                <AppButton :href="route('users.create')" variant="primary">
+                    <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" /></svg>
+                    Nuevo Usuario
+                </AppButton>
             </div>
 
             <!-- TABLA TAILADMIN -->
             <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
+                <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div class="relative w-full sm:max-w-xs">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+                        <input v-model="search" type="text" 
+                            class="w-full pl-9 pr-4 py-2 bg-transparent border border-gray-200 rounded-lg text-sm text-gray-800 placeholder-gray-400 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF] transition-colors"
+                            placeholder="Buscar colaborador..." />
+                    </div>
+                    
+                    <div class="text-xs text-gray-500 font-medium">
+                        Total: <span class="font-semibold text-gray-800">{{ filteredUsers.length }}</span> colaboradores
+                    </div>
+                </div>
+
                 <div class="overflow-x-auto">
                         <table class="w-full text-left whitespace-nowrap">
                             <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">

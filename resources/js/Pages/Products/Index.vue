@@ -53,6 +53,15 @@ const pageUrl = (url) => {
 
             <!-- CONTENEDOR DE TABLA -->
             <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
+                <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div class="text-sm font-semibold text-gray-800">
+                        Catálogo de Items
+                    </div>
+                    <div class="text-xs text-gray-500 font-medium">
+                        Total: <span class="font-semibold text-gray-800">{{ products.total }}</span> items
+                    </div>
+                </div>
+
                 <div>
                         <!-- DESKTOP TABLE -->
                         <div class="hidden md:block overflow-x-auto">
@@ -121,49 +130,50 @@ const pageUrl = (url) => {
                         </div>
 
                         <!-- MOBILE CARDS -->
-                        <div class="md:hidden divide-y divide-slate-100 bg-white">
-                            <div v-for="product in products.data" :key="product.id" class="p-5 space-y-4 relative overflow-hidden">
-                                <div class="absolute left-0 top-0 bottom-0 w-1 bg-[#0091DA]"></div>
-                                
-                                <div class="flex justify-between items-start pl-2">
-                                    <div class="space-y-1">
-                                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">{{ product.codigo || 'SIN CÓDIGO' }}</span>
-                                        <p class="text-sm font-black text-slate-950 uppercase tracking-tight">{{ product.nombre }}</p>
+                        <div class="md:hidden divide-y divide-gray-100 bg-white">
+                            <div v-for="product in products.data" :key="product.id" class="p-4 space-y-3">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <span class="font-mono text-xs font-medium text-gray-700 bg-gray-100 px-2 py-0.5 rounded border border-gray-200">{{ product.codigo || 'S/C' }}</span>
+                                        <p class="text-sm font-semibold text-gray-800 mt-1">{{ product.nombre }}</p>
                                     </div>
-                                    <span :class="getBadgeColor(product.tipo)" class="px-2 py-0.5 rounded-md font-black text-[8px] uppercase border border-current shadow-sm h-fit">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize"
+                                        :class="product.tipo === 'servicio' ? 'bg-purple-50 text-purple-700' : 'bg-blue-50 text-blue-700'">
                                         {{ product.tipo }}
                                     </span>
                                 </div>
 
-                                <div class="bg-slate-50/50 p-4 rounded-2xl border border-slate-100 space-y-3 ml-2">
-                                    <div class="flex justify-between items-center text-[9px] font-black uppercase tracking-widest text-slate-500">
-                                        <span>Inversión</span>
-                                        <span class="text-xs text-slate-900">${{ Number(product.precio_unitario).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }} <span class="text-[#84BD00]">MXN</span></span>
+                                <div class="flex justify-between items-center py-2 px-3 bg-gray-50 rounded-lg text-xs">
+                                    <div>
+                                        <span class="text-gray-500">Precio</span>
+                                        <p class="font-semibold text-gray-900">${{ Number(product.precio_unitario).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }} MXN</p>
                                     </div>
-                                    <div class="h-px bg-slate-100"></div>
-                                    <div class="flex justify-between items-center text-[9px] font-black uppercase tracking-widest text-slate-500">
-                                        <span>SAT / Unidad</span>
-                                        <span class="text-slate-700">{{ product.sat_clave_prod_serv }} / {{ product.sat_clave_unidad }}</span>
+                                    <div class="text-right">
+                                        <span class="text-gray-500">SAT / Unidad</span>
+                                        <p class="font-mono text-gray-700">{{ product.sat_clave_prod_serv }} / {{ product.sat_clave_unidad }}</p>
                                     </div>
                                 </div>
 
-                                <div class="flex gap-3 pt-1 pl-2">
-                                    <Link v-if="product.id" :href="route('products.edit', product.id)" class="flex-1 py-3 bg-blue-50 text-[#0091DA] rounded-xl font-black text-[10px] uppercase tracking-widest text-center">Editar Registro</Link>
-                                    <button @click="deleteProduct(product.id)" class="flex-1 py-3 bg-red-50 text-red-600 rounded-xl font-black text-[10px] uppercase tracking-widest text-center">Eliminar</button>
+                                <div class="flex items-center justify-end gap-2 pt-1">
+                                    <Link v-if="product.id" :href="route('products.edit', product.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Editar">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
+                                    </Link>
+                                    <button @click="deleteProduct(product.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#F04438] hover:text-[#F04438] hover:bg-red-50 shadow-theme-xs transition-colors" title="Eliminar">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
+                                    </button>
                                 </div>
                             </div>
                         </div>
 
                         <!-- EMPTY STATE -->
-                        <div v-if="products.data.length === 0" class="px-6 py-20 text-center">
-                            <div class="flex flex-col items-center gap-4">
-                                <div class="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-300 border border-slate-100 shadow-inner">
-                                    <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 5l-8-4-8 4m16 5l-8-4-8 4" /></svg>
+                        <div v-if="products.data.length === 0" class="px-6 py-16 text-center">
+                            <div class="flex flex-col items-center">
+                                <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center text-gray-400 border border-gray-100 mb-4">
+                                    <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 5l-8-4-8 4m16 5l-8-4-8 4" /></svg>
                                 </div>
-                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] italic">Catálogo de items vacío</p>
-                                <Link :href="route('products.create')">
-                                    <AppButton variant="secondary" class="py-2.5 px-8">Registrar Primer Item</AppButton>
-                                </Link>
+                                <h3 class="text-base font-semibold text-gray-800">Catálogo de items vacío</h3>
+                                <p class="text-sm text-gray-500 mt-1 mb-6">Comienza registrando tu primer producto o servicio.</p>
+                                <AppButton :href="route('products.create')" variant="primary">Registrar Primer Item</AppButton>
                             </div>
                         </div>
                         

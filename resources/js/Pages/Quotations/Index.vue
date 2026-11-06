@@ -135,19 +135,27 @@ const pageUrl = (url) => {
 
             <!-- TABLA TAILADMIN v2 -->
             <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden flex flex-col">
-
-                    <div v-if="quotations.data.length === 0" class="p-20 text-center transition-colors">
-                        <div class="mx-auto h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-6 shadow-inner">
-                            <svg class="h-10 w-10 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                        </div>
-                        <h3 class="text-sm font-black text-slate-900 tracking-[0.2em]">Bandeja de Entrada Vacía</h3>
-                        <p class="mt-2 text-[10px] text-slate-500 font-black tracking-widest">Inicie un nuevo proceso comercial para ver registros aquí.</p>
-                        <div class="mt-10">
-                            <AppButton :href="route('quotations.create')" variant="primary" class="py-3 px-10">Generar Ahora</AppButton>
-                        </div>
+                <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div class="text-sm font-semibold text-gray-800">
+                        Listado de Cotizaciones
                     </div>
+                    <div class="text-xs text-gray-500 font-medium">
+                        Total: <span class="font-semibold text-gray-800">{{ quotations.total }}</span> registros
+                    </div>
+                </div>
+
+                <div v-if="quotations.data.length === 0" class="p-16 text-center">
+                    <div class="mx-auto h-16 w-16 rounded-full bg-gray-50 flex items-center justify-center mb-4 border border-gray-100">
+                        <svg class="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-base font-semibold text-gray-800">Bandeja de Entrada Vacía</h3>
+                    <p class="mt-1 text-sm text-gray-500">Inicia un nuevo proceso comercial para ver registros aquí.</p>
+                    <div class="mt-6">
+                        <AppButton :href="route('quotations.create')" variant="primary">Generar Ahora</AppButton>
+                    </div>
+                </div>
 
                     <div v-else>
                         <!-- DESKTOP TABLE -->
@@ -212,53 +220,69 @@ const pageUrl = (url) => {
                         </div>
 
                         <!-- MOBILE CARDS -->
-                        <div class="md:hidden divide-y divide-slate-100 bg-white">
-                            <div v-for="quotation in quotations.data" :key="quotation.id" class="p-5 space-y-4">
+                        <div class="md:hidden divide-y divide-gray-100 bg-white">
+                            <div v-for="quotation in quotations.data" :key="quotation.id" class="p-4 space-y-3">
                                 <div class="flex justify-between items-start">
-                                    <div class="space-y-1">
-                                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Folio Operativo</p>
-                                        <p class="text-lg font-black text-slate-950 uppercase tracking-tight">{{ quotation.serie?.prefijo }}{{ String(quotation.folio).padStart(4, '0') }}</p>
+                                    <div>
+                                        <span class="text-xs text-gray-500">Folio</span>
+                                        <p class="text-base font-semibold text-gray-900">{{ quotation.serie?.prefijo }}{{ String(quotation.folio).padStart(4, '0') }}</p>
                                     </div>
-                                    <span :class="getStatusColor(quotation.status)" class="px-3 py-1 rounded-lg font-black text-[9px] uppercase tracking-widest border border-current shadow-sm">
+                                    <span :class="getStatusColor(quotation.status)" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize">
                                         {{ quotation.status }}
                                     </span>
                                 </div>
 
-                                <div class="space-y-1">
-                                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Cliente Receptor</p>
-                                    <p class="text-xs font-black text-slate-700 leading-tight">{{ quotation.client?.razon_social }}</p>
+                                <div>
+                                    <span class="text-xs text-gray-500">Cliente</span>
+                                    <p class="text-sm font-medium text-gray-800">{{ quotation.client?.razon_social }}</p>
                                 </div>
 
-                                <div class="flex justify-between items-end bg-slate-50/50 p-4 rounded-2xl border border-slate-100">
-                                    <div class="space-y-0.5">
-                                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Inversión Final</p>
-                                        <p class="text-xl font-black text-[#84BD00] tracking-tighter">${{ Number(quotation.total).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</p>
+                                <div class="flex justify-between items-center py-2 px-3 bg-gray-50 rounded-lg">
+                                    <div>
+                                        <span class="text-xs text-gray-500">Total</span>
+                                        <p class="text-base font-semibold text-gray-900">${{ Number(quotation.total).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }} <span class="text-xs font-normal text-gray-500 ml-0.5">{{ quotation.moneda }}</span></p>
                                     </div>
                                     <div class="text-right">
-                                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Emisión</p>
-                                        <p class="text-[10px] font-black text-slate-900 uppercase">{{ new Date(quotation.created_at).toLocaleDateString('es-MX', { day: '2-digit', month: 'short' }) }}</p>
+                                        <span class="text-xs text-gray-500">Emisión</span>
+                                        <p class="text-xs font-medium text-gray-700">{{ new Date(quotation.created_at).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) }}</p>
                                     </div>
                                 </div>
 
-                                <div class="flex gap-2 pt-2 flex-wrap">
-                                    <a :href="route('quotations.view', quotation.id)" target="_blank" class="flex-1 py-3 bg-blue-50 text-[#0091DA] rounded-xl font-black text-[10px] uppercase tracking-widest text-center shadow-sm">PDF</a>
-                                    <button @click="openEmailModal(quotation)" class="flex-1 py-3 bg-indigo-50 text-indigo-600 rounded-xl font-black text-[10px] uppercase tracking-widest text-center shadow-sm">Email</button>
-                                    <Link v-if="quotation.cfdi_status !== 'timbrada'" :href="route('quotations.edit', quotation.id)" class="flex-1 py-3 bg-amber-50 text-amber-600 rounded-xl font-black text-[10px] uppercase tracking-widest text-center shadow-sm">Edit</Link>
-                                    <button v-if="quotation.cfdi_status !== 'timbrada'" @click="deleteQuotation(quotation.id)" class="flex-1 py-3 bg-red-50 text-red-600 rounded-xl font-black text-[10px] uppercase tracking-widest text-center shadow-sm">Del</button>
+                                <div class="flex items-center justify-end gap-2 pt-1">
+                                    <a :href="route('quotations.view', quotation.id)" target="_blank" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Ver PDF">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>
+                                    </a>
+                                    <button @click="openEmailModal(quotation)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Enviar Correo">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" /></svg>
+                                    </button>
+                                    <Link v-if="quotation.cfdi_status !== 'timbrada'" :href="route('quotations.edit', quotation.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Editar">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
+                                    </Link>
+                                    <button v-if="quotation.status !== 'aceptado'" @click="markAsAccepted(quotation.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#12B76A] hover:text-[#12B76A] hover:bg-emerald-50 shadow-theme-xs transition-colors" title="Aceptar">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                                    </button>
+                                    <button v-if="quotation.cfdi_status !== 'timbrada'" @click="deleteQuotation(quotation.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#F04438] hover:text-[#F04438] hover:bg-red-50 shadow-theme-xs transition-colors" title="Eliminar">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
+                                    </button>
                                 </div>
                             </div>
                         </div>
                     </div>
 
                     <!-- PAGINACIÓN -->
-                    <div v-if="quotations.links.length > 3" class="px-6 py-4 bg-gray-50/75 border-t border-gray-100 flex justify-center gap-1.5 overflow-x-auto">
-                        <Link v-for="link in quotations.links" :key="link.label" :href="pageUrl(link.url)" v-html="link.label" 
-                            preserve-scroll preserve-state
-                            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border shadow-theme-xs shrink-0 whitespace-nowrap"
-                            :class="link.active 
-                                ? 'bg-[#465FFF] border-[#465FFF] text-white font-semibold' 
-                                : 'bg-white border-gray-200 text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF]'"
-                            :style="!link.url ? 'opacity: 0.4; pointer-events: none;' : ''" />
+                    <div v-if="quotations.total > 0" class="px-6 py-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4 bg-gray-50/75">
+                        <div class="text-xs text-gray-500">
+                            Mostrando <span class="font-semibold text-gray-700">{{ quotations.from }}</span> a <span class="font-semibold text-gray-700">{{ quotations.to }}</span> de <span class="font-semibold text-gray-700">{{ quotations.total }}</span> cotizaciones
+                        </div>
+                        <div class="flex gap-1.5 overflow-x-auto">
+                            <Link v-for="link in quotations.links" :key="link.label" :href="pageUrl(link.url)" v-html="link.label" 
+                                preserve-scroll preserve-state
+                                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border shadow-theme-xs shrink-0 whitespace-nowrap"
+                                :class="link.active 
+                                    ? 'bg-[#465FFF] border-[#465FFF] text-white font-semibold' 
+                                    : 'bg-white border-gray-200 text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF]'"
+                                :style="!link.url ? 'opacity: 0.4; pointer-events: none;' : ''" />
+                        </div>
                     </div>
                 </div>
             </div>

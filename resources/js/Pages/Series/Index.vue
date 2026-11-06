@@ -78,6 +78,15 @@ const deleteSerie = (id) => {
 
             <!-- TABLA TAILADMIN -->
             <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
+                <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div class="text-sm font-semibold text-gray-800">
+                        Series de Folios
+                    </div>
+                    <div class="text-xs text-gray-500 font-medium">
+                        Total: <span class="font-semibold text-gray-800">{{ series.length }}</span> series
+                    </div>
+                </div>
+
                 <div class="overflow-x-auto">
                         <table class="w-full text-left whitespace-nowrap">
                             <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
@@ -111,7 +120,7 @@ const deleteSerie = (id) => {
                                     </td>
                                 </tr>
                                 <tr v-if="series.length === 0">
-                                    <td colspan="4" class="px-6 py-20 text-center text-gray-400  font-black uppercase tracking-widest italic transition-colors">No hay series de folios configuradas</td>
+                                    <td colspan="4" class="px-6 py-12 text-center text-gray-400 text-sm">No hay series de folios configuradas</td>
                                 </tr>
                             </tbody>
                         </table>
