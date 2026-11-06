@@ -256,8 +256,8 @@ function closeRouteModal() {
                     <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Agenda y Calendario</h1>
                     <p class="text-sm text-gray-500 mt-1">Organiza tus citas, visitas y genera el itinerario del día.</p>
                 </div>
-                <div class="flex items-center gap-3">
-                    <button @click="generateRoute" class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#12B76A] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#0e9a59] transition-colors">
+                <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
+                    <button @click="generateRoute" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#12B76A] px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-white shadow-theme-xs hover:bg-[#0e9a59] transition-colors w-full sm:w-auto">
                         <svg v-if="isLoadingRoute" class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -268,7 +268,7 @@ function closeRouteModal() {
                         </svg>
                         Ruta del Día
                     </button>
-                    <AppButton @click="openNewEventModal" variant="primary">
+                    <AppButton @click="openNewEventModal" variant="primary" class="w-full sm:w-auto justify-center text-xs sm:text-sm">
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                         </svg>
@@ -483,6 +483,10 @@ function closeRouteModal() {
         justify-content: center !important;
         flex-wrap: wrap !important;
         gap: 0.25rem !important;
+    }
+    .fc .fc-button-group {
+        display: inline-flex !important;
+        flex-wrap: nowrap !important;
     }
     .fc .fc-button {
         padding: 0.375rem 0.625rem !important;

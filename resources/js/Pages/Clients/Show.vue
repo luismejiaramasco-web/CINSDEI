@@ -172,11 +172,11 @@ const copyToClipboard = async () => {
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <Link :href="route('clients.index')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
+                <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
+                    <Link :href="route('clients.index')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 w-full sm:w-auto">
                         Volver
                     </Link>
-                    <Link :href="route('clients.edit', client.id)" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5]">
+                    <Link :href="route('clients.edit', client.id)" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] w-full sm:w-auto">
                         Editar Cliente
                     </Link>
                 </div>
@@ -314,7 +314,7 @@ const copyToClipboard = async () => {
                 </div>
 
                 <!-- Columna Derecha: Bitácora y Comentarios (7 columnas) -->
-                <div class="lg:col-span-7 rounded-2xl border border-gray-200 bg-white shadow-theme-xs flex flex-col min-h-[640px]">
+                <div class="lg:col-span-7 rounded-2xl border border-gray-200 bg-white shadow-theme-xs flex flex-col min-h-[420px] lg:min-h-[640px]">
                     <!-- Encabezado Bitácora -->
                     <div class="p-4 sm:p-5 border-b border-gray-100 flex items-center justify-between">
                         <div class="flex items-center gap-2">

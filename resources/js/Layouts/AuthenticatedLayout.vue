@@ -5,13 +5,10 @@ import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import PWAInstallBanner from '@/Components/PWAInstallBanner.vue';
 import ToastNotification from '@/Components/ToastNotification.vue';
-import BottomNavigation from '@/Components/BottomNavigation.vue';
-import MobileBottomMenu from '@/Components/MobileBottomMenu.vue';
 import { Link, usePage } from '@inertiajs/vue3';
 
 const isSidebarOpen = ref(true);
 const isMobileSidebarOpen = ref(false);
-const showMobileMenu = ref(false);
 
 const toggleSidebar = () => {
     isSidebarOpen.value = !isSidebarOpen.value;
@@ -186,6 +183,7 @@ const subscribeToPush = async () => {
                         <li v-for="item in navigation" :key="item.name">
                             <Link 
                                 :href="item.href"
+                                @click="isMobileSidebarOpen = false"
                                 class="menu-item group"
                                 :class="item.current ? 'menu-item-active' : 'menu-item-inactive'"
                                 :title="!isSidebarOpen ? item.name : ''"
@@ -222,6 +220,7 @@ const subscribeToPush = async () => {
                             <li v-if="!item.roles || item.roles.includes(userRole)">
                                 <Link 
                                     :href="item.href"
+                                    @click="isMobileSidebarOpen = false"
                                     class="menu-item group"
                                     :class="item.current ? 'menu-item-active' : 'menu-item-inactive'"
                                     :title="!isSidebarOpen ? item.name : ''"
@@ -258,6 +257,7 @@ const subscribeToPush = async () => {
                         <li v-for="item in catalogNavigation" :key="item.name">
                             <Link 
                                 :href="item.href"
+                                @click="isMobileSidebarOpen = false"
                                 class="menu-item group"
                                 :class="item.current ? 'menu-item-active' : 'menu-item-inactive'"
                                 :title="!isSidebarOpen ? item.name : ''"
@@ -297,6 +297,60 @@ const subscribeToPush = async () => {
                     </svg>
                     <span v-if="isSidebarOpen" class="text-xs font-medium text-gray-500">Colapsar menú</span>
                 </button>
+            </div>
+
+            <!-- Mobile User Section & Logout -->
+            <div class="xl:hidden py-4 border-t border-gray-100 space-y-3">
+                <div class="flex items-center gap-3 px-2">
+                    <div class="size-10 overflow-hidden rounded-lg border border-gray-200 bg-gray-100 flex items-center justify-center shrink-0">
+                        <img 
+                            v-if="$page.props.auth.user.foto_path" 
+                            :src="'/storage/' + $page.props.auth.user.foto_path" 
+                            class="size-10 object-cover" 
+                            alt="Avatar"
+                        />
+                        <span v-else class="font-bold text-[#465FFF] text-sm uppercase">
+                            {{ $page.props.auth.user.name.charAt(0) }}
+                        </span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold text-gray-800 truncate">{{ $page.props.auth.user.name }}</p>
+                        <p class="text-xs text-gray-400 capitalize">{{ userRole || 'Operador' }}</p>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <Link 
+                        :href="route('profile.edit')" 
+                        @click="isMobileSidebarOpen = false"
+                        class="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 rounded-lg"
+                    >
+                        <svg class="size-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                        Mi Perfil
+                    </Link>
+                    <Link 
+                        :href="route('company.edit')" 
+                        @click="isMobileSidebarOpen = false"
+                        class="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 rounded-lg"
+                    >
+                        <svg class="size-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                        Configuración Empresa
+                    </Link>
+                    <Link 
+                        :href="route('logout')" 
+                        method="post" 
+                        as="button" 
+                        class="flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-[#F04438] hover:bg-red-50 rounded-lg w-full text-left"
+                    >
+                        <svg class="size-4 text-[#F04438]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
+                        Cerrar Sesión
+                    </Link>
+                </div>
             </div>
         </aside>
 
@@ -427,7 +481,7 @@ const subscribeToPush = async () => {
 
             <!-- MAIN CONTENT WRAPPER -->
             <main class="w-full flex-1">
-                <div class="mx-auto max-w-(--breakpoint-2xl) p-4 md:p-6 2xl:p-8 pb-28 lg:pb-8">
+                <div class="mx-auto max-w-(--breakpoint-2xl) p-4 md:p-6 2xl:p-8 pb-8">
                     <!-- Page Header Slot -->
                     <div v-if="$slots.header" class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <slot name="header" />
@@ -438,18 +492,6 @@ const subscribeToPush = async () => {
                 </div>
             </main>
         </div>
-
-        <!-- MOBILE NATIVE NAVIGATION (PWA) -->
-        <BottomNavigation 
-            :navigation="navigation" 
-            @open-menu="showMobileMenu = true" 
-        />
-
-        <MobileBottomMenu 
-            :show="showMobileMenu" 
-            :user="$page.props.auth.user" 
-            @close="showMobileMenu = false" 
-        />
     </div>
 </template>
 

@@ -212,7 +212,8 @@ const submit = () => {
                         </button>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    <!-- Desktop Table -->
+                    <div class="hidden lg:block overflow-x-auto">
                         <table class="w-full text-left">
                             <thead class="bg-gray-50/75 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                                 <tr>
@@ -275,6 +276,114 @@ const submit = () => {
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <!-- Mobile Cards View for Partidas -->
+                    <div class="lg:hidden space-y-4">
+                        <div 
+                            v-for="(item, index) in form.items" 
+                            :key="index"
+                            class="rounded-xl border border-gray-200 bg-gray-50/50 p-4 space-y-3.5"
+                        >
+                            <div class="flex items-center justify-between border-b border-gray-200/75 pb-2.5">
+                                <span class="inline-flex items-center justify-center size-6 rounded-full bg-[#ECF3FF] text-xs font-bold text-[#465FFF]">
+                                    {{ index + 1 }}
+                                </span>
+                                <button 
+                                    type="button" 
+                                    @click="removeItem(index)" 
+                                    class="text-gray-400 hover:text-[#F04438] p-1 disabled:opacity-0" 
+                                    :disabled="form.items.length === 1"
+                                    title="Eliminar partida"
+                                >
+                                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <div class="space-y-2">
+                                <label class="block text-xs font-semibold text-gray-500 uppercase">Producto o Servicio</label>
+                                <AppSearchableSelect 
+                                    v-model="item.product_id"
+                                    :options="products"
+                                    labelProp="nombre"
+                                    valueProp="id"
+                                    placeholder="Buscar en catálogo..."
+                                    :searchColumns="[{ label: 'Nombre', key: 'nombre' }, { label: 'Descripción', key: 'descripcion' }]"
+                                    modalTitle="Catálogo de Productos"
+                                    @change="onProductSelect(index)"
+                                />
+                                <input 
+                                    v-model="item.nombre_item" 
+                                    class="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
+                                    placeholder="Nombre para el cliente en PDF..." 
+                                    required 
+                                />
+                                <textarea 
+                                    v-model="item.descripcion_item" 
+                                    rows="2" 
+                                    class="w-full rounded-lg border border-gray-300 bg-white p-2.5 text-xs text-gray-600 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
+                                    placeholder="Especificaciones adicionales..."
+                                ></textarea>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-gray-500 mb-1">Cant.</label>
+                                    <input 
+                                        type="number" 
+                                        step="0.01" 
+                                        v-model="item.cantidad" 
+                                        class="h-10 w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-center text-xs font-semibold text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
+                                        min="0.01" 
+                                        required 
+                                    />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-gray-500 mb-1">Precio U.</label>
+                                    <div class="relative">
+                                        <span class="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-xs">$</span>
+                                        <input 
+                                            type="number" 
+                                            step="0.01" 
+                                            v-model="item.precio_unitario" 
+                                            class="h-10 w-full rounded-lg border border-gray-300 bg-white pl-5 pr-2 py-2 text-right text-xs font-semibold text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
+                                            required 
+                                        />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-gray-500 mb-1">Desc. %</label>
+                                    <input 
+                                        type="number" 
+                                        step="0.01" 
+                                        v-model="item.discount_percentage" 
+                                        class="h-10 w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-center text-xs font-semibold text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
+                                        min="0" 
+                                        max="100" 
+                                    />
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3 items-end pt-1">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-gray-500 mb-1">Impuesto (IVA)</label>
+                                    <select 
+                                        v-model="item.tax_id" 
+                                        class="h-10 w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10"
+                                    >
+                                        <option value="">Sin IVA</option>
+                                        <option v-for="t in taxes" :key="t.id" :value="t.id">{{ t.clave }} [{{ t.exento ? 'EX' : t.tasa + '%' }}]</option>
+                                    </select>
+                                </div>
+                                <div class="text-right">
+                                    <span class="block text-[11px] font-semibold text-gray-400 uppercase">Subtotal</span>
+                                    <div class="text-sm font-bold text-gray-900">${{ (item.subtotal || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</div>
+                                    <div v-if="item.tax_amount > 0" class="text-[10px] text-gray-500 font-medium">+${{ (item.tax_amount || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }} IVA</div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
