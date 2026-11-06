@@ -62,6 +62,20 @@ class DashboardController extends Controller
             }
         }
 
+        // Cotizaciones que requieren seguimiento activo
+        $pendingFollowups = $user->canManageQuotations()
+            ? Quotation::with(['client:id,razon_social,contactos', 'serie:id,prefijo'])
+                ->where('status', 'enviado')
+                ->latest()
+                ->take(8)
+                ->get()
+            : [];
+
+        // Lista ligera de clientes para buscador y nota rápida
+        $clientsList = Client::select('id', 'razon_social', 'rfc')
+            ->orderBy('razon_social')
+            ->get();
+
         $stats = [
             'today_appointments' => $todayAppointments->count(),
             'total_clients' => Client::count(),
@@ -76,17 +90,19 @@ class DashboardController extends Controller
         ];
 
         $recent_quotations = $user->canManageQuotations()
-            ? Quotation::with(['client', 'serie'])->latest()->take(5)->get()
+            ? Quotation::with(['client', 'serie'])->latest()->take(6)->get()
             : [];
 
         $recent_clients = Client::latest()
-            ->take(5)
+            ->take(6)
             ->get();
 
         return Inertia::render('Dashboard', [
             'stats' => $stats,
             'today_appointments' => $todayAppointments,
             'today_route_url' => $todayRouteUrl,
+            'pending_followups' => $pendingFollowups,
+            'clients_list' => $clientsList,
             'recent_quotations' => $recent_quotations,
             'recent_clients' => $recent_clients,
         ]);
