@@ -187,12 +187,9 @@ const getRoleLabel = (role) => {
                         No se encontraron colaboradores
                     </div>
                 </div>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                
-                <!-- FOOTER INFORMATIVO -->
+            </div>
+            
+            <!-- FOOTER INFORMATIVO -->
                 <div class="flex justify-between items-center px-2 animate-fade-in" style="animation-delay: 0.2s;">
                     <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest">
                         Mostrando {{ filteredUsers.length }} colaboradores registrados en el sistema
