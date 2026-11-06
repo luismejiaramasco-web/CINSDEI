@@ -107,6 +107,33 @@ const totals = computed(() => {
 });
 
 const submit = () => {
+    if (!form.client_id) {
+        alert('Por favor selecciona un cliente.');
+        return;
+    }
+    if (!form.serie_id) {
+        alert('Por favor selecciona una serie.');
+        return;
+    }
+    if (!form.items || form.items.length === 0) {
+        alert('Debes agregar al menos una partida a la cotización.');
+        return;
+    }
+    for (let i = 0; i < form.items.length; i++) {
+        const item = form.items[i];
+        if (!item.nombre_item || !String(item.nombre_item).trim()) {
+            alert(`Por favor ingresa el nombre para la partida #${i + 1}.`);
+            return;
+        }
+        if (!item.cantidad || Number(item.cantidad) <= 0) {
+            alert(`Por favor ingresa una cantidad válida en la partida #${i + 1}.`);
+            return;
+        }
+        if (item.precio_unitario === null || item.precio_unitario === undefined || item.precio_unitario === '') {
+            alert(`Por favor ingresa el precio unitario en la partida #${i + 1}.`);
+            return;
+        }
+    }
     form.post(route('quotations.store'));
 };
 
@@ -139,7 +166,7 @@ onMounted(() => {
                 </Link>
             </div>
 
-            <form @submit.prevent="submit" class="space-y-6">
+            <form novalidate @submit.prevent="submit" class="space-y-6">
                 <!-- Tarjeta 1: Cliente y Moneda -->
                 <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
                     <div class="border-b border-gray-100 pb-3 mb-5">
@@ -259,16 +286,16 @@ onMounted(() => {
                                             modalTitle="Catálogo de Productos"
                                             @change="onProductSelect(index)"
                                         />
-                                        <input v-model="item.nombre_item" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" placeholder="Nombre en PDF..." required />
+                                        <input v-model="item.nombre_item" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" placeholder="Nombre en PDF..." />
                                         <textarea v-model="item.descripcion_item" rows="2" class="w-full rounded-lg border border-gray-300 bg-transparent p-2.5 text-xs text-gray-600 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" placeholder="Especificaciones adicionales..."></textarea>
                                     </td>
                                     <td class="px-3 py-4">
-                                        <input type="number" step="0.01" v-model="item.cantidad" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-2 py-2 text-center text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" min="0.01" required />
+                                        <input type="number" step="0.01" v-model="item.cantidad" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-2 py-2 text-center text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" min="0.01" />
                                     </td>
                                     <td class="px-3 py-4">
                                         <div class="relative">
                                             <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs">$</span>
-                                            <input type="number" step="0.01" v-model="item.precio_unitario" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent pl-6 pr-2 py-2 text-right text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required />
+                                            <input type="number" step="0.01" v-model="item.precio_unitario" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent pl-6 pr-2 py-2 text-right text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" />
                                         </div>
                                     </td>
                                     <td class="px-3 py-4">
@@ -334,7 +361,6 @@ onMounted(() => {
                                     v-model="item.nombre_item" 
                                     class="h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
                                     placeholder="Nombre para el cliente en PDF..." 
-                                    required 
                                 />
                                 <textarea 
                                     v-model="item.descripcion_item" 
@@ -353,7 +379,6 @@ onMounted(() => {
                                         v-model="item.cantidad" 
                                         class="h-10 w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-center text-xs font-semibold text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
                                         min="0.01" 
-                                        required 
                                     />
                                 </div>
                                 <div>
@@ -365,7 +390,6 @@ onMounted(() => {
                                             step="0.01" 
                                             v-model="item.precio_unitario" 
                                             class="h-10 w-full rounded-lg border border-gray-300 bg-white pl-5 pr-2 py-2 text-right text-xs font-semibold text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" 
-                                            required 
                                         />
                                     </div>
                                 </div>
