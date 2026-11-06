@@ -14,6 +14,7 @@ const form = useForm({
 
 const showCalendar = ref(false);
 const fileInput = ref(null); 
+const activeMobileTab = ref('bitacora'); 
 
 const googleMapsQuery = computed(() => {
     const c = props.client;
@@ -182,11 +183,43 @@ const copyToClipboard = async () => {
                 </div>
             </div>
 
+            <!-- Segmented Control Tabs (Mobile Only) -->
+            <div class="lg:hidden flex rounded-xl bg-gray-200/80 p-1 select-none">
+                <button 
+                    type="button"
+                    @click="activeMobileTab = 'bitacora'"
+                    class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5"
+                    :class="activeMobileTab === 'bitacora' ? 'bg-white text-gray-900 shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
+                >
+                    <svg class="size-4" :class="activeMobileTab === 'bitacora' ? 'text-[#465FFF]' : 'text-gray-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                    </svg>
+                    Bitácora y Actividad
+                    <span v-if="client.comments?.length" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-[#ECF3FF] text-[#465FFF] font-bold">
+                        {{ client.comments.length }}
+                    </span>
+                </button>
+                <button 
+                    type="button"
+                    @click="activeMobileTab = 'expediente'"
+                    class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5"
+                    :class="activeMobileTab === 'expediente' ? 'bg-white text-gray-900 shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
+                >
+                    <svg class="size-4" :class="activeMobileTab === 'expediente' ? 'text-[#12B76A]' : 'text-gray-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Expediente y Datos
+                </button>
+            </div>
+
             <!-- Contenido Principal: Grid de 2 Columnas -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 
-                <!-- Columna Izquierda: Expediente Digital (4 columnas) -->
-                <div class="lg:col-span-5 space-y-6">
+                <!-- Columna Izquierda: Expediente Digital (5 columnas) -->
+                <div 
+                    class="lg:col-span-5 space-y-6"
+                    :class="activeMobileTab === 'expediente' ? 'block' : 'hidden lg:block'"
+                >
                     
                     <!-- Datos Fiscales Card -->
                     <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
@@ -226,15 +259,28 @@ const copyToClipboard = async () => {
                                 </svg>
                                 Ubicación
                             </h3>
-                            <button 
-                                type="button"
-                                @click="copyToClipboard" 
-                                class="text-xs text-[#465FFF] hover:text-[#3641F5] font-medium inline-flex items-center gap-1"
-                                title="Copiar enlace"
-                            >
-                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
-                                <span>{{ copied ? 'Copiado' : 'Copiar Link' }}</span>
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <a 
+                                    :href="googleMapsUrl" 
+                                    target="_blank" 
+                                    class="text-xs text-[#12B76A] hover:text-[#0e9a59] font-medium inline-flex items-center gap-1"
+                                    title="Abrir en app de Mapas"
+                                >
+                                    <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                    </svg>
+                                    <span>Abrir Mapa</span>
+                                </a>
+                                <button 
+                                    type="button"
+                                    @click="copyToClipboard" 
+                                    class="text-xs text-[#465FFF] hover:text-[#3641F5] font-medium inline-flex items-center gap-1"
+                                    title="Copiar enlace"
+                                >
+                                    <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+                                    <span>{{ copied ? 'Copiado' : 'Copiar' }}</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div class="space-y-3">
@@ -270,18 +316,34 @@ const copyToClipboard = async () => {
                             </h3>
                         </div>
                         <div v-if="client.contactos && client.contactos.length > 0" class="space-y-3">
-                            <div v-for="(contact, idx) in client.contactos" :key="idx" class="rounded-xl border border-gray-100 bg-gray-50/75 p-3.5 space-y-1.5">
+                            <div v-for="(contact, idx) in client.contactos" :key="idx" class="rounded-xl border border-gray-100 bg-gray-50/75 p-3.5 space-y-2">
                                 <div class="flex items-center justify-between">
                                     <span class="text-sm font-semibold text-gray-800">{{ contact.nombre }}</span>
                                     <span class="text-[11px] font-medium text-gray-500">{{ contact.puesto || 'Contacto' }}</span>
                                 </div>
-                                <div v-if="contact.email" class="text-xs text-gray-600 flex items-center gap-1.5 truncate">
-                                    <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-                                    {{ contact.email }}
+                                <div v-if="contact.email">
+                                    <a :href="'mailto:' + contact.email" class="text-xs text-gray-600 hover:text-[#465FFF] flex items-center gap-1.5 truncate">
+                                        <svg class="size-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                                        {{ contact.email }}
+                                    </a>
                                 </div>
-                                <div v-if="contact.whatsapp || contact.telefono" class="text-xs text-gray-600 flex items-center gap-1.5">
-                                    <svg class="w-3.5 h-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>
-                                    {{ contact.whatsapp || contact.telefono }}
+                                <div v-if="contact.whatsapp || contact.telefono" class="flex flex-wrap items-center gap-2 pt-0.5">
+                                    <a 
+                                        v-if="contact.telefono" 
+                                        :href="'tel:' + contact.telefono" 
+                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-xs text-gray-700 hover:text-[#465FFF] shadow-theme-xs font-medium"
+                                    >
+                                        <svg class="size-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>
+                                        {{ contact.telefono }}
+                                    </a>
+                                    <a 
+                                        v-if="contact.whatsapp" 
+                                        :href="'https://wa.me/52' + contact.whatsapp.replace(/\D/g, '')" 
+                                        target="_blank" 
+                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8F8F0] border border-[#12B76A]/20 text-xs text-[#12B76A] hover:bg-[#d0f2df] shadow-theme-xs font-semibold"
+                                    >
+                                        WhatsApp
+                                    </a>
                                 </div>
                             </div>
                         </div>
@@ -314,7 +376,10 @@ const copyToClipboard = async () => {
                 </div>
 
                 <!-- Columna Derecha: Bitácora y Comentarios (7 columnas) -->
-                <div class="lg:col-span-7 rounded-2xl border border-gray-200 bg-white shadow-theme-xs flex flex-col min-h-[420px] lg:min-h-[640px]">
+                <div 
+                    class="lg:col-span-7 rounded-2xl border border-gray-200 bg-white shadow-theme-xs flex flex-col min-h-[420px] lg:min-h-[640px]"
+                    :class="activeMobileTab === 'bitacora' ? 'block' : 'hidden lg:block'"
+                >
                     <!-- Encabezado Bitácora -->
                     <div class="p-4 sm:p-5 border-b border-gray-100 flex items-center justify-between">
                         <div class="flex items-center gap-2">
