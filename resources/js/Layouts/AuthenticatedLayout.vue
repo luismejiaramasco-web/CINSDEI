@@ -303,9 +303,9 @@ const subscribeToPush = async () => {
         <!-- CONTENT AREA (HEADER + MAIN) -->
         <div class="relative flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
             <!-- TAILADMIN v2 OFFICIAL HEADER -->
-            <header class="sticky top-0 z-40 flex w-full border-b border-gray-200 bg-white">
-                <div class="flex grow items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-                    <!-- Left: Toggle Sidebar & Search Input -->
+            <header class="sticky top-0 z-40 flex w-full border-b border-gray-200 bg-white/95 backdrop-blur-md">
+                <div class="flex grow items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+                    <!-- Left: Toggle Sidebar, Mobile Logo & Search Input -->
                     <div class="flex items-center gap-3 sm:gap-4">
                         <!-- Desktop Sidebar Toggle Button -->
                         <button 
@@ -329,6 +329,14 @@ const subscribeToPush = async () => {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                             </svg>
                         </button>
+
+                        <!-- Mobile Brand Logo -->
+                        <div class="flex items-center gap-2 xl:hidden">
+                            <ApplicationLogo class="h-7 w-auto" />
+                            <span class="font-bold text-gray-900 text-sm tracking-tight">
+                                Agenda<span class="text-[#465FFF]">SipNet</span>
+                            </span>
+                        </div>
 
                         <!-- Search Input (Desktop) -->
                         <div class="hidden md:block w-72 lg:w-96">

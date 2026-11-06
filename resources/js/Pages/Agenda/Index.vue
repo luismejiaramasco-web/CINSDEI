@@ -467,4 +467,26 @@ function closeRouteModal() {
     transform: translateY(-1px);
     opacity: 0.95;
 }
+
+@media (max-width: 640px) {
+    .fc .fc-toolbar {
+        flex-direction: column !important;
+        gap: 0.75rem !important;
+        align-items: stretch !important;
+    }
+    .fc .fc-toolbar-title {
+        font-size: 1.1rem !important;
+        text-align: center !important;
+    }
+    .fc .fc-toolbar-chunk {
+        display: flex !important;
+        justify-content: center !important;
+        flex-wrap: wrap !important;
+        gap: 0.25rem !important;
+    }
+    .fc .fc-button {
+        padding: 0.375rem 0.625rem !important;
+        font-size: 0.75rem !important;
+    }
+}
 </style>

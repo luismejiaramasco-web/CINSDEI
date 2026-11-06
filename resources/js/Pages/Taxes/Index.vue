@@ -91,52 +91,94 @@ const deleteTax = (id) => {
                     </div>
                 </div>
 
-                <div class="overflow-x-auto">
-                        <table class="w-full text-left whitespace-nowrap">
-                            <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
-                                <tr>
-                                    <th class="px-6 py-3.5">Impuesto</th>
-                                    <th class="px-6 py-3.5">Tipo</th>
-                                    <th class="px-6 py-3.5">Tasa (%)</th>
-                                    <th class="px-6 py-3.5 text-center">Condición</th>
-                                    <th class="px-6 py-3.5 text-right pr-6">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100 text-sm">
-                                <tr v-for="tax in taxes" :key="tax.id" class="hover:bg-gray-50/60 transition-colors">
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <div class="font-medium text-gray-800">{{ tax.nombre }}</div>
-                                        <div class="text-xs text-gray-500 mt-0.5 uppercase font-mono">{{ tax.clave }}</div>
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize bg-gray-100 text-gray-700">
-                                            {{ tax.tipo }}
-                                        </span>
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
-                                        {{ Number(tax.tasa) }}%
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-center">
-                                        <span v-if="tax.exento" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">Exento</span>
-                                        <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Gravado</span>
-                                    </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-right pr-6">
-                                        <div class="flex items-center justify-end gap-2">
-                                            <button @click="openModal(tax)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Editar">
-                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
-                                            </button>
-                                            <button @click="deleteTax(tax.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#F04438] hover:text-[#F04438] hover:bg-red-50 shadow-theme-xs transition-colors" title="Borrar">
-                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr v-if="taxes.length === 0">
-                                    <td colspan="5" class="px-6 py-12 text-center text-gray-400 text-sm">No hay impuestos configurados en el sistema</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                <!-- DESKTOP TABLE -->
+                <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full text-left whitespace-nowrap">
+                        <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
+                            <tr>
+                                <th class="px-6 py-3.5">Impuesto</th>
+                                <th class="px-6 py-3.5">Tipo</th>
+                                <th class="px-6 py-3.5">Tasa (%)</th>
+                                <th class="px-6 py-3.5 text-center">Condición</th>
+                                <th class="px-6 py-3.5 text-right pr-6">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm">
+                            <tr v-for="tax in taxes" :key="tax.id" class="hover:bg-gray-50/60 transition-colors">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="font-medium text-gray-800">{{ tax.nombre }}</div>
+                                    <div class="text-xs text-gray-500 mt-0.5 uppercase font-mono">{{ tax.clave }}</div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize bg-gray-100 text-gray-700">
+                                        {{ tax.tipo }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">
+                                    {{ Number(tax.tasa) }}%
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-center">
+                                    <span v-if="tax.exento" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700">Exento</span>
+                                    <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">Gravado</span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-right pr-6">
+                                    <div class="flex items-center justify-end gap-2">
+                                        <button @click="openModal(tax)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Editar">
+                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
+                                        </button>
+                                        <button @click="deleteTax(tax.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#F04438] hover:text-[#F04438] hover:bg-red-50 shadow-theme-xs transition-colors" title="Borrar">
+                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="taxes.length === 0">
+                                <td colspan="5" class="px-6 py-12 text-center text-gray-400 text-sm">No hay impuestos configurados en el sistema</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- MOBILE CARDS -->
+                <div class="md:hidden divide-y divide-gray-100 bg-white">
+                    <div v-for="tax in taxes" :key="tax.id" class="p-4 space-y-3">
+                        <div class="flex items-start justify-between">
+                            <div>
+                                <h4 class="text-sm font-semibold text-gray-800">{{ tax.nombre }}</h4>
+                                <span class="font-mono text-xs text-gray-500 uppercase mt-0.5 inline-block">{{ tax.clave }}</span>
+                            </div>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium capitalize bg-gray-100 text-gray-700">
+                                {{ tax.tipo }}
+                            </span>
+                        </div>
+
+                        <div class="flex justify-between items-center py-2 px-3 bg-gray-50/75 rounded-lg text-xs">
+                            <div>
+                                <span class="text-gray-400">Tasa</span>
+                                <p class="font-semibold text-gray-900 text-sm">{{ Number(tax.tasa) }}%</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-gray-400">Condición</span>
+                                <p>
+                                    <span v-if="tax.exento" class="font-semibold text-[#465FFF]">Exento</span>
+                                    <span v-else class="font-semibold text-[#12B76A]">Gravado</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2 pt-1 border-t border-gray-100">
+                            <button @click="openModal(tax)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Editar">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
+                            </button>
+                            <button @click="deleteTax(tax.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#F04438] hover:text-[#F04438] hover:bg-red-50 shadow-theme-xs transition-colors" title="Borrar">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
+                            </button>
+                        </div>
                     </div>
+                    <div v-if="taxes.length === 0" class="p-8 text-center text-sm text-gray-400">
+                        No hay impuestos configurados en el sistema
+                    </div>
+                </div>
                 </div>
             </div>
 
