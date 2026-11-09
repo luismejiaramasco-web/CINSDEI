@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Client;
 use App\Models\Company;
 use App\Models\Quotation;
 use App\Models\ClientComment;
@@ -70,7 +71,7 @@ class CfdiService
             return ['valid' => false, 'error' => 'Esta cotización ya fue timbrada previamente. Folio Fiscal: ' . $quotation->uuid];
         }
 
-        $company = Company::where('user_id', $quotation->user_id)->first() ?: Company::first();
+        $company = Company::query()->where('user_id', $quotation->user_id)->first() ?: Company::query()->first();
         if (!$company) {
             return ['valid' => false, 'error' => 'No se ha configurado la información de la empresa emisora.'];
         }
@@ -275,7 +276,7 @@ class CfdiService
     protected function buildCfdiDom(
         Quotation $quotation,
         Company $company,
-        $client,
+        Client $client,
         string $emisorCp,
         Credential $credential,
         string $usoCfdi
@@ -457,7 +458,7 @@ class CfdiService
      */
     public function generateQrUrl(Quotation $quotation): string
     {
-        $company = Company::where('user_id', $quotation->user_id)->first() ?: Company::first();
+        $company = Company::query()->where('user_id', $quotation->user_id)->first() ?: Company::query()->first();
         $re = $company ? strtoupper($company->rfc) : '';
         $rr = $quotation->client ? strtoupper($quotation->client->rfc) : '';
         $tt = number_format((float)$quotation->total, 6, '.', '');
