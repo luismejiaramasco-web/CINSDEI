@@ -3,7 +3,7 @@
 # Script de Optimización de Producción para Hostinger
 # Ejecuta este script via SSH en tu servidor tras subir una nueva versión.
 
-echo "--- Optimizando Sistema Agendasipnet ---"
+echo "--- Optimizando Sistema CINSDEI ---"
 
 # 1. Limpiar y Regenerar Cache de Configuración
 echo "Limpiando configuración..."

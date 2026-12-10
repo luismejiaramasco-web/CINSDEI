@@ -26,8 +26,8 @@ export default defineConfig({
             registerType: 'autoUpdate', // La app se actualiza sola si detecta cambios
             outDir: 'public/build',     // Donde Laravel guarda los archivos compilados
             manifest: {
-                name: 'AgendaSipNet',
-                short_name: 'SipNet',
+                name: 'CINSDEI',
+                short_name: 'CINSDEI',
                 description: 'Sistema de Gestión de Clientes y Bitácora',
                 theme_color: '#0091DA', // Tu azul corporativo (Barra de estado en Android)
                 background_color: '#ffffff',

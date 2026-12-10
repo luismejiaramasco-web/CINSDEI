@@ -64,14 +64,14 @@ const dismissBanner = () => {
             <!-- CONTENIDO -->
             <div class="p-5 flex items-center gap-4">
                 <!-- LOGO/ICONO -->
-                <div class="h-12 w-12 bg-[#ECF3FF] rounded-xl flex items-center justify-center border border-[#465FFF]/20 shrink-0">
-                    <img src="/images/icons/icon-192x192.png" alt="SipNet" class="h-8 w-8 object-contain" />
+                <div class="h-12 w-12 bg-white rounded-xl flex items-center justify-center border border-gray-200 shrink-0 p-1">
+                    <img src="/logo.png" alt="CINSDEI" class="h-full w-full object-contain" />
                 </div>
 
                 <div class="flex-1">
                     <h4 class="text-sm font-semibold text-gray-800 leading-tight">Optimiza tu Experiencia</h4>
                     <p class="text-xs text-gray-500 mt-1 leading-relaxed">
-                        Instala <span class="text-[#465FFF] font-semibold">AgendaSIPNET</span> en tu dispositivo para mayor rapidez.
+                        Instala <span class="text-[#465FFF] font-semibold">CINSDEI</span> en tu dispositivo para mayor rapidez.
                     </p>
                 </div>
 

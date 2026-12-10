@@ -8,9 +8,9 @@ echo "--- Preparando paquete de despliegue ---"
 # npm run build
 
 # 2. Nombre del archivo de salida
-ZIP_NAME="despliegue_agendasipnet.zip"
+ZIP_NAME="despliegue_cinsdei.zip"
 
-echo "--- Iniciando empaquetado para AgendaSipNet ---"
+echo "--- Iniciando empaquetado para CINSDEI ---"
 # 3. Eliminar si ya existe uno anterior
 if [ -f "$ZIP_NAME" ]; then
     rm "$ZIP_NAME"

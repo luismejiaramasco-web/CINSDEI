@@ -1,26 +1,48 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-echo "🚀 Iniciando despliegue de AgendaSipNet..."
+echo "Iniciando configuracion/despliegue de CINSDEI (admin.cinsdei.com)..."
 
-# 1. Crear directorios remotos
-echo "📁 Preparando carpetas en el servidor..."
-ssh ciberwin@agenda.ciberwin.net "mkdir -p /home3/ciberwin/agenda_core /home3/ciberwin/public_html/agenda"
+if ! php -r 'exit(version_compare(PHP_VERSION, "8.2.0", ">=") ? 0 : 1);'; then
+    echo "ERROR: Laravel 12 requiere PHP >= 8.2. Version detectada: $(php -r 'echo PHP_VERSION;')"
+    exit 1
+fi
 
-# 2. Subir el núcleo de la aplicación (Core)
-echo "📦 Subiendo núcleo del sistema (esto puede tardar un poco)..."
-rsync -avz --exclude='node_modules' --exclude='vendor' --exclude='.git' --exclude='public' --exclude='storage/*.php' ./ ciberwin@agenda.ciberwin.net:/home3/ciberwin/agenda_core/
+if [ ! -f .env ]; then
+    cp .env.example .env
+    echo "Se creo .env desde .env.example. Edita DB_DATABASE, DB_USERNAME y DB_PASSWORD y vuelve a ejecutar ./deploy.sh"
+    exit 1
+fi
 
-# 3. Subir el contenido público (Web)
-echo "🌐 Subiendo contenido web y assets compilados..."
-rsync -avz ./public/ ciberwin@agenda.ciberwin.net:/home3/ciberwin/public_html/agenda/
+composer install --no-dev --optimize-autoloader --no-interaction
 
-# 4. Activar index de producción
-echo "⚙️ Configurando index.php de producción..."
-ssh ciberwin@agenda.ciberwin.net "cp /home3/ciberwin/public_html/agenda/index_production.php /home3/ciberwin/public_html/agenda/index.php"
+if command -v npm >/dev/null 2>&1; then
+    npm ci
+    npm run build
+else
+    echo "AVISO: npm no esta instalado; asegurate de compilar los assets (npm run build)."
+fi
 
-# 5. Ejecutar comandos remotos
-echo "🛠️ Ejecutando optimizaciones en el servidor..."
-ssh ciberwin@agenda.ciberwin.net "cd /home3/ciberwin/agenda_core && composer install --no-dev --optimize-autoloader && php artisan migrate --force && php artisan storage:link && php artisan config:cache && php artisan route:cache"
+if grep -q '^APP_KEY=$' .env; then
+    php artisan key:generate --force
+fi
 
-echo "✅ ¡Despliegue completado con éxito!"
-echo "Accede a: https://agenda.ciberwin.net"
+php artisan migrate --force
+php artisan storage:link || true
+
+SEPOMEX_COUNT=$(php -r '
+require "vendor/autoload.php";
+$app = require "bootstrap/app.php";
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+echo App\Models\CodigoPostal::count();
+')
+
+if [ "$SEPOMEX_COUNT" = "0" ] && [ -f CPdescarga.txt ]; then
+    echo "Importando catalogo SEPOMEX..."
+    php artisan app:import-sepomex
+fi
+
+php artisan optimize:clear
+php artisan optimize
+
+echo "Listo. Verifica permisos de escritura para www-data en storage/ y bootstrap/cache/."

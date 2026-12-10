@@ -9,14 +9,12 @@ const props = defineProps({
     stats: Object,
     today_appointments: Array,
     today_route_url: String,
-    pending_followups: Array,
     clients_list: Array,
-    recent_quotations: Array,
     recent_clients: Array,
 });
 
 const greeting = ref('');
-const activeOperationTab = ref('itinerario'); // 'itinerario' | 'seguimiento' | 'notarapida'
+const activeOperationTab = ref('itinerario'); // 'itinerario' | 'notarapida'
 const searchQuery = ref('');
 
 // Formulario de Nota Rápida
@@ -30,16 +28,7 @@ onMounted(() => {
     if (hour < 12) greeting.value = '¡Buenos días';
     else if (hour < 19) greeting.value = '¡Buenas tardes';
     else greeting.value = '¡Buenas noches';
-
-    // Si no hay citas hoy pero sí cotizaciones por cerrar, mostrar pestaña de seguimiento
-    if ((!props.today_appointments || props.today_appointments.length === 0) && props.pending_followups && props.pending_followups.length > 0) {
-        activeOperationTab.value = 'seguimiento';
-    }
 });
-
-const formatCurrency = (value) => {
-    return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(value || 0);
-};
 
 const formatTime = (dateStr) => {
     if (!dateStr) return '';
@@ -74,30 +63,10 @@ const getMapsUrl = (client) => {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(full)}`;
 };
 
-// Enviar WhatsApp de Seguimiento Comercial con 1 Click
-const sendFollowupWhatsApp = (quotation) => {
-    const client = quotation.client;
-    let phone = '';
-    if (client && client.contactos && client.contactos.length > 0) {
-        const c = client.contactos.find(ct => ct.whatsapp || ct.telefono) || client.contactos[0];
-        phone = (c.whatsapp || c.telefono || '').replace(/\D/g, '');
-    }
-    const folio = `${quotation.serie?.prefijo || 'COT'}${String(quotation.folio).padStart(4, '0')}`;
-    const total = formatCurrency(quotation.total);
-    const viewUrl = `${window.location.origin}/quotations/${quotation.id}/view`;
-    const clientName = client ? client.razon_social : 'estimado cliente';
-    const text = `Hola ${clientName}, le saludo cordialmente para dar seguimiento a su cotización ${folio} por un total de ${total}.\n\nPuede consultar el documento digital aquí:\n${viewUrl}\n\n¿Pudo revisarla o tiene alguna duda sobre los conceptos cotizados?`;
-    
-    const waUrl = phone 
-        ? `https://wa.me/52${phone}?text=${encodeURIComponent(text)}`
-        : `https://wa.me/?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, '_blank');
-};
-
-// Guardar Nota Rápida en la Bitácora del Cliente
+// Guardar Nota Rápida en la Bitácora del Afiliado
 const submitQuickNote = () => {
     if (!quickNoteClientId.value) {
-        alert('Por favor selecciona un cliente de la lista');
+        alert('Por favor selecciona un afiliado de la lista');
         return;
     }
     quickNoteForm.post(route('clients.comments.store', quickNoteClientId.value), {
@@ -105,7 +74,7 @@ const submitQuickNote = () => {
         onSuccess: () => {
             quickNoteForm.reset();
             quickNoteClientId.value = '';
-            alert('Nota guardada exitosamente en la bitácora del cliente');
+            alert('Nota guardada exitosamente en la bitácora del afiliado');
         }
     });
 };
@@ -120,29 +89,15 @@ const searchResults = computed(() => {
         (c.rfc && c.rfc.toLowerCase().includes(q))
     ).slice(0, 5);
 
-    // Unir cotizaciones recientes y por cerrar sin duplicar
-    const allQuotesMap = new Map();
-    [...(props.recent_quotations || []), ...(props.pending_followups || [])].forEach(item => {
-        if (item && item.id) allQuotesMap.set(item.id, item);
-    });
-    const allQuotes = Array.from(allQuotesMap.values());
-
-    const matchedQuotations = allQuotes.filter(item => 
-        (item.folio && String(item.folio).includes(q)) ||
-        (item.serie?.prefijo && item.serie.prefijo.toLowerCase().includes(q)) ||
-        (item.client?.razon_social && item.client.razon_social.toLowerCase().includes(q))
-    ).slice(0, 5);
-
     return {
         clients: matchedClients,
-        quotations: matchedQuotations,
-        total: matchedClients.length + matchedQuotations.length
+        total: matchedClients.length
     };
 });
 </script>
 
 <template>
-    <Head title="Panel de Control - AgendaSipNet" />
+    <Head title="Panel de Control - CINSDEI" />
 
     <AuthenticatedLayout>
         <div class="space-y-6">
@@ -184,18 +139,6 @@ const searchResults = computed(() => {
                     </AppButton>
 
                     <AppButton 
-                        v-if="$page.props.auth.user.rol !== 'atencion_al_cliente'" 
-                        :href="route('quotations.create')" 
-                        variant="primary"
-                        class="w-full sm:w-auto text-xs sm:text-sm"
-                    >
-                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                        </svg>
-                        Nueva Cotización
-                    </AppButton>
-
-                    <AppButton 
                         :href="route('clients.create')" 
                         variant="secondary"
                         class="w-full sm:w-auto text-xs sm:text-sm"
@@ -203,7 +146,7 @@ const searchResults = computed(() => {
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                         </svg>
-                        Nuevo Cliente
+                        Nuevo Afiliado
                     </AppButton>
                 </div>
             </div>
@@ -217,7 +160,7 @@ const searchResults = computed(() => {
                     <input 
                         v-model="searchQuery" 
                         type="text" 
-                        placeholder="Buscador rápido: escribe nombre de cliente, RFC o folio de cotización..."
+                        placeholder="Buscador rápido: escribe nombre de afiliado o RFC..."
                         class="h-full w-full bg-transparent ps-3 pe-8 text-sm text-gray-800 placeholder:text-gray-400 border-none focus:ring-0 focus:outline-none"
                     />
                     <button 
@@ -236,12 +179,12 @@ const searchResults = computed(() => {
                     class="absolute left-0 right-0 top-14 z-30 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-lg divide-y divide-gray-100 max-h-96 overflow-y-auto"
                 >
                     <div v-if="searchResults.total === 0" class="py-6 text-center text-xs text-gray-400">
-                        No se encontraron clientes ni cotizaciones que coincidan con "{{ searchQuery }}"
+                        No se encontraron afiliados que coincidan con "{{ searchQuery }}"
                     </div>
 
-                    <!-- Clientes Encontrados -->
-                    <div v-if="searchResults.clients.length > 0" class="pb-3 space-y-2">
-                        <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Clientes</span>
+                    <!-- Afiliados Encontrados -->
+                    <div v-if="searchResults.clients.length > 0" class="space-y-2">
+                        <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Afiliados</span>
                         <div 
                             v-for="c in searchResults.clients" 
                             :key="'sc-' + c.id"
@@ -262,38 +205,11 @@ const searchResults = computed(() => {
                             </div>
                         </div>
                     </div>
-
-                    <!-- Cotizaciones Encontradas -->
-                    <div v-if="searchResults.quotations.length > 0" class="pt-3 space-y-2">
-                        <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">Cotizaciones</span>
-                        <div 
-                            v-for="q in searchResults.quotations" 
-                            :key="'sq-' + q.id"
-                            class="flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 gap-2"
-                        >
-                            <div class="min-w-0">
-                                <span class="text-xs font-bold text-gray-800 block">
-                                    {{ q.serie?.prefijo }}{{ String(q.folio).padStart(4, '0') }} - {{ q.client?.razon_social }}
-                                </span>
-                                <span class="text-[11px] text-gray-500 font-semibold">{{ formatCurrency(q.total) }}</span>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <Link 
-                                    :href="route('quotations.view', q.id)" 
-                                    target="_blank" 
-                                    @click="searchQuery = ''"
-                                    class="inline-flex items-center px-2.5 py-1 rounded-lg bg-gray-100 text-[11px] font-semibold text-gray-700 hover:bg-gray-200"
-                                >
-                                    Visor PDF
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>
 
             <!-- CUADROS DE MÉTRICAS (TAILADMIN v2) -->
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6">
                 <!-- Citas Hoy -->
                 <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
                     <div class="flex items-center justify-between">
@@ -318,7 +234,7 @@ const searchResults = computed(() => {
                     </div>
                 </div>
 
-                <!-- Clientes -->
+                <!-- Afiliados -->
                 <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
                     <div class="flex items-center justify-between">
                         <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-gray-100 text-gray-800">
@@ -331,53 +247,11 @@ const searchResults = computed(() => {
                         </span>
                     </div>
                     <div class="mt-4">
-                        <span class="text-xs font-medium text-gray-500 uppercase tracking-wider">Clientes Activos</span>
+                        <span class="text-xs font-medium text-gray-500 uppercase tracking-wider">Afiliados Activos</span>
                         <h4 class="mt-1 text-2xl sm:text-3xl font-extrabold text-gray-900">
                             {{ stats.total_clients }}
                         </h4>
                         <p class="text-xs text-gray-400 mt-1">Directorio y expediente digital</p>
-                    </div>
-                </div>
-
-                <!-- Cotizaciones en Seguimiento -->
-                <div v-if="$page.props.auth.user.rol !== 'atencion_al_cliente'" class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
-                    <div class="flex items-center justify-between">
-                        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF6ED] text-[#F79009]">
-                            <svg class="size-6 text-[#F79009]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                            </svg>
-                        </div>
-                        <span class="inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 rounded-lg bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
-                            Por Cerrar
-                        </span>
-                    </div>
-                    <div class="mt-4">
-                        <span class="text-xs font-medium text-gray-500 uppercase tracking-wider">En Seguimiento</span>
-                        <h4 class="mt-1 text-2xl sm:text-3xl font-extrabold text-gray-900">
-                            {{ stats.pending_quotations || 0 }}
-                        </h4>
-                        <p class="text-xs text-gray-400 mt-1">De {{ stats.total_quotations }} cotizaciones emitidas</p>
-                    </div>
-                </div>
-
-                <!-- Monto Cotizado -->
-                <div v-if="$page.props.auth.user.rol !== 'atencion_al_cliente'" class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
-                    <div class="flex items-center justify-between">
-                        <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E8F8F0] text-[#12B76A]">
-                            <svg class="size-6 text-[#12B76A]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                        </div>
-                        <span class="inline-flex h-6 w-fit shrink-0 items-center justify-center gap-1 rounded-lg bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-700">
-                            MXN
-                        </span>
-                    </div>
-                    <div class="mt-4">
-                        <span class="text-xs font-medium text-gray-500 uppercase tracking-wider">Monto en Propuestas</span>
-                        <h4 class="mt-1 text-2xl sm:text-3xl font-extrabold text-gray-900 truncate" :title="formatCurrency(stats.total_quoted_amount)">
-                            {{ formatCurrency(stats.total_quoted_amount) }}
-                        </h4>
-                        <p class="text-xs text-gray-400 mt-1">Total de presupuestos activos</p>
                     </div>
                 </div>
             </div>
@@ -399,22 +273,6 @@ const searchResults = computed(() => {
                             Itinerario Hoy
                             <span v-if="today_appointments?.length" class="px-1.5 py-0.2 rounded-full text-[10px] bg-[#ECF3FF] text-[#465FFF] font-bold">
                                 {{ today_appointments.length }}
-                            </span>
-                        </button>
-
-                        <button 
-                            v-if="$page.props.auth.user.rol !== 'atencion_al_cliente'"
-                            type="button"
-                            @click="activeOperationTab = 'seguimiento'"
-                            class="flex-1 sm:flex-none px-3.5 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5"
-                            :class="activeOperationTab === 'seguimiento' ? 'bg-white text-gray-900 shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
-                        >
-                            <svg class="size-4" :class="activeOperationTab === 'seguimiento' ? 'text-[#12B76A]' : 'text-gray-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                            </svg>
-                            Seguimiento WhatsApp
-                            <span v-if="pending_followups?.length" class="px-1.5 py-0.2 rounded-full text-[10px] bg-green-100 text-green-700 font-bold">
-                                {{ pending_followups.length }}
                             </span>
                         </button>
 
@@ -512,7 +370,7 @@ const searchResults = computed(() => {
                                     :href="route('clients.show', app.client.id)"
                                     class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs font-semibold text-gray-700 shadow-theme-xs transition-colors"
                                 >
-                                    Ver Cliente
+                                    Ver Afiliado
                                 </Link>
                             </div>
                         </div>
@@ -537,90 +395,18 @@ const searchResults = computed(() => {
                     </div>
                 </div>
 
-                <!-- CONTENIDO PESTAÑA 2: SEGUIMIENTO COMERCIAL WHATSAPP -->
-                <div v-if="activeOperationTab === 'seguimiento'">
-                    <div v-if="pending_followups && pending_followups.length > 0" class="divide-y divide-gray-100">
-                        <div 
-                            v-for="q in pending_followups" 
-                            :key="q.id"
-                            class="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-gray-50/60 transition-colors"
-                        >
-                            <div class="min-w-0 flex-1 space-y-1">
-                                <div class="flex items-center gap-2">
-                                    <span class="text-xs font-bold text-gray-900">
-                                        {{ q.serie?.prefijo }}{{ String(q.folio).padStart(4, '0') }}
-                                    </span>
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-50 text-amber-700">
-                                        Enviada / Pendiente
-                                    </span>
-                                </div>
-                                <h4 class="text-sm font-semibold text-gray-800 truncate">
-                                    {{ q.client?.razon_social }}
-                                </h4>
-                                <p class="text-xs font-bold text-[#465FFF]">
-                                    {{ formatCurrency(q.total) }} <span class="text-[10px] text-gray-400 font-normal">MXN</span>
-                                </p>
-                            </div>
-
-                            <div class="flex items-center gap-2 shrink-0 self-end md:self-center">
-                                <button 
-                                    type="button"
-                                    @click="sendFollowupWhatsApp(q)"
-                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#12B76A] hover:bg-[#0e9a59] text-xs font-semibold text-white shadow-theme-xs transition-colors"
-                                    title="Abrir WhatsApp con mensaje prellenado y enlace al PDF"
-                                >
-                                    <svg class="size-4" fill="currentColor" viewBox="0 0 24 24">
-                                        <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86.173.086.275.072.376-.044.101-.116.433-.506.549-.68.116-.173.231-.145.39-.086s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.099.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.112.551 4.095 1.517 5.819l-1.617 5.908 6.079-1.595c1.657.904 3.557 1.417 5.58 1.417 6.627 0 12-5.373 12-12 0-6.627-5.373-12-12-12z"/>
-                                    </svg>
-                                    <span>Seguimiento WhatsApp</span>
-                                </button>
-
-                                <Link 
-                                    :href="route('quotations.view', q.id)" 
-                                    target="_blank" 
-                                    class="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors"
-                                    title="Abrir visor PDF"
-                                >
-                                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div v-else class="p-8 sm:p-12 text-center bg-gray-50/30">
-                        <div class="size-12 rounded-2xl bg-green-50 text-green-600 mx-auto flex items-center justify-center mb-2.5">
-                            <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                            </svg>
-                        </div>
-                        <h3 class="text-sm font-bold text-gray-800">No hay cotizaciones pendientes de seguimiento</h3>
-                        <p class="text-xs text-gray-500 max-w-sm mx-auto mt-1 mb-3">
-                            Todas tus cotizaciones han sido respondidas o aceptadas.
-                        </p>
-                        <Link 
-                            :href="route('quotations.create')" 
-                            class="inline-flex items-center gap-1.5 rounded-lg bg-[#465FFF] px-3.5 py-2 text-xs font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] transition-colors"
-                        >
-                            + Generar Cotización
-                        </Link>
-                    </div>
-                </div>
-
                 <!-- CONTENIDO PESTAÑA 3: NOTA RÁPIDA EN BITÁCORA -->
                 <div v-if="activeOperationTab === 'notarapida'" class="p-4 sm:p-6 bg-white space-y-4 max-w-2xl mx-auto">
                     <div>
                         <h3 class="text-sm font-bold text-gray-900">Registrar Nota Rápida en Bitácora</h3>
                         <p class="text-xs text-gray-500 mt-0.5">
-                            Guarda acuerdos, llamadas o pendientes directamente en el expediente del cliente sin salir del Dashboard.
+                            Guarda acuerdos, llamadas o pendientes directamente en el expediente del afiliado sin salir del Dashboard.
                         </p>
                     </div>
 
                     <form @submit.prevent="submitQuickNote" class="space-y-3">
                         <div>
-                            <label class="block text-xs font-semibold text-gray-600 mb-1">Cliente Receptor *</label>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Afiliado Receptor *</label>
                             <AppSearchableSelect 
                                 v-model="quickNoteClientId"
                                 :options="clients_list"
@@ -628,7 +414,7 @@ const searchResults = computed(() => {
                                 valueProp="id"
                                 placeholder="Busca por empresa o RFC..."
                                 :searchColumns="[{ label: 'Razón Social', key: 'razon_social' }, { label: 'RFC', key: 'rfc' }]"
-                                modalTitle="Seleccionar Cliente"
+                                modalTitle="Seleccionar Afiliado"
                                 required
                             />
                         </div>
@@ -668,116 +454,15 @@ const searchResults = computed(() => {
             </div>
 
             <!-- TABLAS Y SECCIONES RECIENTES -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <!-- RECENT QUOTATIONS -->
-                <div v-if="$page.props.auth.user.rol !== 'atencion_al_cliente'" class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden flex flex-col">
-                    <div class="p-5 sm:p-6 border-b border-gray-100 flex justify-between items-center">
-                        <div>
-                            <h2 class="text-base sm:text-lg font-bold text-gray-800">
-                                Cotizaciones Recientes
-                            </h2>
-                            <p class="text-xs text-gray-500 mt-0.5">Seguimiento de presupuestos emitidos</p>
-                        </div>
-                        <Link :href="route('quotations.index')" class="text-xs font-semibold text-[#465FFF] hover:text-[#3641F5] hover:underline">
-                            Ver todas
-                        </Link>
-                    </div>
-
-                    <div v-if="recent_quotations && recent_quotations.length > 0">
-                        <div class="hidden sm:block overflow-x-auto">
-                            <table class="w-full text-left whitespace-nowrap">
-                                <thead class="bg-gray-50/75 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                                    <tr>
-                                        <th class="px-4 py-3">Folio</th>
-                                        <th class="px-4 py-3">Cliente</th>
-                                        <th class="px-4 py-3">Total</th>
-                                        <th class="px-4 py-3 text-center">Estado</th>
-                                        <th class="px-4 py-3 text-right">PDF</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-100 text-xs">
-                                    <tr v-for="q in recent_quotations" :key="q.id" class="hover:bg-gray-50/60">
-                                        <td class="px-4 py-3 font-semibold text-gray-900">
-                                            {{ q.serie?.prefijo }}{{ String(q.folio).padStart(4, '0') }}
-                                        </td>
-                                        <td class="px-4 py-3 text-gray-700 max-w-[160px] truncate">
-                                            {{ q.client?.razon_social }}
-                                        </td>
-                                        <td class="px-4 py-3 font-bold text-gray-900">
-                                            {{ formatCurrency(q.total) }}
-                                        </td>
-                                        <td class="px-4 py-3 text-center">
-                                            <span 
-                                                class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase"
-                                                :class="{
-                                                    'bg-blue-50 text-[#465FFF]': q.status === 'enviado',
-                                                    'bg-green-50 text-green-700': q.status === 'aceptado',
-                                                    'bg-red-50 text-red-700': q.status === 'rechazado',
-                                                    'bg-gray-100 text-gray-600': q.status === 'borrador'
-                                                }"
-                                            >
-                                                {{ q.status }}
-                                            </span>
-                                        </td>
-                                        <td class="px-4 py-3 text-right">
-                                            <Link :href="route('quotations.view', q.id)" target="_blank" class="inline-flex p-1.5 rounded-lg text-gray-500 hover:text-[#465FFF] hover:bg-gray-100 transition-colors" title="Ver cotización">
-                                                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                                </svg>
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <!-- Mobile Cards -->
-                        <div class="sm:hidden divide-y divide-gray-100">
-                            <div v-for="q in recent_quotations" :key="q.id" class="p-3.5 flex items-center justify-between gap-3">
-                                <div class="min-w-0">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-xs font-bold text-gray-900">
-                                            {{ q.serie?.prefijo }}{{ String(q.folio).padStart(4, '0') }}
-                                        </span>
-                                        <span 
-                                            class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold uppercase"
-                                            :class="{
-                                                'bg-blue-50 text-[#465FFF]': q.status === 'enviado',
-                                                'bg-green-50 text-green-700': q.status === 'aceptado',
-                                                'bg-red-50 text-red-700': q.status === 'rechazado',
-                                                'bg-gray-100 text-gray-600': q.status === 'borrador'
-                                            }"
-                                        >
-                                            {{ q.status }}
-                                        </span>
-                                    </div>
-                                    <p class="text-xs text-gray-600 truncate mt-0.5">{{ q.client?.razon_social }}</p>
-                                    <p class="text-xs font-bold text-[#465FFF] mt-0.5">{{ formatCurrency(q.total) }}</p>
-                                </div>
-
-                                <Link :href="route('quotations.view', q.id)" target="_blank" class="p-2 rounded-lg bg-gray-100 text-gray-600 hover:text-[#465FFF]">
-                                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                    <div v-else class="p-10 text-center text-sm text-gray-400">
-                        No hay cotizaciones recientes para mostrar
-                    </div>
-                </div>
-
+            <div>
                 <!-- RECENT CLIENTS -->
                 <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden flex flex-col">
                     <div class="p-5 sm:p-6 border-b border-gray-100 flex justify-between items-center">
                         <div>
                             <h2 class="text-base sm:text-lg font-bold text-gray-800">
-                                Clientes Recientes
+                                Afiliados Recientes
                             </h2>
-                            <p class="text-xs text-gray-500 mt-0.5">Últimos clientes incorporados al directorio</p>
+                            <p class="text-xs text-gray-500 mt-0.5">Últimos afiliados incorporados al directorio</p>
                         </div>
                         <Link :href="route('clients.index')" class="text-xs font-semibold text-[#465FFF] hover:text-[#3641F5] hover:underline">
                             Ver todos
@@ -807,27 +492,14 @@ const searchResults = computed(() => {
                             </svg>
                         </Link>
                         <div v-if="recent_clients.length === 0" class="p-10 text-center text-sm text-gray-400">
-                            Sin clientes recientes
+                            Sin afiliados recientes
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- SHORTCUTS CARDS -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <Link 
-                    v-if="$page.props.auth.user.rol !== 'atencion_al_cliente'" 
-                    :href="route('products.index')" 
-                    class="p-4 sm:p-5 bg-white border border-gray-200 rounded-2xl flex flex-col items-center gap-2 hover:shadow-theme-md transition-all text-center shadow-theme-xs group"
-                >
-                    <div class="p-2.5 rounded-xl bg-gray-100 text-gray-700 group-hover:bg-[#ECF3FF] group-hover:text-[#465FFF] transition-colors">
-                        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                        </svg>
-                    </div>
-                    <span class="text-xs font-semibold text-gray-700 group-hover:text-[#465FFF]">Productos</span>
-                </Link>
-
+            <div class="grid grid-cols-2 gap-4">
                 <Link 
                     :href="route('company.edit')" 
                     class="p-4 sm:p-5 bg-white border border-gray-200 rounded-2xl flex flex-col items-center gap-2 hover:shadow-theme-md transition-all text-center shadow-theme-xs group"
@@ -838,18 +510,6 @@ const searchResults = computed(() => {
                         </svg>
                     </div>
                     <span class="text-xs font-semibold text-gray-700 group-hover:text-[#465FFF]">Empresa</span>
-                </Link>
-
-                <Link 
-                    :href="route('series.index')" 
-                    class="p-4 sm:p-5 bg-white border border-gray-200 rounded-2xl flex flex-col items-center gap-2 hover:shadow-theme-md transition-all text-center shadow-theme-xs group"
-                >
-                    <div class="p-2.5 rounded-xl bg-gray-100 text-gray-700 group-hover:bg-[#ECF3FF] group-hover:text-[#465FFF] transition-colors">
-                        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" />
-                        </svg>
-                    </div>
-                    <span class="text-xs font-semibold text-gray-700 group-hover:text-[#465FFF]">Series / Folios</span>
                 </Link>
 
                 <Link 

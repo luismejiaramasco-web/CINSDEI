@@ -14,6 +14,7 @@ class Client extends Model
      */
     protected $casts = [
         'contactos' => 'array',
+        'bancos' => 'array',
         'last_summary_at' => 'datetime', // Para manejar la fecha como objeto Carbon
     ];
 
@@ -22,9 +23,13 @@ class Client extends Model
      * He agregado ai_summary y last_summary_at al final.
      */
     protected $fillable = [
+        'clave',
         'tipo_persona', 
         'rfc',
+        'curp',
         'razon_social',
+        'especialidades',
+        'actividades_padron',
         'regimen_fiscal',
         'cp',
         'calle',
@@ -36,14 +41,12 @@ class Client extends Model
         'telefono',
         'email',
         'contactos',
+        'bancos',
         'user_id',
         'ai_summary',
         'last_summary_at',
         'sat_regimen_fiscal',
         'constancia_path',
-        'remote_access_system',
-        'remote_access_id',
-        'remote_access_password',
     ];
 
     /**
@@ -55,18 +58,18 @@ class Client extends Model
     }
 
     /**
-     * Relación: Un cliente tiene muchas cotizaciones.
-     */
-    public function quotations()
-    {
-        return $this->hasMany(Quotation::class)->latest();
-    }
-
-    /**
      * Relación: Un cliente tiene muchos comentarios.
      */
     public function comments()
     {
         return $this->hasMany(ClientComment::class)->latest();
+    }
+
+    /**
+     * Relación: Un cliente tiene muchos documentos organizados por mes y año.
+     */
+    public function documents()
+    {
+        return $this->hasMany(ClientDocument::class)->orderBy('year', 'desc')->orderBy('month', 'desc')->latest();
     }
 }

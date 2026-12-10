@@ -15,14 +15,14 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Luis Fernando',
-            'email' => 'admin@agendasipnet.com',
-            'password' => bcrypt('password'),
-        ]);
-
-        $this->call(StressTestSeeder::class);
+        User::firstOrCreate(
+            ['email' => 'admin@cinsdei.com'],
+            [
+                'name' => 'Administrador CINSDEI',
+                'rol' => User::ROL_ADMIN,
+                'password' => bcrypt('password'),
+                'email_verified_at' => now(),
+            ]
+        );
     }
 }

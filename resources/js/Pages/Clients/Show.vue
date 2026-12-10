@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import { Head, Link, useForm, router } from '@inertiajs/vue3';
+import { ref, computed, watch } from 'vue';
 
 const props = defineProps({
     client: Object
@@ -155,6 +155,128 @@ const renderCommentText = (text) => {
         return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-[#465FFF] font-semibold underline underline-offset-2 hover:text-[#3641F5] break-all">${url}</a>`;
     });
 };
+
+// === EXPEDIENTE MENSUAL DE DOCUMENTOS ===
+const nowDoc = new Date();
+const selectedDocYear = ref(nowDoc.getFullYear());
+const selectedDocMonth = ref(nowDoc.getMonth() + 1);
+const uploadingDocType = ref(null);
+
+const catalogDocumentTypes = [
+    { key: 'datos_bancarios', label: 'Datos Bancarios (Carátula)', desc: 'Carátula de cuenta bancaria y CLABE' },
+    { key: 'opinion_cumplimiento', label: 'Opinión de Cumplimiento', desc: 'Opinión positiva del SAT (32-D)' },
+    { key: 'padron_proveedores', label: 'Padrón de Proveedores', desc: 'Registro en padrón o cédula' },
+    { key: 'comprobante_domicilio', label: 'Comprobante de Domicilio', desc: 'Comprobante no mayor a 3 meses' },
+    { key: 'ine', label: 'INE / Identificación', desc: 'Identificación oficial vigente' },
+    { key: 'hoja_membretada', label: 'Hoja Membretada', desc: 'Formato u hoja oficial membretada' },
+    { key: 'tarjeta_presentacion', label: 'Tarjeta de Presentación', desc: 'Tarjeta de contacto institucional' },
+    { key: 'constancia_fiscal', label: 'Constancia Situación Fiscal', desc: 'Cédula fiscal actualizada del SAT' },
+];
+
+const availableDocYears = computed(() => {
+    const currentY = nowDoc.getFullYear();
+    const years = [currentY + 1, currentY, currentY - 1, currentY - 2];
+    const docYears = (props.client.documents || []).map(d => Number(d.year));
+    return Array.from(new Set([...years, ...docYears])).sort((a, b) => b - a);
+});
+
+const docsForSelectedPeriod = computed(() => {
+    return (props.client.documents || []).filter(d => 
+        Number(d.year) === Number(selectedDocYear.value) && 
+        Number(d.month) === Number(selectedDocMonth.value)
+    );
+});
+
+const getDocForType = (typeKey) => {
+    return docsForSelectedPeriod.value.find(d => d.document_type === typeKey);
+};
+
+const hasDocsInMonth = (m) => {
+    return (props.client.documents || []).some(d => 
+        Number(d.year) === Number(selectedDocYear.value) && Number(d.month) === Number(m)
+    );
+};
+
+const formatDocSize = (bytes) => {
+    if (!bytes) return '';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+};
+
+const selectedDocIds = ref([]);
+
+watch([selectedDocYear, selectedDocMonth, docsForSelectedPeriod], () => {
+    const currentPeriodIds = docsForSelectedPeriod.value.map(d => d.id);
+    selectedDocIds.value = selectedDocIds.value.filter(id => currentPeriodIds.includes(id));
+});
+
+const isAllDocsSelected = computed(() => {
+    if (docsForSelectedPeriod.value.length === 0) return false;
+    return docsForSelectedPeriod.value.every(d => selectedDocIds.value.includes(d.id));
+});
+
+const isExpedienteCompleto = computed(() => {
+    return docsForSelectedPeriod.value.length >= catalogDocumentTypes.length;
+});
+
+const toggleSelectAllDocs = () => {
+    if (isAllDocsSelected.value) {
+        selectedDocIds.value = [];
+    } else {
+        selectedDocIds.value = docsForSelectedPeriod.value.map(d => d.id);
+    }
+};
+
+const toggleDocSelection = (docId) => {
+    const idx = selectedDocIds.value.indexOf(docId);
+    if (idx > -1) {
+        selectedDocIds.value.splice(idx, 1);
+    } else {
+        selectedDocIds.value.push(docId);
+    }
+};
+
+const downloadZipUrl = computed(() => {
+    const params = new URLSearchParams();
+    params.set('year', selectedDocYear.value);
+    params.set('month', selectedDocMonth.value);
+    if (selectedDocIds.value.length > 0) {
+        params.set('ids', selectedDocIds.value.join(','));
+    }
+    return route('clients.documents.zip', props.client.id) + '?' + params.toString();
+});
+
+const handleDocUpload = (event, docTypeKey, docTitle) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    uploadingDocType.value = docTypeKey;
+    const formData = new FormData();
+    formData.append('document_type', docTypeKey);
+    formData.append('title', docTitle);
+    formData.append('year', selectedDocYear.value);
+    formData.append('month', selectedDocMonth.value);
+    formData.append('file', file);
+
+    router.post(route('clients.documents.store', props.client.id), formData, {
+        preserveScroll: true,
+        forceFormData: true,
+        onFinish: () => {
+            uploadingDocType.value = null;
+            if (event.target) event.target.value = '';
+        }
+    });
+};
+
+const handleDeleteDoc = (doc) => {
+    if (!confirm(`¿Eliminar ${doc.title || doc.file_name} del expediente?`)) {
+        return;
+    }
+    router.delete(route('clients.documents.destroy', [props.client.id, doc.id]), {
+        preserveScroll: true
+    });
+};
 </script>
 
 <template>
@@ -177,8 +299,14 @@ const renderCommentText = (text) => {
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                             <h1 class="text-lg sm:text-2xl font-bold text-gray-800 tracking-tight break-words">{{ client.razon_social }}</h1>
+                            <span v-if="client.clave" class="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] sm:text-xs font-mono font-bold text-blue-700 border border-blue-200">
+                                Clave: {{ client.clave }}
+                            </span>
                             <span class="rounded-md bg-gray-100 px-2 py-0.5 text-[11px] sm:text-xs font-mono font-medium text-gray-600 border border-gray-200">
                                 {{ client.rfc }}
+                            </span>
+                            <span v-if="client.curp" class="rounded-md bg-purple-50 px-2 py-0.5 text-[11px] sm:text-xs font-mono font-medium text-purple-700 border border-purple-200">
+                                CURP: {{ client.curp }}
                             </span>
                         </div>
                         <p class="text-xs text-gray-500 mt-0.5">{{ client.tipo_persona === 'fisica' ? 'Persona Física' : 'Persona Moral' }}</p>
@@ -190,7 +318,7 @@ const renderCommentText = (text) => {
                         Volver
                     </Link>
                     <Link :href="route('clients.edit', client.id)" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] w-full sm:w-auto">
-                        Editar Cliente
+                        Editar Afiliado
                     </Link>
                 </div>
             </div>
@@ -233,6 +361,234 @@ const renderCommentText = (text) => {
                     :class="activeMobileTab === 'expediente' ? 'block' : 'hidden lg:block'"
                 >
                     
+                    <!-- EXPEDIENTE DE DOCUMENTOS MENSUAL CARD -->
+                    <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
+                        <div class="border-b border-gray-100 pb-3 mb-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
+                                    <svg class="w-4 h-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                    </svg>
+                                    Expediente de Documentos
+                                </h3>
+                                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#ECF3FF] text-[#465FFF]">
+                                    {{ docsForSelectedPeriod.length }} / {{ catalogDocumentTypes.length }} subidos
+                                </span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1">
+                                Gestión de documentos por mes y año (PDF o imágenes).
+                            </p>
+                        </div>
+
+                        <!-- SELECTOR DE AÑO Y MES (CARPETAS) -->
+                        <div class="space-y-3 mb-5">
+                            <!-- Fila Año y Selector Rápido -->
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="text-xs font-medium text-gray-500">Año del Expediente:</label>
+                                <select 
+                                    v-model="selectedDocYear" 
+                                    class="text-xs font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1 focus:ring-1 focus:ring-[#465FFF] focus:border-[#465FFF]"
+                                >
+                                    <option v-for="y in availableDocYears" :key="y" :value="y">{{ y }}</option>
+                                </select>
+                            </div>
+
+                            <!-- Barra de Meses en Miniatura (Grid 6x2 o Scroll) -->
+                            <div class="grid grid-cols-6 gap-1 sm:gap-1.5 p-1 bg-gray-50 rounded-xl border border-gray-100">
+                                <button
+                                    v-for="(mName, idx) in ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']"
+                                    :key="idx"
+                                    type="button"
+                                    @click="selectedDocMonth = idx + 1"
+                                    class="py-1 text-[11px] font-semibold rounded-lg text-center transition-all relative"
+                                    :class="selectedDocMonth === (idx + 1)
+                                        ? 'bg-[#465FFF] text-white shadow-theme-xs' 
+                                        : 'text-gray-600 hover:bg-white hover:text-gray-900'"
+                                >
+                                    {{ mName }}
+                                    <!-- Indicador de que ese mes tiene documentos subidos -->
+                                    <span 
+                                        v-if="hasDocsInMonth(idx + 1) && selectedDocMonth !== (idx + 1)" 
+                                        class="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-[#12B76A]"
+                                    ></span>
+                                </button>
+                            </div>
+
+                            <!-- Banner de Carpeta Activa -->
+                            <div class="flex items-center justify-between p-2.5 bg-gray-50/80 border border-gray-200/80 rounded-xl text-xs">
+                                <span class="font-medium text-gray-700 flex items-center gap-1.5">
+                                    <svg class="size-3.5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z" />
+                                    </svg>
+                                    Carpeta: <strong>{{ monthNames[selectedDocMonth - 1] }} {{ selectedDocYear }}</strong>
+                                </span>
+                                <span class="text-[11px] text-gray-500">
+                                    {{ docsForSelectedPeriod.length }} archivo(s)
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- BARRA DE SELECCIÓN Y DESCARGA EN ZIP CON RFC -->
+                        <div v-if="docsForSelectedPeriod.length > 0" class="mb-4 p-3.5 bg-gradient-to-r from-[#ECF3FF] to-blue-50/50 border border-[#465FFF]/25 rounded-xl shadow-theme-xs space-y-2.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-gray-800">
+                                    <input 
+                                        type="checkbox" 
+                                        :checked="isAllDocsSelected" 
+                                        @change="toggleSelectAllDocs"
+                                        class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]/20 size-4 cursor-pointer"
+                                    />
+                                    <span>Seleccionar todos ({{ selectedDocIds.length }}/{{ docsForSelectedPeriod.length }})</span>
+                                </label>
+
+                                <span v-if="isExpedienteCompleto" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#12B76A] bg-[#12B76A]/15 px-2.5 py-0.5 rounded-full border border-[#12B76A]/20">
+                                    <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
+                                    Expediente Completo
+                                </span>
+                            </div>
+
+                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-[#465FFF]/15">
+                                <div class="text-[11px] text-gray-500">
+                                    Nombre ZIP: <span class="font-mono font-bold text-gray-800 bg-white px-1.5 py-0.5 rounded border border-gray-200">{{ client.rfc }}_Expediente_{{ selectedDocYear }}_{{ String(selectedDocMonth).padStart(2, '0') }}.zip</span>
+                                </div>
+
+                                <a 
+                                    :href="downloadZipUrl" 
+                                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-[#465FFF] hover:bg-[#3641F5] shadow-theme-xs transition-colors shrink-0"
+                                    :title="'Descargar ' + (selectedDocIds.length > 0 ? selectedDocIds.length + ' documento(s)' : 'todo el mes') + ' en formato ZIP'"
+                                >
+                                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                    </svg>
+                                    <span>Descargar ZIP {{ selectedDocIds.length > 0 ? `(${selectedDocIds.length})` : '(Todo el mes)' }}</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- LISTA DE DOCUMENTOS CATALOGADOS -->
+                        <div class="space-y-3">
+                            <div 
+                                v-for="item in catalogDocumentTypes" 
+                                :key="item.key"
+                                class="p-3 rounded-xl border transition-all"
+                                :class="getDocForType(item.key) 
+                                    ? 'border-[#12B76A]/30 bg-[#12B76A]/5' 
+                                    : 'border-gray-200 bg-white hover:border-gray-300'"
+                            >
+                                <div class="flex items-start justify-between gap-2.5">
+                                    <!-- Checkbox selector para ZIP cuando el archivo está cargado -->
+                                    <div v-if="getDocForType(item.key)" class="pt-0.5 shrink-0">
+                                        <input 
+                                            type="checkbox" 
+                                            :checked="selectedDocIds.includes(getDocForType(item.key).id)"
+                                            @change="toggleDocSelection(getDocForType(item.key).id)"
+                                            class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]/20 size-4 cursor-pointer"
+                                            title="Seleccionar para descargar en ZIP"
+                                        />
+                                    </div>
+
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-xs font-bold text-gray-800">{{ item.label }}</span>
+                                            <span 
+                                                v-if="getDocForType(item.key)"
+                                                class="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-[#12B76A]/15 text-[#12B76A]"
+                                            >
+                                                Cargado
+                                            </span>
+                                            <span 
+                                                v-else
+                                                class="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-gray-100 text-gray-500"
+                                            >
+                                                Pendiente
+                                            </span>
+                                        </div>
+                                        <p class="text-[11px] text-gray-400 mt-0.5 truncate">{{ item.desc }}</p>
+
+                                        <!-- Detalles del archivo cargado -->
+                                        <div v-if="getDocForType(item.key)" class="mt-2 text-[11px] text-gray-600 flex flex-wrap items-center gap-2">
+                                            <span class="font-mono text-gray-500 truncate max-w-[180px]">
+                                                {{ getDocForType(item.key).file_name }}
+                                            </span>
+                                            <span class="text-gray-400">•</span>
+                                            <span class="uppercase text-gray-500 font-semibold text-[10px]">
+                                                {{ getDocForType(item.key).file_extension || 'FILE' }}
+                                            </span>
+                                            <span v-if="getDocForType(item.key).file_size" class="text-gray-400">
+                                                ({{ formatDocSize(getDocForType(item.key).file_size) }})
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Acciones por documento -->
+                                    <div class="shrink-0 flex items-center gap-1 mt-0.5">
+                                        <!-- Documento Cargado: Ver, Reemplazar, Eliminar -->
+                                        <template v-if="getDocForType(item.key)">
+                                            <a 
+                                                :href="'/storage/' + getDocForType(item.key).file_path" 
+                                                target="_blank"
+                                                class="p-1.5 rounded-lg text-gray-600 hover:text-[#465FFF] hover:bg-[#ECF3FF] transition-colors"
+                                                title="Ver / Descargar"
+                                            >
+                                                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                                </svg>
+                                            </a>
+                                            
+                                            <!-- Botón Reemplazar -->
+                                            <label 
+                                                class="p-1.5 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 cursor-pointer transition-colors"
+                                                title="Reemplazar archivo"
+                                            >
+                                                <input 
+                                                    type="file" 
+                                                    class="hidden" 
+                                                    accept=".pdf,image/png,image/jpeg,image/webp,image/jpg" 
+                                                    @change="handleDocUpload($event, item.key, item.label)" 
+                                                    :disabled="uploadingDocType === item.key"
+                                                />
+                                                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                                </svg>
+                                            </label>
+
+                                            <!-- Botón Eliminar -->
+                                            <button 
+                                                type="button" 
+                                                @click="handleDeleteDoc(getDocForType(item.key))" 
+                                                class="p-1.5 rounded-lg text-gray-400 hover:text-[#F04438] hover:bg-red-50 transition-colors"
+                                                title="Eliminar archivo"
+                                            >
+                                                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                </svg>
+                                            </button>
+                                        </template>
+
+                                        <!-- Documento Pendiente: Botón Subir -->
+                                        <template v-else>
+                                            <label 
+                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-gray-300 text-gray-700 hover:bg-[#ECF3FF] hover:border-[#465FFF] hover:text-[#465FFF] cursor-pointer shadow-theme-xs transition-colors"
+                                            >
+                                                <input 
+                                                    type="file" 
+                                                    class="hidden" 
+                                                    accept=".pdf,image/png,image/jpeg,image/webp,image/jpg" 
+                                                    @change="handleDocUpload($event, item.key, item.label)" 
+                                                    :disabled="uploadingDocType === item.key"
+                                                />
+                                                <svg v-if="uploadingDocType !== item.key" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                                </svg>
+                                                <span>{{ uploadingDocType === item.key ? 'Subiendo...' : 'Subir' }}</span>
+                                            </label>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Datos Fiscales Card -->
                     <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
                         <div class="border-b border-gray-100 pb-3 mb-4">
@@ -240,13 +596,29 @@ const renderCommentText = (text) => {
                                 <svg class="w-4 h-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                 </svg>
-                                Información Fiscal
+                                Información Fiscal y Padrón
                             </h3>
                         </div>
                         <dl class="space-y-3 text-sm">
+                            <div v-if="client.clave">
+                                <dt class="text-xs font-medium text-gray-400">Clave Padrón</dt>
+                                <dd class="text-gray-800 font-semibold font-mono mt-0.5">{{ client.clave }}</dd>
+                            </div>
+                            <div v-if="client.curp">
+                                <dt class="text-xs font-medium text-gray-400">CURP</dt>
+                                <dd class="text-gray-800 font-medium font-mono mt-0.5">{{ client.curp }}</dd>
+                            </div>
                             <div>
                                 <dt class="text-xs font-medium text-gray-400">Régimen Fiscal</dt>
                                 <dd class="text-gray-800 font-medium mt-0.5">{{ client.regimen_fiscal || 'Sin régimen especificado' }}</dd>
+                            </div>
+                            <div v-if="client.especialidades">
+                                <dt class="text-xs font-medium text-gray-400">Especialidades en Padrón de Proveedores</dt>
+                                <dd class="text-gray-800 font-medium mt-0.5 text-xs whitespace-pre-line bg-gray-50 p-2.5 rounded-lg border border-gray-100">{{ client.especialidades }}</dd>
+                            </div>
+                            <div v-if="client.actividades_padron">
+                                <dt class="text-xs font-medium text-gray-400">Actividades Padrón de Proveedores</dt>
+                                <dd class="text-gray-800 font-medium mt-0.5 text-xs whitespace-pre-line bg-gray-50 p-2.5 rounded-lg border border-gray-100">{{ client.actividades_padron }}</dd>
                             </div>
                             <div>
                                 <dt class="text-xs font-medium text-gray-400">Constancia del SAT</dt>
@@ -362,27 +734,53 @@ const renderCommentText = (text) => {
                         <p v-else class="text-xs text-gray-400 italic">No hay contactos registrados.</p>
                     </div>
 
-                    <!-- Acceso Remoto Card -->
-                    <div v-if="client.remote_access_system" class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
-                        <div class="border-b border-gray-100 pb-3 mb-4">
+                    <!-- Cuentas Bancarias Card -->
+                    <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
+                        <div class="border-b border-gray-100 pb-3 mb-4 flex items-center justify-between">
                             <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
                                 <svg class="w-4 h-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                                 </svg>
-                                Asistencia Remota
+                                Cuentas Bancarias
                             </h3>
+                            <Link :href="route('clients.edit', client.id)" class="text-xs font-semibold text-[#465FFF] hover:underline">
+                                Gestionar
+                            </Link>
                         </div>
-                        <div class="rounded-xl border border-gray-100 bg-gray-50/75 p-3.5 space-y-2">
-                            <p class="text-sm font-semibold text-gray-800">{{ client.remote_access_system }}</p>
-                            <div v-if="client.remote_access_id" class="text-xs text-gray-600">
-                                <span class="font-medium text-gray-400 block mb-0.5">ID:</span>
-                                <span class="font-mono bg-white px-2 py-1 rounded border border-gray-200 inline-block">{{ client.remote_access_id }}</span>
-                            </div>
-                            <div v-if="client.remote_access_password" class="text-xs text-gray-600">
-                                <span class="font-medium text-gray-400 block mb-0.5">PIN / Clave:</span>
-                                <span class="font-mono bg-white px-2 py-1 rounded border border-gray-200 inline-block">{{ client.remote_access_password }}</span>
+                        <div v-if="client.bancos && client.bancos.length > 0" class="space-y-3">
+                            <div v-for="(b, idx) in client.bancos" :key="idx" class="rounded-xl border border-gray-100 bg-gray-50/75 p-3.5 space-y-1.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold text-gray-900 uppercase">{{ b.banco || 'BANCO NO ESPECIFICADO' }}</span>
+                                    <span class="text-[10px] bg-blue-50 text-[#465FFF] font-semibold px-2 py-0.5 rounded-full">Cuenta {{ idx + 1 }}</span>
+                                </div>
+                                <div v-if="b.cuenta_clabe" class="text-xs text-gray-600">
+                                    <span class="font-medium text-gray-400 block mb-0.5">CLABE:</span>
+                                    <span class="font-mono bg-white px-2 py-1 rounded border border-gray-200 inline-block">{{ b.cuenta_clabe }}</span>
+                                </div>
+                                <div v-if="b.usuario" class="text-xs text-gray-600">
+                                    <span class="font-medium text-gray-400 block mb-0.5">Usuario App:</span>
+                                    <span class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 inline-block text-[11px]">{{ b.usuario }}</span>
+                                </div>
+                                <div v-if="b.password" class="text-xs text-gray-600">
+                                    <span class="font-medium text-gray-400 block mb-0.5">Contraseña App:</span>
+                                    <span class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 inline-block text-[11px]">{{ b.password }}</span>
+                                </div>
+                                <div v-if="b.tiene_tdc" class="mt-2 pt-2 border-t border-gray-200/60">
+                                    <span class="text-[11px] font-bold text-gray-700 block mb-1">Tarjeta de Crédito:</span>
+                                    <div class="grid grid-cols-2 gap-2 text-xs">
+                                        <div class="bg-amber-50 p-2 rounded-lg border border-amber-200/60">
+                                            <span class="text-[10px] text-amber-700 font-medium block">Fecha de Corte:</span>
+                                            <span class="font-bold text-amber-900">Día {{ b.fecha_corte || 'N/A' }}</span>
+                                        </div>
+                                        <div class="bg-red-50 p-2 rounded-lg border border-red-200/60">
+                                            <span class="text-[10px] text-red-700 font-medium block">Fecha de Pago:</span>
+                                            <span class="font-bold text-red-900">Día {{ b.fecha_pago || 'N/A' }}</span>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
+                        <p v-else class="text-xs text-gray-400 italic">No hay cuentas bancarias registradas.</p>
                     </div>
 
                 </div>

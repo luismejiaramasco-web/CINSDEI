@@ -58,29 +58,11 @@ const emit = defineEmits(['close']);
                         <div>
                             <p class="px-1 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2.5">Administración</p>
                             <div class="grid grid-cols-1 gap-2">
-                                <Link :href="route('products.index')" @click="emit('close')" class="flex items-center p-3 rounded-xl bg-gray-50/75 border border-gray-200 hover:border-[#465FFF] transition-all group">
-                                    <div class="p-2 bg-white rounded-lg shadow-theme-xs text-gray-500 group-hover:text-[#465FFF] border border-gray-100">
-                                        <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
-                                    </div>
-                                    <span class="ml-3 text-sm font-medium text-gray-700">Productos y Servicios</span>
-                                </Link>
                                 <Link :href="route('users.index')" @click="emit('close')" class="flex items-center p-3 rounded-xl bg-gray-50/75 border border-gray-200 hover:border-[#465FFF] transition-all group">
                                     <div class="p-2 bg-white rounded-lg shadow-theme-xs text-gray-500 group-hover:text-[#465FFF] border border-gray-100">
                                         <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
                                     </div>
                                     <span class="ml-3 text-sm font-medium text-gray-700">Usuarios del Sistema</span>
-                                </Link>
-                                <Link :href="route('series.index')" @click="emit('close')" class="flex items-center p-3 rounded-xl bg-gray-50/75 border border-gray-200 hover:border-[#465FFF] transition-all group">
-                                    <div class="p-2 bg-white rounded-lg shadow-theme-xs text-gray-500 group-hover:text-[#465FFF] border border-gray-100">
-                                        <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14" /></svg>
-                                    </div>
-                                    <span class="ml-3 text-sm font-medium text-gray-700">Series y Folios</span>
-                                </Link>
-                                <Link :href="route('taxes.index')" @click="emit('close')" class="flex items-center p-3 rounded-xl bg-gray-50/75 border border-gray-200 hover:border-[#465FFF] transition-all group">
-                                    <div class="p-2 bg-white rounded-lg shadow-theme-xs text-gray-500 group-hover:text-[#465FFF] border border-gray-100">
-                                        <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1" /></svg>
-                                    </div>
-                                    <span class="ml-3 text-sm font-medium text-gray-700">Configuración de Impuestos</span>
                                 </Link>
                             </div>
                         </div>

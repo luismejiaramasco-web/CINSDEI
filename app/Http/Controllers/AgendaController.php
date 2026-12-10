@@ -39,9 +39,92 @@ class AgendaController extends Controller
             $query->whereBetween('start_time', [$start, $end]);
         }
 
-        $appointments = $query->get();
+        $appointments = $query->get()->map(function ($item) {
+            return [
+                'id' => $item->id,
+                'title' => $item->title,
+                'start_time' => $item->start_time,
+                'end_time' => $item->end_time,
+                'description' => $item->description,
+                'client_id' => $item->client_id,
+                'assigned_user_id' => $item->assigned_user_id,
+                'client' => $item->client,
+                'assigned_user' => $item->assignedUser,
+                'type' => 'appointment',
+            ];
+        });
 
-        return response()->json($appointments);
+        // Eventos recurrentes de corte y pago de tarjetas de crédito de los afiliados
+        $startDate = $start ? \Carbon\Carbon::parse($start)->startOfMonth() : now()->startOfMonth();
+        $endDate = $end ? \Carbon\Carbon::parse($end)->endOfMonth() : now()->addMonths(2)->endOfMonth();
+
+        $clients = Client::select('id', 'razon_social', 'bancos')->whereNotNull('bancos')->get();
+        $bankEvents = [];
+
+        foreach ($clients as $client) {
+            if (empty($client->bancos) || !is_array($client->bancos)) {
+                continue;
+            }
+
+            foreach ($client->bancos as $bancoIdx => $banco) {
+                if (empty($banco['tiene_tdc'])) {
+                    continue;
+                }
+
+                $bancoNombre = !empty($banco['banco']) ? $banco['banco'] : 'TDC';
+                $fechaCorte = !empty($banco['fecha_corte']) ? (int) $banco['fecha_corte'] : null;
+                $fechaPago = !empty($banco['fecha_pago']) ? (int) $banco['fecha_pago'] : null;
+
+                $currentMonth = $startDate->copy();
+                while ($currentMonth->lte($endDate)) {
+                    $year = $currentMonth->year;
+                    $month = $currentMonth->month;
+                    $daysInMonth = $currentMonth->daysInMonth;
+
+                    // Fecha de Corte
+                    if ($fechaCorte && $fechaCorte >= 1 && $fechaCorte <= 31) {
+                        $day = min($fechaCorte, $daysInMonth);
+                        $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $day);
+                        $bankEvents[] = [
+                            'id' => "tdc_corte_{$client->id}_{$bancoIdx}_{$year}_{$month}",
+                            'title' => "{$client->razon_social} - Fecha de Corte ({$bancoNombre})",
+                            'start_time' => "{$dateStr} 00:00:00",
+                            'end_time' => "{$dateStr} 23:59:59",
+                            'description' => "Día de corte de tarjeta de crédito ({$bancoNombre}) para {$client->razon_social}.",
+                            'client_id' => $client->id,
+                            'client' => ['id' => $client->id, 'razon_social' => $client->razon_social],
+                            'type' => 'corte',
+                            'backgroundColor' => '#F59E0B', // Ambar / Naranja
+                            'borderColor' => '#D97706',
+                        ];
+                    }
+
+                    // Fecha de Pago
+                    if ($fechaPago && $fechaPago >= 1 && $fechaPago <= 31) {
+                        $day = min($fechaPago, $daysInMonth);
+                        $dateStr = sprintf('%04d-%02d-%02d', $year, $month, $day);
+                        $bankEvents[] = [
+                            'id' => "tdc_pago_{$client->id}_{$bancoIdx}_{$year}_{$month}",
+                            'title' => "{$client->razon_social} - Fecha de Pago ({$bancoNombre})",
+                            'start_time' => "{$dateStr} 00:00:00",
+                            'end_time' => "{$dateStr} 23:59:59",
+                            'description' => "Día límite de pago de tarjeta de crédito ({$bancoNombre}) para {$client->razon_social}.",
+                            'client_id' => $client->id,
+                            'client' => ['id' => $client->id, 'razon_social' => $client->razon_social],
+                            'type' => 'pago',
+                            'backgroundColor' => '#EF4444', // Rojo / Alerta
+                            'borderColor' => '#DC2626',
+                        ];
+                    }
+
+                    $currentMonth->addMonth();
+                }
+            }
+        }
+
+        $allEvents = array_merge($appointments->toArray(), $bankEvents);
+
+        return response()->json($allEvents);
     }
 
     public function getRoute(Request $request)

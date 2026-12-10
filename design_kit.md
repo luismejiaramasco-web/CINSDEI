@@ -1,4 +1,4 @@
-# Kit de Diseño Visual (Design Kit) - AgendaSIPNET
+# Kit de Diseño Visual (Design Kit) - CINSDEI
 
 Este kit de diseño contiene las especificaciones y componentes para replicar exactamente la identidad visual de este sistema en cualquier otro desarrollo.
 

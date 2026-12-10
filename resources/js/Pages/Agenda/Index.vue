@@ -66,15 +66,18 @@ async function fetchEvents(info, successCallback, failureCallback) {
             title: event.title,
             start: event.start_time,
             end: event.end_time,
+            editable: event.type === 'appointment',
             extendedProps: {
                 description: event.description,
                 client_id: event.client_id,
                 assigned_user_id: event.assigned_user_id,
                 client_name: event.client ? event.client.razon_social : null,
                 assigned_name: event.assigned_user ? event.assigned_user.name : null,
+                type: event.type || 'appointment',
             },
-            backgroundColor: '#465FFF',
-            borderColor: '#3641F5'
+            backgroundColor: event.backgroundColor || '#465FFF',
+            borderColor: event.borderColor || '#3641F5',
+            textColor: '#FFFFFF',
         }));
         successCallback(events);
     } catch (error) {
@@ -117,6 +120,13 @@ function openNewEventModal() {
 
 function handleEventClick(clickInfo) {
     const event = clickInfo.event;
+    if (event.extendedProps.type === 'corte' || event.extendedProps.type === 'pago') {
+        if (event.extendedProps.client_id) {
+            router.get(route('clients.show', event.extendedProps.client_id));
+        }
+        return;
+    }
+
     selectedEventId.value = event.id;
     
     form.title = event.title;
@@ -132,6 +142,10 @@ function handleEventClick(clickInfo) {
 
 function handleEventDrop(dropInfo) {
     const event = dropInfo.event;
+    if (event.extendedProps.type === 'corte' || event.extendedProps.type === 'pago') {
+        dropInfo.revert();
+        return;
+    }
     router.put(`/agenda/${event.id}`, {
         title: event.title,
         start_time: toLocalISOString(event.start).replace('T', ' ').slice(0, 19),
@@ -278,7 +292,24 @@ function closeRouteModal() {
             </div>
 
             <!-- Calendar Card TailAdmin -->
-            <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
+            <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs space-y-4">
+                <!-- Leyenda de colores -->
+                <div class="flex flex-wrap items-center gap-4 text-xs text-gray-600 pb-2 border-b border-gray-100">
+                    <span class="font-semibold text-gray-700">Leyenda:</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="size-3 rounded-full bg-[#465FFF]"></span>
+                        <span>Citas y Visitas</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="size-3 rounded-full bg-[#F59E0B]"></span>
+                        <span>Fecha de Corte TDC</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="size-3 rounded-full bg-[#EF4444]"></span>
+                        <span>Fecha de Pago TDC</span>
+                    </div>
+                </div>
+
                 <FullCalendar ref="fullCalendarRef" :options="calendarOptions" />
             </div>
         </div>
@@ -314,7 +345,7 @@ function closeRouteModal() {
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Cliente Asociado (Opcional)</label>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Afiliado Asociado (Opcional)</label>
                                     <select v-model="form.client_id" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10">
                                         <option value="">Ninguno</option>
                                         <option v-for="client in clients" :key="client.id" :value="client.id">{{ client.name }}</option>

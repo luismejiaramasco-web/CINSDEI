@@ -4,8 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\Client;
-use App\Models\Product;
-use App\Models\Quotation;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
@@ -62,16 +60,7 @@ class DashboardController extends Controller
             }
         }
 
-        // Cotizaciones que requieren seguimiento activo
-        $pendingFollowups = $user->canManageQuotations()
-            ? Quotation::with(['client:id,razon_social,contactos', 'serie:id,prefijo'])
-                ->where('status', 'enviado')
-                ->latest()
-                ->take(8)
-                ->get()
-            : [];
-
-        // Lista ligera de clientes para buscador y nota rápida
+        // Lista de afiliados para nota rápida y buscador
         $clientsList = Client::select('id', 'razon_social', 'rfc')
             ->orderBy('razon_social')
             ->get();
@@ -79,19 +68,7 @@ class DashboardController extends Controller
         $stats = [
             'today_appointments' => $todayAppointments->count(),
             'total_clients' => Client::count(),
-            'total_products' => $user->canManageQuotations() ? Product::count() : 0,
-            'total_quotations' => $user->canManageQuotations() ? Quotation::count() : 0,
-            'pending_quotations' => $user->canManageQuotations() 
-                ? Quotation::where('status', 'enviado')->count() 
-                : 0,
-            'total_quoted_amount' => $user->canManageQuotations() 
-                ? Quotation::where('status', '!=', 'cancelada')->sum('total') 
-                : 0,
         ];
-
-        $recent_quotations = $user->canManageQuotations()
-            ? Quotation::with(['client', 'serie'])->latest()->take(6)->get()
-            : [];
 
         $recent_clients = Client::latest()
             ->take(6)
@@ -101,9 +78,7 @@ class DashboardController extends Controller
             'stats' => $stats,
             'today_appointments' => $todayAppointments,
             'today_route_url' => $todayRouteUrl,
-            'pending_followups' => $pendingFollowups,
             'clients_list' => $clientsList,
-            'recent_quotations' => $recent_quotations,
             'recent_clients' => $recent_clients,
         ]);
     }

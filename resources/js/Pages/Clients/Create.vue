@@ -7,15 +7,20 @@ import { Head, useForm, router, Link } from '@inertiajs/vue3';
 import { ref, watch, computed } from 'vue';
 
 const props = defineProps({
-    regimenes: Array
+    regimenes: Array,
+    sat_bancos: Array,
 });
 
 const showModal = ref(false);
 
 const form = useForm({
+    clave: '',
     tipo_persona: 'fisica',
     rfc: '', 
+    curp: '',
     razon_social: '', 
+    especialidades: '',
+    actividades_padron: '',
     sat_regimen_fiscal: '',
     cp: '', 
     calle: '', 
@@ -25,10 +30,8 @@ const form = useForm({
     municipio: '', 
     estado: '',
     constancia_file: null,
-    remote_access_system: '',
-    remote_access_id: '',
-    remote_access_password: '',
-    contactos: [{ nombre: '', puesto: '', telefono: '', whatsapp: '', email: '' }]
+    contactos: [],
+    bancos: [],
 });
 
 const regimenesDisponibles = computed(() => {
@@ -36,29 +39,43 @@ const regimenesDisponibles = computed(() => {
     return props.regimenes;
 });
 
+const bancosDisponibles = computed(() => props.sat_bancos || []);
+
 watch(() => form.tipo_persona, () => form.sat_regimen_fiscal = '');
 
 const agregarContacto = () => form.contactos.push({ nombre: '', puesto: '', telefono: '', whatsapp: '', email: '' });
-const eliminarContacto = (index) => { if(form.contactos.length > 1) form.contactos.splice(index, 1); };
+const eliminarContacto = (index) => form.contactos.splice(index, 1);
+
+const agregarBanco = () => form.bancos.push({ banco: '', cuenta_clabe: '', usuario: '', password: '', tiene_tdc: false, fecha_corte: '', fecha_pago: '' });
+const eliminarBanco = (index) => form.bancos.splice(index, 1);
 
 const colonias = ref([]);
 const cargandoCP = ref(false);
 const buscarCP = async () => {
-    if (form.cp.length === 5) {
+    const cp = String(form.cp || '').trim();
+    if (cp.length === 5) {
         cargandoCP.value = true;
         try {
-            const response = await fetch(`/api/cp/${form.cp}`);
+            const response = await fetch(`/api/cp/${cp}`);
             const data = await response.json();
             if (data.length > 0) {
                 colonias.value = data;
                 form.municipio = data[0].municipio;
                 form.estado = data[0].estado;
-                form.colonia = data.length === 1 ? data[0].asentamiento : '';
+                form.colonia = form.colonia || data[0].asentamiento || '';
+            } else {
+                colonias.value = [];
             }
         } catch (error) { console.error(error); } 
         finally { cargandoCP.value = false; }
     }
 };
+
+watch(() => form.cp, (newVal) => {
+    if (newVal && String(newVal).trim().length === 5) {
+        buscarCP();
+    }
+});
 
 const submit = () => {
     form.post(route('clients.store'), {
@@ -66,7 +83,7 @@ const submit = () => {
         onSuccess: () => { 
             showModal.value = true;
             form.reset(); 
-            form.contactos = [{ nombre: '', puesto: '', telefono: '', whatsapp: '', email: '' }]; 
+            form.contactos = []; 
         }
     });
 };
@@ -75,7 +92,7 @@ const irDashboard = () => router.get(route('dashboard'));
 </script>
 
 <template>
-    <Head title="Nuevo Cliente" />
+    <Head title="Nuevo Afiliado" />
 
     <AuthenticatedLayout>
         <AppModal :show="showModal" type="success" maxWidth="sm" title="Guardado" @close="irDashboard">
@@ -84,7 +101,7 @@ const irDashboard = () => router.get(route('dashboard'));
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
                 </svg>
             </template>
-            <p class="text-sm text-gray-600">El cliente se ha registrado correctamente en el sistema.</p>
+            <p class="text-sm text-gray-600">El afiliado se ha registrado correctamente en el sistema.</p>
             <template #footer>
                 <div class="flex flex-col sm:flex-row gap-2 w-full">
                     <button type="button" @click="showModal = false" class="flex-1 rounded-lg bg-[#12B76A] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#0e9a59]">
@@ -101,7 +118,7 @@ const irDashboard = () => router.get(route('dashboard'));
             <!-- Header TailAdmin -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Alta de Cliente</h1>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Alta de Afiliado</h1>
                     <p class="text-sm text-gray-500 mt-1">Registro de nueva entidad fiscal para cotizaciones y operaciones.</p>
                 </div>
                 <Link :href="route('clients.index')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
@@ -110,6 +127,14 @@ const irDashboard = () => router.get(route('dashboard'));
             </div>
 
             <form @submit.prevent="submit" class="space-y-6">
+                <!-- Banner de Errores Global -->
+                <div v-if="Object.keys(form.errors).length > 0" class="p-4 rounded-xl bg-red-50 border border-red-200 text-[#F04438] text-sm">
+                    <p class="font-semibold mb-1">Por favor verifica los siguientes campos:</p>
+                    <ul class="list-disc list-inside text-xs space-y-0.5">
+                        <li v-for="(error, key) in form.errors" :key="key">{{ error }}</li>
+                    </ul>
+                </div>
+
                 <!-- Tarjeta 1: Identidad Fiscal -->
                 <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
                     <div class="border-b border-gray-100 pb-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -138,14 +163,28 @@ const irDashboard = () => router.get(route('dashboard'));
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                        <div class="md:col-span-3">
+                            <AppInput label="Clave Padrón" v-model="form.clave" :error="form.errors.clave" placeholder="Ej. 0002" />
+                        </div>
                         <div class="md:col-span-4">
                             <AppInput label="RFC *" v-model="form.rfc" :error="form.errors.rfc" :maxlength="form.tipo_persona === 'fisica' ? 13 : 12" placeholder="XAXX010101000" />
                         </div>
-                        <div class="md:col-span-8">
-                            <AppInput label="Razón Social / Nombre Completo *" v-model="form.razon_social" :error="form.errors.razon_social" placeholder="Identificación fiscal oficial" />
+                        <div class="md:col-span-5">
+                            <AppInput label="CURP" v-model="form.curp" :error="form.errors.curp" maxlength="18" placeholder="18 caracteres" />
                         </div>
                         <div class="md:col-span-12">
-                            <label class="block text-sm font-medium text-gray-700 mb-1.5">Régimen Fiscal (SAT) *</label>
+                            <AppInput label="Razón Social / Nombre Completo *" v-model="form.razon_social" :error="form.errors.razon_social" placeholder="Nombre completo o razón social oficial" />
+                        </div>
+                        <div class="md:col-span-12">
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">Especialidades en Padrón de Proveedores</label>
+                            <textarea v-model="form.especialidades" rows="2" placeholder="Ej. Venta de alimentos e instrumentos de limpieza en general (jarcería)..." class="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10"></textarea>
+                        </div>
+                        <div class="md:col-span-12">
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">Actividades en Padrón de Proveedores</label>
+                            <textarea v-model="form.actividades_padron" rows="2" placeholder="Ej. Otros intermediarios de comercio al por mayor, Comercio al por menor en tiendas de abarrotes..." class="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10"></textarea>
+                        </div>
+                        <div class="md:col-span-12">
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">Régimen Fiscal (SAT)</label>
                             <select v-model="form.sat_regimen_fiscal" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10">
                                 <option value="">Selecciona una opción...</option>
                                 <option v-for="regimen in regimenesDisponibles" :key="regimen.id" :value="regimen.id">{{ regimen.id }} - {{ regimen.texto }}</option>
@@ -154,7 +193,7 @@ const irDashboard = () => router.get(route('dashboard'));
                         </div>
 
                         <div class="md:col-span-12">
-                            <label class="block text-sm font-medium text-gray-700 mb-1.5">Constancia de Situación Fiscal (PDF) *</label>
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">Constancia de Situación Fiscal (PDF)</label>
                             <div class="flex flex-col sm:flex-row gap-4 items-center p-4 bg-gray-50/75 border-2 border-dashed border-gray-300 rounded-xl hover:border-[#465FFF] transition-colors">
                                 <div class="bg-white p-2.5 rounded-lg shadow-theme-xs text-[#465FFF] border border-gray-200">
                                     <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -162,9 +201,17 @@ const irDashboard = () => router.get(route('dashboard'));
                                     </svg>
                                 </div>
                                 <div class="flex-1 w-full text-center sm:text-left">
-                                    <input type="file" @input="form.constancia_file = $event.target.files[0]" accept=".pdf"
-                                        class="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#465FFF] file:text-white hover:file:bg-[#3641F5] cursor-pointer" />
-                                    <p class="mt-1 text-[11px] text-gray-400">PDF con tamaño máximo de 2MB.</p>
+                                    <input 
+                                        type="file" 
+                                        @change="form.constancia_file = $event.target.files[0]" 
+                                        accept=".pdf"
+                                        class="block w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#465FFF] file:text-white hover:file:bg-[#3641F5] cursor-pointer" 
+                                    />
+                                    <p v-if="form.constancia_file" class="mt-1.5 text-xs text-[#12B76A] font-semibold flex items-center gap-1">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                        Archivo seleccionado: {{ form.constancia_file.name }}
+                                    </p>
+                                    <p v-else class="mt-1 text-[11px] text-gray-400">PDF con tamaño máximo de 20MB.</p>
                                 </div>
                             </div>
                             <div v-if="form.errors.constancia_file" class="text-[#F04438] text-xs mt-1 font-medium">{{ form.errors.constancia_file }}</div>
@@ -233,48 +280,128 @@ const irDashboard = () => router.get(route('dashboard'));
                         </button>
                     </div>
 
-                    <div class="space-y-4">
+                    <div v-if="form.contactos.length === 0" class="p-6 text-center bg-gray-50/60 rounded-xl border border-dashed border-gray-200">
+                        <p class="text-xs text-gray-500">No hay contactos adicionales agregados.</p>
+                        <button type="button" @click="agregarContacto" class="mt-2 text-xs font-semibold text-[#465FFF] hover:underline">
+                            + Agregar contacto
+                        </button>
+                    </div>
+
+                    <div v-else class="space-y-4">
                         <div v-for="(contacto, index) in form.contactos" :key="index" class="p-4 bg-gray-50/75 rounded-xl border border-gray-200 relative">
-                            <button v-if="form.contactos.length > 1" type="button" @click="eliminarContacto(index)" class="absolute top-3 right-3 text-gray-400 hover:text-[#F04438]" title="Eliminar contacto">
+                            <button type="button" @click="eliminarContacto(index)" class="absolute top-3 right-3 text-gray-400 hover:text-[#F04438]" title="Eliminar contacto">
                                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                             </button>
 
                             <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-                                <div class="md:col-span-6"><AppInput label="Nombre del Contacto *" v-model="contacto.nombre" placeholder="Responsable directo" /></div>
-                                <div class="md:col-span-6"><AppInput label="Cargo / Departamento" v-model="contacto.puesto" placeholder="Ej. Compras, Operaciones" /></div>
-                                <div class="md:col-span-4"><AppInput label="Teléfono" v-model="contacto.telefono" placeholder="10 dígitos" /></div>
-                                <div class="md:col-span-4"><AppInput label="WhatsApp" v-model="contacto.whatsapp" placeholder="Con +52" /></div>
-                                <div class="md:col-span-4"><AppInput label="Correo Corporativo" v-model="contacto.email" type="email" placeholder="mail@empresa.com" /></div>
+                                <div class="md:col-span-6"><AppInput label="Nombre del Contacto *" v-model="contacto.nombre" :error="form.errors[`contactos.${index}.nombre`]" placeholder="Responsable directo" /></div>
+                                <div class="md:col-span-6"><AppInput label="Cargo / Departamento" v-model="contacto.puesto" :error="form.errors[`contactos.${index}.puesto`]" placeholder="Ej. Compras, Operaciones" /></div>
+                                <div class="md:col-span-4"><AppInput label="Teléfono" v-model="contacto.telefono" :error="form.errors[`contactos.${index}.telefono`]" placeholder="10 dígitos" /></div>
+                                <div class="md:col-span-4"><AppInput label="WhatsApp" v-model="contacto.whatsapp" :error="form.errors[`contactos.${index}.whatsapp`]" placeholder="Con +52" /></div>
+                                <div class="md:col-span-4"><AppInput label="Correo Corporativo" v-model="contacto.email" type="email" :error="form.errors[`contactos.${index}.email`]" placeholder="mail@empresa.com" /></div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Tarjeta 4: Acceso Remoto -->
+                <!-- Tarjeta 4: Cuentas Bancarias -->
                 <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
-                    <div class="border-b border-gray-100 pb-4 mb-6">
-                        <h3 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                            <svg class="w-5 h-5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                            </svg>
-                            Acceso Remoto (Opcional)
-                        </h3>
-                        <p class="text-xs text-gray-500 mt-0.5">Credenciales de soporte remoto como AnyDesk o TeamViewer.</p>
+                    <div class="border-b border-gray-100 pb-4 mb-6 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
+                                <svg class="w-5 h-5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                                </svg>
+                                Cuentas Bancarias
+                            </h3>
+                            <p class="text-xs text-gray-500 mt-0.5">Catálogo de bancos SAT, cuenta CLABE y accesos de app bancaria.</p>
+                        </div>
+                        <button type="button" @click="agregarBanco" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
+                            <svg class="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                            Agregar Banco
+                        </button>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1.5">Sistema</label>
-                            <select v-model="form.remote_access_system" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10">
-                                <option value="">Ninguno</option>
-                                <option value="AnyDesk">AnyDesk</option>
-                                <option value="TeamViewer">TeamViewer</option>
-                                <option value="RustDesk">RustDesk</option>
-                                <option value="Otro">Otro</option>
-                            </select>
+                    <div v-if="form.bancos.length === 0" class="p-6 text-center bg-gray-50/60 rounded-xl border border-dashed border-gray-200">
+                        <p class="text-xs text-gray-500">No se han registrado cuentas bancarias para este afiliado.</p>
+                        <button type="button" @click="agregarBanco" class="mt-2 text-xs font-semibold text-[#465FFF] hover:underline">
+                            + Agregar primera cuenta bancaria
+                        </button>
+                    </div>
+
+                    <div v-else class="space-y-4">
+                        <div v-for="(banco, index) in form.bancos" :key="index" class="p-4 bg-gray-50/75 rounded-xl border border-gray-200 relative">
+                            <button type="button" @click="eliminarBanco(index)" class="absolute top-3 right-3 text-gray-400 hover:text-[#F04438]" title="Eliminar cuenta bancaria">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                            </button>
+
+                            <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+                                <div class="md:col-span-4">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Banco (Catálogo SAT) *</label>
+                                    <select v-model="banco.banco" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10">
+                                        <option value="">Selecciona un banco...</option>
+                                        <option v-for="b in bancosDisponibles" :key="b.clave" :value="b.nombre_corto">
+                                            {{ b.clave }} - {{ b.nombre_corto }} ({{ b.razon_social }})
+                                        </option>
+                                    </select>
+                                </div>
+                                <div class="md:col-span-4">
+                                    <AppInput label="Cuenta CLABE *" v-model="banco.cuenta_clabe" placeholder="18 dígitos" maxlength="18" />
+                                </div>
+                                <div class="md:col-span-2">
+                                    <AppInput label="Usuario" v-model="banco.usuario" placeholder="Usuario de app" />
+                                </div>
+                                <div class="md:col-span-2">
+                                    <AppInput label="Contraseña de App" v-model="banco.password" type="text" placeholder="Clave / Contraseña" />
+                                </div>
+
+                                <!-- Opciones Tarjeta de Crédito (TDC) -->
+                                <div class="md:col-span-12 pt-2 border-t border-gray-200/70">
+                                    <div class="flex items-center gap-2 mb-3">
+                                        <input 
+                                            :id="'tdc-check-' + index"
+                                            type="checkbox" 
+                                            v-model="banco.tiene_tdc"
+                                            class="rounded border-gray-300 text-[#465FFF] shadow-theme-xs focus:ring-[#465FFF]/20"
+                                        />
+                                        <label :for="'tdc-check-' + index" class="text-xs font-semibold text-gray-700 cursor-pointer">
+                                            ¿Tiene Tarjeta de Crédito en este banco?
+                                        </label>
+                                    </div>
+
+                                    <div v-if="banco.tiene_tdc" class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-white p-3.5 rounded-xl border border-gray-200">
+                                        <div>
+                                            <label class="block text-xs font-medium text-gray-700 mb-1">
+                                                Día de Fecha de Corte (1 al 31) *
+                                            </label>
+                                            <input 
+                                                type="number" 
+                                                min="1" 
+                                                max="31" 
+                                                v-model="banco.fecha_corte" 
+                                                placeholder="Ej. 15"
+                                                class="h-10 w-full rounded-lg border border-gray-300 px-3 py-2 text-xs text-gray-800 shadow-theme-xs focus:border-[#F59E0B] focus:ring-2 focus:ring-[#F59E0B]/15 focus:outline-none"
+                                            />
+                                            <span class="text-[11px] text-[#D97706] mt-0.5 block font-medium">Se reflejará en color ámbar en el calendario</span>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-gray-700 mb-1">
+                                                Día de Fecha de Pago (1 al 31) *
+                                            </label>
+                                            <input 
+                                                type="number" 
+                                                min="1" 
+                                                max="31" 
+                                                v-model="banco.fecha_pago" 
+                                                placeholder="Ej. 5"
+                                                class="h-10 w-full rounded-lg border border-gray-300 px-3 py-2 text-xs text-gray-800 shadow-theme-xs focus:border-[#EF4444] focus:ring-2 focus:ring-[#EF4444]/15 focus:outline-none"
+                                            />
+                                            <span class="text-[11px] text-[#DC2626] mt-0.5 block font-medium">Se reflejará en color rojo en el calendario</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                        <div><AppInput label="ID de Conexión" v-model="form.remote_access_id" placeholder="ID de acceso" :error="form.errors.remote_access_id" /></div>
-                        <div><AppInput label="Contraseña" v-model="form.remote_access_password" placeholder="Contraseña o PIN" :error="form.errors.remote_access_password" /></div>
                     </div>
                 </div>
 
@@ -285,7 +412,7 @@ const irDashboard = () => router.get(route('dashboard'));
                     </Link>
                     <button type="submit" :disabled="form.processing" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-6 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50">
                         <span v-if="form.processing">Guardando...</span>
-                        <span v-else>Guardar Cliente</span>
+                        <span v-else>Guardar Afiliado</span>
                     </button>
                 </div>
             </form>

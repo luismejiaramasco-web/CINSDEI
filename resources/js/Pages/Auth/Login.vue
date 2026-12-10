@@ -27,7 +27,7 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Iniciar Sesión - AgendaSipNet" />
+        <Head title="Iniciar Sesión - CINSDEI" />
 
         <!-- LEFT HALF: FORMULARIO OFICIAL TAILADMIN -->
         <div class="flex w-full flex-1 flex-col justify-center px-6 sm:px-12 lg:w-1/2 py-10 max-w-lg mx-auto">
@@ -35,7 +35,7 @@ const submit = () => {
                 <!-- Mobile brand logo -->
                 <div class="mb-6 lg:hidden flex items-center gap-3">
                     <ApplicationLogo class="h-10 w-auto" />
-                    <span class="text-xl font-bold text-gray-900 tracking-tight">AgendaSipNet</span>
+                    <span class="text-xl font-bold text-gray-900 tracking-tight">CINSDEI</span>
                 </div>
 
                 <!-- Header -->
@@ -65,7 +65,7 @@ const submit = () => {
                             v-model="form.email"
                             required
                             autofocus
-                            placeholder="operador@agendasipnet.com"
+                            placeholder="operador@cinsdei.com"
                             class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-[#465FFF] focus:ring-3 focus:ring-[#465FFF]/10 focus:outline-none transition-all"
                             :class="{ 'border-[#F04438] focus:border-[#F04438] focus:ring-[#F04438]/10': form.errors.email }"
                         />
@@ -160,11 +160,11 @@ const submit = () => {
                 </div>
 
                 <h2 class="text-3xl font-extrabold text-white tracking-tight mb-3">
-                    AgendaSipNet
+                    CINSDEI
                 </h2>
 
                 <p class="text-sm text-gray-400 leading-relaxed">
-                    Plataforma integral para control operativo, cotizaciones, agenda y seguimiento de clientes industriales.
+                    Plataforma integral para control operativo, cotizaciones, agenda y seguimiento de afiliados industriales.
                 </p>
 
                 <div class="mt-8 flex items-center gap-2">

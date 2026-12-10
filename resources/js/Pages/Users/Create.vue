@@ -93,7 +93,7 @@ const submit = () => {
                                 <label class="block text-sm font-medium text-gray-700 mb-1.5">Rol de Usuario *</label>
                                 <select id="role" v-model="form.rol" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required>
                                     <option value="vendedor">Vendedor / Consultor</option>
-                                    <option value="atencion_al_cliente">Atención al Cliente (Solo Lectura)</option>
+                                    <option value="atencion_al_cliente">Atención al Afiliado (Solo Lectura)</option>
                                     <option value="administrador">Administrador de Sistema</option>
                                 </select>
                             </div>

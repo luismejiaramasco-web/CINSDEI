@@ -45,7 +45,7 @@ export default {
                 'tailadmin-black': '#1C2434',
                 'tailadmin-primary': '#465FFF',
 
-                // 3. Paleta de colores Agendasipnet (CiberWin)
+                // 3. Paleta de colores CINSDEI (CiberWin)
                 // Estos nombres los puedes usar como 'text-ciber-gold' o 'bg-ciber-wine'
                 ciber: {
                     wine: '#6F1132',    // Rojo Vino (Botón principal)

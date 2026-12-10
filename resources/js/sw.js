@@ -13,7 +13,7 @@ self.addEventListener('push', function(e) {
         var msg = e.data.json();
         e.waitUntil(self.registration.showNotification(msg.title, {
             body: msg.body,
-            icon: msg.icon || '/images/icons/icon-192x192.png',
+            icon: msg.icon || '/logo.png',
             actions: msg.actions,
             data: msg.data
         }));

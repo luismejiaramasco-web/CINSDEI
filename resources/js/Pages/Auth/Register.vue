@@ -27,7 +27,7 @@ const submit = () => {
             <div class="mb-6 sm:mb-8">
                 <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Crear Cuenta</h1>
                 <p class="text-sm text-gray-500 mt-2">
-                    Ingresa tus datos para registrar una cuenta en AgendaSIPNET.
+                    Ingresa tus datos para registrar una cuenta en CINSDEI.
                 </p>
             </div>
 

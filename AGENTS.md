@@ -1,4 +1,4 @@
-# AgendaSIPNET - Reglas para Antigravity
+# CINSDEI - Reglas para Antigravity
 
 Este proyecto debe trabajarse con contexto ligero.
 

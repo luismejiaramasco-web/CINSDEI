@@ -55,12 +55,6 @@ class User extends Authenticatable
         return $this->rol === self::ROL_ATENCION;
     }
 
-    /* Permiso para ver/gestionar cotizaciones y catálogos */
-    public function canManageQuotations(): bool
-    {
-        return $this->isAdmin() || $this->isVendedor();
-    }
-
     /**
      * The attributes that should be hidden for serialization.
      *
