@@ -20,12 +20,23 @@ const selectStatusFilter = (mode) => {
     }
 };
 
-// Columnas visibles según banco seleccionado y si se incluyen TDC / Créditos
+// Columnas visibles según banco seleccionado y el filtro activo (Nómina / Empresarial / Crédito / Todos)
 const visibleGroups = computed(() => {
+    const mode = statusFilter.value;
+
     return props.bankGroups
         .filter((g) => !selectedBank.value || g.banco === selectedBank.value)
         .map((g) => {
             const cols = g.columns.filter((c) => {
+                if (mode === 'nomina') {
+                    return c.tipo === 'nomina' || c.tipo === 'digital';
+                }
+                if (mode === 'empresarial') {
+                    return c.tipo === 'empresarial';
+                }
+                if (mode === 'credito') {
+                    return c.tipo === 'credito' || c.categoria === 'tdc' || c.categoria === 'credito';
+                }
                 if (includeCreditCols.value) {
                     return true;
                 }
@@ -33,7 +44,14 @@ const visibleGroups = computed(() => {
             });
             return { ...g, columns: cols };
         })
-        .filter((g) => g.columns.length > 0);
+        .filter((g) => {
+            if (g.columns.length === 0) return false;
+            // En filtros específicos (sin banco fijo), ocultar bancos sin ningún registro de ese tipo
+            if (!selectedBank.value && (mode === 'empresarial' || mode === 'credito' || mode === 'nomina')) {
+                return g.columns.some((c) => c.count > 0);
+            }
+            return true;
+        });
 });
 
 const flatVisibleColumns = computed(() => {
@@ -471,7 +489,7 @@ const cellTooltip = (cell) => {
                                         Sin nada
                                     </span>
                                     <span v-else class="font-semibold text-gray-700 font-mono">
-                                        {{ row.scoped_total }}
+                                        {{ row.visible_count }}
                                     </span>
                                 </td>
                                 <td
