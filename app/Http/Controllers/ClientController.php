@@ -161,7 +161,7 @@ class ClientController extends Controller
     {
         $validated = $request->validate([
             'document_type' => 'required|string|max:60',
-            'file' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:10240',
+            'file' => 'required|file|mimes:pdf,doc,docx,jpg,jpeg,png,webp|max:20480',
             'year' => 'nullable|integer|min:2000|max:2100',
             'month' => 'nullable|integer|min:1|max:12',
             'title' => 'nullable|string|max:255',

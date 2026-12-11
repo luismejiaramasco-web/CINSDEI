@@ -158,8 +158,20 @@ const renderCommentText = (text) => {
 
 // === EXPEDIENTE MENSUAL DE DOCUMENTOS ===
 const nowDoc = new Date();
-const selectedDocYear = ref(nowDoc.getFullYear());
-const selectedDocMonth = ref(nowDoc.getMonth() + 1);
+const initialDocPeriod = (() => {
+    const docs = props.client.documents || [];
+    const curY = nowDoc.getFullYear();
+    const curM = nowDoc.getMonth() + 1;
+    const hasCurrent = docs.some(d => Number(d.year) === curY && Number(d.month) === curM);
+    if (hasCurrent || docs.length === 0) {
+        return { year: curY, month: curM };
+    }
+    // Si el mes actual está vacío, abrir en el mes más reciente con documentos cargados
+    const sorted = [...docs].sort((a, b) => (Number(b.year) * 100 + Number(b.month)) - (Number(a.year) * 100 + Number(a.month)));
+    return { year: Number(sorted[0].year), month: Number(sorted[0].month) };
+})();
+const selectedDocYear = ref(initialDocPeriod.year);
+const selectedDocMonth = ref(initialDocPeriod.month);
 const uploadingDocType = ref(null);
 
 const catalogDocumentTypes = [
@@ -168,7 +180,8 @@ const catalogDocumentTypes = [
     { key: 'padron_proveedores', label: 'Padrón de Proveedores', desc: 'Registro en padrón o cédula' },
     { key: 'comprobante_domicilio', label: 'Comprobante de Domicilio', desc: 'Comprobante no mayor a 3 meses' },
     { key: 'ine', label: 'INE / Identificación', desc: 'Identificación oficial vigente' },
-    { key: 'hoja_membretada', label: 'Hoja Membretada', desc: 'Formato u hoja oficial membretada' },
+    { key: 'hoja_membretada', label: 'Hoja Membretada (PDF)', desc: 'Formato u hoja oficial membretada en PDF' },
+    { key: 'hoja_membretada_docx', label: 'Hoja Membretada (Word)', desc: 'Formato editable en Word (.docx)' },
     { key: 'tarjeta_presentacion', label: 'Tarjeta de Presentación', desc: 'Tarjeta de contacto institucional' },
     { key: 'constancia_fiscal', label: 'Constancia Situación Fiscal', desc: 'Cédula fiscal actualizada del SAT' },
 ];
@@ -376,7 +389,7 @@ const handleDeleteDoc = (doc) => {
                                 </span>
                             </div>
                             <p class="text-xs text-gray-500 mt-1">
-                                Gestión de documentos por mes y año (PDF o imágenes).
+                                Gestión de documentos por mes y año (PDF, Word o imágenes).
                             </p>
                         </div>
 
@@ -543,7 +556,7 @@ const handleDeleteDoc = (doc) => {
                                                 <input 
                                                     type="file" 
                                                     class="hidden" 
-                                                    accept=".pdf,image/png,image/jpeg,image/webp,image/jpg" 
+                                                    accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp,image/jpg" 
                                                     @change="handleDocUpload($event, item.key, item.label)" 
                                                     :disabled="uploadingDocType === item.key"
                                                 />
@@ -573,7 +586,7 @@ const handleDeleteDoc = (doc) => {
                                                 <input 
                                                     type="file" 
                                                     class="hidden" 
-                                                    accept=".pdf,image/png,image/jpeg,image/webp,image/jpg" 
+                                                    accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp,image/jpg" 
                                                     @change="handleDocUpload($event, item.key, item.label)" 
                                                     :disabled="uploadingDocType === item.key"
                                                 />
