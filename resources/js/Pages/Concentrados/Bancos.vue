@@ -39,9 +39,14 @@ const visibleGroups = computed(() => {
 const flatVisibleColumns = computed(() => {
     const out = [];
     for (const g of visibleGroups.value) {
-        for (const c of g.columns) {
-            out.push({ ...c, banco: g.banco, code: g.code });
-        }
+        g.columns.forEach((c, idx) => {
+            out.push({
+                ...c,
+                banco: g.banco,
+                code: g.code,
+                isLastInGroup: idx === g.columns.length - 1,
+            });
+        });
     }
     return out;
 });
@@ -143,11 +148,98 @@ const totalVisibleSi = computed(() => {
     return Object.values(columnTotals.value).reduce((a, b) => a + b, 0);
 });
 
-const cellBadgeClass = (cat) => {
-    if (cat === 'tdc') return 'bg-amber-100 text-amber-800 border-amber-200';
-    if (cat === 'credito') return 'bg-red-100 text-red-800 border-red-200';
-    if (cat === 'terminal') return 'bg-purple-100 text-purple-800 border-purple-200';
-    return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+const BANK_COLORS = {
+    'BANAMEX': '#00529B',
+    'BBVA MEXICO': '#0A3B78',
+    'SANTANDER': '#CC0000',
+    'OPENBANK': '#C2185B',
+    'HSBC': '#B71C1C',
+    'BANBAJIO': '#5B2C6F',
+    'INBURSA': '#1B365D',
+    'MIFEL': '#2B5B84',
+    'SCOTIABANK': '#A60F2D',
+    'BANREGIO': '#D95F02',
+    'INVEX': '#881337',
+    'AFIRME': '#007A3D',
+    'BANORTE': '#D60024',
+    'AZTECA': '#15803D',
+    'BANCOPPEL': '#005CB9',
+    'CONSUBANCO': '#0E7490',
+    'UALA': '#3B5BDB',
+    'DIDI': '#E65100',
+    'NOVA': '#4338CA',
+    'PLATA': '#C2410C',
+    'REVOLUT': '#1F2937',
+    'C&A': '#BE185D',
+    'MEXDIN': '#0F766E',
+    'STORI': '#047857',
+    'HEY BANCO': '#334155',
+    'NU MEXICO': '#7B1FA2',
+    'KLAR': '#0369A1',
+    'MERCADO PAGO': '#007EB5',
+    'SPIN BY OXXO': '#6D28D9',
+    'BANKAOOL': '#3F6212',
+};
+
+const FALLBACK_PALETTE = [
+    '#1D4ED8', '#B91C1C', '#047857', '#6D28D9', '#C2410C',
+    '#0E7490', '#A21CAF', '#3F6212', '#4338CA', '#9F1239',
+    '#0F766E', '#B45309', '#1E3A8A', '#166534', '#581C87',
+];
+
+// Mezcla opaca con blanco (evita transparencias en encabezados sticky al hacer scroll)
+const mixWithWhite = (hex, ratio) => {
+    const clean = hex.replace('#', '');
+    const r = Math.round(parseInt(clean.slice(0, 2), 16) * ratio + 255 * (1 - ratio));
+    const g = Math.round(parseInt(clean.slice(2, 4), 16) * ratio + 255 * (1 - ratio));
+    const b = Math.round(parseInt(clean.slice(4, 6), 16) * ratio + 255 * (1 - ratio));
+    return `rgb(${r}, ${g}, ${b})`;
+};
+
+const bankColorMap = computed(() => {
+    const map = {};
+    props.bankGroups.forEach((g, idx) => {
+        map[g.banco] = BANK_COLORS[g.banco] || FALLBACK_PALETTE[idx % FALLBACK_PALETTE.length];
+    });
+    return map;
+});
+
+const getBankColor = (banco) => bankColorMap.value[banco] || '#465FFF';
+
+const bankHeaderStyle = (banco) => {
+    const hex = getBankColor(banco);
+    return { backgroundColor: hex, color: '#FFFFFF', borderRightColor: 'rgba(255,255,255,0.4)' };
+};
+
+const bankSubHeaderStyle = (banco, isLast) => {
+    const hex = getBankColor(banco);
+    return {
+        backgroundColor: mixWithWhite(hex, 0.16),
+        color: hex,
+        borderRightColor: mixWithWhite(hex, isLast ? 0.5 : 0.25),
+    };
+};
+
+const bankTotalCellStyle = (banco, isLast, hasCount) => {
+    const hex = getBankColor(banco);
+    return {
+        backgroundColor: mixWithWhite(hex, 0.11),
+        color: hasCount ? hex : mixWithWhite(hex, 0.35),
+        borderRightColor: mixWithWhite(hex, isLast ? 0.5 : 0.22),
+    };
+};
+
+const bankBodyCellStyle = (banco, isLast) => {
+    const hex = getBankColor(banco);
+    return {
+        backgroundColor: mixWithWhite(hex, 0.055),
+        borderRightColor: mixWithWhite(hex, isLast ? 0.4 : 0.16),
+    };
+};
+
+const bankSiBadgeStyle = (banco) => {
+    const hex = getBankColor(banco);
+    return { backgroundColor: hex, color: '#FFFFFF', borderColor: hex };
 };
 
 const cellTooltip = (cell) => {
@@ -300,11 +392,11 @@ const cellTooltip = (cell) => {
                                     Estado
                                 </th>
                                 <th
-                                    v-for="(group, gIdx) in visibleGroups"
+                                    v-for="group in visibleGroups"
                                     :key="group.banco"
                                     :colspan="group.columns.length"
-                                    class="px-3 py-2 text-center font-bold border-r border-gray-300 uppercase tracking-wide text-[11px]"
-                                    :class="gIdx % 2 === 0 ? 'bg-slate-100 text-slate-800' : 'bg-blue-50 text-[#3641F5]'"
+                                    :style="bankHeaderStyle(group.banco)"
+                                    class="px-3 py-2 text-center font-bold border-r uppercase tracking-wide text-[11px]"
                                 >
                                     {{ group.code }} {{ group.banco }}
                                 </th>
@@ -312,15 +404,12 @@ const cellTooltip = (cell) => {
 
                             <!-- Fila 2: Sub-columnas exactas de 000 Bancos.xlsx -->
                             <tr class="border-b-2 border-gray-300">
-                                <template v-for="(group, gIdx) in visibleGroups" :key="'sub-' + group.banco">
+                                <template v-for="group in visibleGroups" :key="'sub-' + group.banco">
                                     <th
                                         v-for="(col, cIdx) in group.columns"
                                         :key="col.key"
-                                        class="px-2.5 py-2 text-center font-semibold text-[11px] min-w-[68px]"
-                                        :class="[
-                                            gIdx % 2 === 0 ? 'bg-gray-50 text-gray-700' : 'bg-blue-50/40 text-gray-700',
-                                            cIdx === group.columns.length - 1 ? 'border-r border-gray-300' : 'border-r border-gray-200'
-                                        ]"
+                                        :style="bankSubHeaderStyle(group.banco, cIdx === group.columns.length - 1)"
+                                        class="px-2.5 py-2 text-center font-bold text-[11px] min-w-[68px] border-r"
                                     >
                                         {{ col.label }}
                                     </th>
@@ -330,21 +419,21 @@ const cellTooltip = (cell) => {
 
                         <tbody class="divide-y divide-gray-100">
                             <!-- Fila TOTAL por sub-columna -->
-                            <tr class="bg-blue-50/70 font-bold text-gray-900 border-b-2 border-blue-200">
-                                <td class="sticky left-0 z-10 w-14 min-w-[56px] bg-blue-50 px-3 py-2 border-r border-blue-200 text-[#465FFF]">
+                            <tr class="font-bold border-b-2 border-gray-300">
+                                <td class="sticky left-0 z-10 w-14 min-w-[56px] bg-gray-100 px-3 py-2 border-r border-gray-200 text-[#465FFF]">
                                     TOTAL
                                 </td>
-                                <td class="sticky left-14 z-10 bg-blue-50 px-4 py-2 border-r border-blue-200 text-gray-700">
+                                <td class="sticky left-14 z-10 bg-gray-100 px-4 py-2 border-r border-gray-200 text-gray-700">
                                     {{ filteredRows.length }} afiliados visibles
                                 </td>
-                                <td class="px-3 py-2 text-center border-r border-blue-200 text-emerald-700 font-mono">
+                                <td class="bg-gray-100 px-3 py-2 text-center border-r border-gray-200 text-gray-900 font-mono">
                                     {{ totalVisibleSi }}
                                 </td>
                                 <td
                                     v-for="col in flatVisibleColumns"
                                     :key="'tot-' + col.key"
-                                    class="px-2 py-2 text-center border-r border-blue-100 font-mono"
-                                    :class="columnTotals[col.key] > 0 ? 'text-gray-900' : 'text-gray-300'"
+                                    :style="bankTotalCellStyle(col.banco, col.isLastInGroup, columnTotals[col.key] > 0)"
+                                    class="px-2 py-2 text-center border-r font-mono"
                                 >
                                     {{ columnTotals[col.key] }}
                                 </td>
@@ -354,7 +443,7 @@ const cellTooltip = (cell) => {
                             <tr
                                 v-for="row in filteredRows"
                                 :key="row.client_id"
-                                class="hover:bg-gray-50/90"
+                                class="hover:brightness-95 transition-[filter]"
                                 :class="!row.has_any ? 'bg-red-50/20' : ''"
                             >
                                 <td
@@ -371,7 +460,10 @@ const cellTooltip = (cell) => {
                                         {{ row.razon_social }}
                                     </Link>
                                 </td>
-                                <td class="px-3 py-2 text-center border-r border-gray-200">
+                                <td
+                                    class="px-3 py-2 text-center border-r border-gray-200"
+                                    :class="!row.has_any ? 'bg-red-50/40' : 'bg-white'"
+                                >
                                     <span
                                         v-if="!row.has_any"
                                         class="inline-flex items-center px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold text-[10px]"
@@ -385,17 +477,18 @@ const cellTooltip = (cell) => {
                                 <td
                                     v-for="col in flatVisibleColumns"
                                     :key="row.client_id + '-' + col.key"
-                                    class="px-2 py-2 text-center border-r border-gray-100"
+                                    :style="bankBodyCellStyle(col.banco, col.isLastInGroup)"
+                                    class="px-2 py-2 text-center border-r"
                                 >
                                     <span
                                         v-if="row.cells && row.cells[col.key]"
                                         :title="cellTooltip(row.cells[col.key])"
-                                        class="inline-flex items-center justify-center px-2 py-0.5 rounded border text-[11px] font-bold"
-                                        :class="cellBadgeClass(row.cells[col.key].categoria)"
+                                        :style="bankSiBadgeStyle(col.banco)"
+                                        class="inline-flex items-center justify-center px-2 py-0.5 rounded border text-[11px] font-bold shadow-xs"
                                     >
                                         Sí
                                     </span>
-                                    <span v-else class="text-gray-200">-</span>
+                                    <span v-else class="text-gray-300/70">-</span>
                                 </td>
                             </tr>
 
