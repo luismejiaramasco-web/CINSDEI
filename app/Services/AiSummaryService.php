@@ -191,14 +191,22 @@ class AiSummaryService
             }
         }
 
-        // 4. Llamada a Groq Cloud para redactar el resumen ejecutivo accionable
+        // 4. Llamada a Groq Cloud solicitando diagnóstico estructurado en JSON (sin asteriscos ni Markdown crudo)
         $apiKey = config('services.groq.key');
         $model = config('services.groq.model', 'openai/gpt-oss-120b');
         $apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
 
         $aiSummary = null;
+        $aiStructured = null;
         $aiUsed = false;
         $aiError = null;
+
+        // Clasificar bancos faltantes en Principales vs Otros para priorizar seguimiento
+        $priorityCodes = ['002', '012', '014', '036', '044', '072', '127', '137'];
+        $bancosPrincipalesFaltantes = array_values(array_filter(
+            $bancosFaltantes,
+            static fn (array $b): bool => in_array($b['code'], $priorityCodes, true)
+        ));
 
         if (empty($apiKey)) {
             $aiError = 'GROQ_API_KEY no está configurada en el servidor (.env). Se muestran los faltantes exactos calculados del sistema.';
@@ -209,8 +217,11 @@ class AiSummaryService
                     static fn (array $b): string => $b['banco'] . ' (' . implode('/', $b['productos']) . ')',
                     $bancosTiene
                 ));
+            $faltanPrincTxt = empty($bancosPrincipalesFaltantes)
+                ? 'Ninguno (todos los bancos principales están cubiertos)'
+                : implode(', ', array_map(static fn (array $b): string => $b['banco'], $bancosPrincipalesFaltantes));
             $faltanBancosTxt = empty($bancosFaltantes)
-                ? 'Ninguno (tiene todos los bancos activos)'
+                ? 'Ninguno'
                 : implode(', ', array_map(
                     static fn (array $b): string => ($b['code'] !== '' ? $b['code'] . ' ' : '') . $b['banco'],
                     $bancosFaltantes
@@ -219,20 +230,25 @@ class AiSummaryService
             $faltanDocsTxt = empty($documentosFaltantes) ? 'Ninguno (expediente completo 9/9)' : implode(', ', $documentosFaltantes);
             $periodoTxt = $latestPeriod ?? 'Sin documentos cargados';
 
-            $systemPrompt = 'Eres un asistente operativo del sistema CINSDEI. Redacta resúmenes breves, claros y directos en español sin emojis, basándote únicamente en los datos proporcionados.';
-            $userPrompt = "Genera un resumen operativo claro y breve del afiliado:\n"
+            $systemPrompt = 'Eres un analista ejecutivo del sistema CINSDEI. Responde EXCLUSIVAMENTE en JSON válido en español, sin emojis y sin Markdown (sin asteriscos ni almohadillas), usando solo los datos proporcionados.';
+            $userPrompt = "Analiza la situación del siguiente afiliado y devuelve un JSON con exactamente estas claves:\n"
+                . "{\n"
+                . "  \"estado\": \"Completo | En progreso | Atención prioritaria\",\n"
+                . "  \"resumen_ejecutivo\": \"2 oraciones breves y ejecutivas sobre su situación general.\",\n"
+                . "  \"analisis_bancos\": \"1 o 2 oraciones claras sobre su cobertura bancaria y qué bancos principales faltan.\",\n"
+                . "  \"analisis_expediente\": \"1 o 2 oraciones claras sobre el estado de sus documentos del expediente.\",\n"
+                . "  \"proximos_pasos\": [\"Paso concreto 1\", \"Paso concreto 2\", \"Paso concreto 3\"]\n"
+                . "}\n\n"
+                . "Datos del afiliado:\n"
                 . "- Clave: " . ($client->clave ?: 'Sin clave') . "\n"
                 . "- Nombre: {$client->razon_social}\n"
                 . "- RFC: " . ($client->rfc ?: 'Sin RFC') . "\n"
-                . "- Bancos donde SÍ tiene cuenta (" . count($bancosTiene) . "): {$tieneBancosTxt}\n"
-                . "- Bancos donde NO tiene cuenta / faltantes (" . count($bancosFaltantes) . "): {$faltanBancosTxt}\n"
-                . "- Período más reciente del expediente: {$periodoTxt}\n"
+                . "- Bancos con cuenta (" . count($bancosTiene) . " de " . count($activeBanksSet) . "): {$tieneBancosTxt}\n"
+                . "- Bancos principales faltantes: {$faltanPrincTxt}\n"
+                . "- Todos los bancos sin cuenta (" . count($bancosFaltantes) . "): {$faltanBancosTxt}\n"
+                . "- Período expediente: {$periodoTxt}\n"
                 . "- Documentos cargados (" . count($documentosTiene) . "/9): {$tieneDocsTxt}\n"
-                . "- Documentos faltantes del expediente (" . count($documentosFaltantes) . "/9): {$faltanDocsTxt}\n\n"
-                . "Estructura la respuesta en 3 puntos cortos:\n"
-                . "1. Estado general del afiliado.\n"
-                . "2. Bancos que le faltan por abrir (destacando primero bancos principales como Banamex, BBVA, Santander, Banorte, Inbursa, Scotiabank, Azteca, BanCoppel si faltan).\n"
-                . "3. Documentos que faltan en su expediente y siguiente paso recomendado.";
+                . "- Documentos faltantes (" . count($documentosFaltantes) . "/9): {$faltanDocsTxt}";
 
             try {
                 $response = Http::withToken($apiKey)
@@ -243,8 +259,9 @@ class AiSummaryService
                             ['role' => 'system', 'content' => $systemPrompt],
                             ['role' => 'user', 'content' => $userPrompt],
                         ],
-                        'temperature' => 0.3,
-                        'max_tokens' => 700,
+                        'response_format' => ['type' => 'json_object'],
+                        'temperature' => 0.25,
+                        'max_tokens' => 1500,
                     ]);
 
                 if ($response->failed()) {
@@ -254,8 +271,26 @@ class AiSummaryService
                 $content = $response->json('choices.0.message.content');
                 if (is_string($content) && trim($content) !== '') {
                     $clean = trim((string) preg_replace('/<think>.*?<\/think>/s', '', $content));
-                    $aiSummary = $clean !== '' ? $clean : trim($content);
-                    $aiUsed = true;
+                    $clean = trim((string) preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $clean));
+                    $decoded = json_decode($clean, true);
+
+                    if (is_array($decoded) && !empty($decoded['resumen_ejecutivo'])) {
+                        $aiStructured = [
+                            'estado' => $this->stripMarkdown((string) ($decoded['estado'] ?? 'En progreso')),
+                            'resumen_ejecutivo' => $this->stripMarkdown((string) $decoded['resumen_ejecutivo']),
+                            'analisis_bancos' => $this->stripMarkdown((string) ($decoded['analisis_bancos'] ?? '')),
+                            'analisis_expediente' => $this->stripMarkdown((string) ($decoded['analisis_expediente'] ?? '')),
+                            'proximos_pasos' => array_values(array_filter(array_map(
+                                fn ($s): string => $this->stripMarkdown((string) $s),
+                                is_array($decoded['proximos_pasos'] ?? null) ? $decoded['proximos_pasos'] : []
+                            ))),
+                        ];
+                        $aiSummary = $aiStructured['resumen_ejecutivo'];
+                        $aiUsed = true;
+                    } else {
+                        $aiSummary = $this->stripMarkdown($clean !== '' ? $clean : trim($content));
+                        $aiUsed = true;
+                    }
                 } else {
                     $aiError = 'Groq devolvió una respuesta vacía.';
                 }
@@ -276,12 +311,21 @@ class AiSummaryService
             ],
             'bancos_tiene' => $bancosTiene,
             'bancos_faltantes' => $bancosFaltantes,
+            'bancos_principales_faltantes' => $bancosPrincipalesFaltantes,
+            'total_bancos_activos' => count($activeBanksSet),
             'periodo_expediente' => $latestPeriod,
             'documentos_tiene' => $documentosTiene,
             'documentos_faltantes' => $documentosFaltantes,
             'ai_summary' => $aiSummary,
+            'ai_structured' => $aiStructured,
             'ai_used' => $aiUsed,
             'ai_error' => $aiError,
         ];
+    }
+
+    private function stripMarkdown(string $text): string
+    {
+        $clean = str_replace(['**', '__', '###', '##', '`'], '', $text);
+        return trim((string) preg_replace('/[ \t]+/', ' ', $clean));
     }
 }

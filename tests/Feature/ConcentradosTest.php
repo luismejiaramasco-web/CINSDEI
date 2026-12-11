@@ -204,7 +204,21 @@ class ConcentradosTest extends TestCase
         Http::fake([
             'api.groq.com/*' => Http::response([
                 'choices' => [
-                    ['message' => ['content' => 'Resumen Groq de prueba: falta BANAMEX y 8 documentos.']],
+                    [
+                        'message' => [
+                            'content' => json_encode([
+                                'estado' => 'Atención prioritaria',
+                                'resumen_ejecutivo' => 'El afiliado requiere abrir BANAMEX y completar 8 documentos.',
+                                'analisis_bancos' => 'Cuenta con BANORTE y le falta BANAMEX entre los principales.',
+                                'analisis_expediente' => 'Solo cuenta con INE cargada en 2026-11.',
+                                'proximos_pasos' => [
+                                    'Tramitar cuenta en BANAMEX',
+                                    'Recopilar los 8 documentos faltantes',
+                                    'Validar expediente en el sistema',
+                                ],
+                            ], JSON_UNESCAPED_UNICODE),
+                        ],
+                    ],
                 ],
             ], 200),
         ]);
@@ -214,6 +228,9 @@ class ConcentradosTest extends TestCase
             ->assertOk()
             ->assertJsonPath('client.clave', '0001')
             ->assertJsonPath('bancos_faltantes.0.banco', 'BANAMEX')
+            ->assertJsonPath('bancos_principales_faltantes.0.banco', 'BANAMEX')
+            ->assertJsonPath('ai_structured.estado', 'Atención prioritaria')
+            ->assertJsonCount(3, 'ai_structured.proximos_pasos')
             ->assertJsonCount(1, 'documentos_tiene')
             ->assertJsonCount(8, 'documentos_faltantes')
             ->assertJsonPath('ai_used', true);

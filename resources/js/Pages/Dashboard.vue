@@ -22,6 +22,67 @@ const aiClave = ref('');
 const aiLoading = ref(false);
 const aiError = ref('');
 const aiReport = ref(null);
+const aiCopied = ref(false);
+
+const bankCoveragePct = computed(() => {
+    const total = Number(aiReport.value?.total_bancos_activos || 0);
+    if (!total) return 0;
+    return Math.min(100, Math.round(((aiReport.value?.bancos_tiene?.length || 0) / total) * 100));
+});
+
+const docsCoveragePct = computed(() => {
+    if (!aiReport.value) return 0;
+    return Math.min(100, Math.round(((aiReport.value.documentos_tiene?.length || 0) / 9) * 100));
+});
+
+const otherMissingBanks = computed(() => {
+    if (!aiReport.value) return [];
+    const principalSet = new Set((aiReport.value.bancos_principales_faltantes || []).map((b) => b.banco));
+    return (aiReport.value.bancos_faltantes || []).filter((b) => !principalSet.has(b.banco));
+});
+
+const aiStatusBadgeClass = computed(() => {
+    const estado = (aiReport.value?.ai_structured?.estado || '').toLowerCase();
+    if (estado.includes('completo')) return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (estado.includes('prioritaria') || estado.includes('atencion') || estado.includes('atención')) {
+        return 'bg-red-50 text-red-700 border-red-200';
+    }
+    return 'bg-blue-50 text-blue-700 border-blue-200';
+});
+
+const copyAiSummary = async () => {
+    if (!aiReport.value || !navigator?.clipboard) return;
+    const r = aiReport.value;
+    const s = r.ai_structured;
+    const lines = [
+        `Resumen de Afiliado: ${r.client.clave || 'Sin clave'} - ${r.client.razon_social}`,
+        r.client.rfc ? `RFC: ${r.client.rfc}` : null,
+        `Cobertura bancaria: ${r.bancos_tiene.length}/${r.total_bancos_activos || (r.bancos_tiene.length + r.bancos_faltantes.length)} bancos`,
+        `Expediente (${r.periodo_expediente || 'Sin período'}): ${r.documentos_tiene.length}/9 documentos`,
+        '',
+        s ? `Estado: ${s.estado}` : null,
+        s ? `Resumen: ${s.resumen_ejecutivo}` : (r.ai_summary ? `Resumen: ${r.ai_summary}` : null),
+        s?.analisis_bancos ? `Bancos: ${s.analisis_bancos}` : null,
+        s?.analisis_expediente ? `Expediente: ${s.analisis_expediente}` : null,
+        r.bancos_principales_faltantes?.length
+            ? `Bancos principales faltantes: ${r.bancos_principales_faltantes.map((b) => b.banco).join(', ')}`
+            : 'Bancos principales faltantes: Ninguno',
+        r.documentos_faltantes?.length
+            ? `Documentos faltantes (${r.documentos_faltantes.length}): ${r.documentos_faltantes.join(', ')}`
+            : 'Documentos faltantes: Ninguno (9/9)',
+        s?.proximos_pasos?.length
+            ? `Próximos pasos:\n${s.proximos_pasos.map((p, i) => `${i + 1}. ${p}`).join('\n')}`
+            : null,
+    ].filter((l) => l !== null);
+
+    try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        aiCopied.value = true;
+        setTimeout(() => { aiCopied.value = false; }, 2000);
+    } catch {
+        // Silencioso si el navegador bloquea el portapapeles sin HTTPS
+    }
+};
 
 const requestAffiliateSummary = async (overrideClave = null) => {
     const raw = String(overrideClave ?? aiClave.value ?? '').trim();
@@ -34,6 +95,7 @@ const requestAffiliateSummary = async (overrideClave = null) => {
     aiClave.value = clave;
     aiLoading.value = true;
     aiError.value = '';
+    aiCopied.value = false;
 
     try {
         const { data } = await window.axios.post(route('dashboard.affiliate-summary'), { clave });
@@ -345,51 +407,162 @@ const searchResults = computed(() => {
                     {{ aiError }}
                 </div>
 
-                <div v-if="aiReport" class="space-y-4 pt-3 border-t border-gray-100">
-                    <!-- Encabezado del afiliado consultado -->
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gray-50/80 border border-gray-200/80 rounded-xl p-3.5">
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-mono text-xs font-bold">
-                                    {{ aiReport.client.clave || 'Sin clave' }}
-                                </span>
-                                <span class="text-sm font-bold text-gray-900">{{ aiReport.client.razon_social }}</span>
-                                <span v-if="aiReport.client.rfc" class="text-[11px] font-mono text-gray-500">
+                <div v-if="aiReport" class="space-y-4 pt-4 border-t border-gray-100">
+                    <!-- Encabezado ejecutivo + barras de avance -->
+                    <div class="rounded-xl border border-gray-200 bg-gray-50/70 p-4 space-y-3.5">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-mono text-xs font-bold">
+                                        {{ aiReport.client.clave || 'Sin clave' }}
+                                    </span>
+                                    <h3 class="text-sm sm:text-base font-bold text-gray-900 truncate">
+                                        {{ aiReport.client.razon_social }}
+                                    </h3>
+                                    <span
+                                        v-if="aiReport.ai_structured?.estado"
+                                        class="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold"
+                                        :class="aiStatusBadgeClass"
+                                    >
+                                        {{ aiReport.ai_structured.estado }}
+                                    </span>
+                                </div>
+                                <p v-if="aiReport.client.rfc" class="text-[11px] font-mono text-gray-500 mt-1">
                                     RFC: {{ aiReport.client.rfc }}
-                                </span>
+                                </p>
                             </div>
-                            <p class="text-[11px] text-gray-500 mt-1">
-                                Bancos con cuenta: <strong class="text-gray-800">{{ aiReport.bancos_tiene.length }}</strong> |
-                                Bancos faltantes: <strong class="text-red-600">{{ aiReport.bancos_faltantes.length }}</strong> |
-                                Expediente ({{ aiReport.periodo_expediente || 'Sin documentos' }}):
-                                <strong :class="aiReport.documentos_faltantes.length === 0 ? 'text-emerald-700' : 'text-amber-700'">
-                                    {{ aiReport.documentos_tiene.length }} / 9
-                                </strong>
-                            </p>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <button
+                                    type="button"
+                                    @click="copyAiSummary"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                                >
+                                    <span>{{ aiCopied ? 'Copiado' : 'Copiar Resumen' }}</span>
+                                </button>
+                                <Link
+                                    :href="route('clients.show', aiReport.client.id)"
+                                    class="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#ECF3FF] text-xs font-semibold text-[#465FFF] hover:bg-[#d8e6ff]"
+                                >
+                                    Ver Expediente
+                                </Link>
+                                <Link
+                                    :href="route('clients.edit', aiReport.client.id)"
+                                    class="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                                >
+                                    Editar
+                                </Link>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <Link
-                                :href="route('clients.show', aiReport.client.id)"
-                                class="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#ECF3FF] text-xs font-semibold text-[#465FFF] hover:bg-[#d8e6ff]"
-                            >
-                                Ver Expediente
-                            </Link>
-                            <Link
-                                :href="route('clients.edit', aiReport.client.id)"
-                                class="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                            >
-                                Editar
-                            </Link>
+
+                        <!-- Indicadores de avance: Cobertura Bancaria y Expediente Digital -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <div class="rounded-lg bg-white border border-gray-200/80 p-3 space-y-1.5">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="font-semibold text-gray-600">Cobertura Bancaria</span>
+                                    <span class="font-bold text-gray-900">
+                                        {{ aiReport.bancos_tiene.length }} / {{ aiReport.total_bancos_activos || (aiReport.bancos_tiene.length + aiReport.bancos_faltantes.length) }}
+                                        <span class="text-gray-400 font-normal">({{ bankCoveragePct }}%)</span>
+                                    </span>
+                                </div>
+                                <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
+                                    <div
+                                        class="h-full rounded-full transition-all"
+                                        :class="bankCoveragePct >= 70 ? 'bg-emerald-500' : 'bg-[#465FFF]'"
+                                        :style="{ width: bankCoveragePct + '%' }"
+                                    ></div>
+                                </div>
+                                <p class="text-[11px] text-gray-500">
+                                    Principales faltantes:
+                                    <strong :class="(aiReport.bancos_principales_faltantes?.length || 0) > 0 ? 'text-red-600' : 'text-emerald-700'">
+                                        {{ aiReport.bancos_principales_faltantes?.length || 0 }}
+                                    </strong>
+                                    | Otros faltantes:
+                                    <strong class="text-gray-700">{{ otherMissingBanks.length }}</strong>
+                                </p>
+                            </div>
+
+                            <div class="rounded-lg bg-white border border-gray-200/80 p-3 space-y-1.5">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="font-semibold text-gray-600">Expediente Digital</span>
+                                    <span class="font-bold text-gray-900">
+                                        {{ aiReport.documentos_tiene.length }} / 9
+                                        <span class="text-gray-400 font-normal">({{ docsCoveragePct }}%)</span>
+                                    </span>
+                                </div>
+                                <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
+                                    <div
+                                        class="h-full rounded-full transition-all"
+                                        :class="aiReport.documentos_faltantes.length === 0 ? 'bg-emerald-500' : (aiReport.documentos_tiene.length > 0 ? 'bg-amber-500' : 'bg-red-500')"
+                                        :style="{ width: docsCoveragePct + '%' }"
+                                    ></div>
+                                </div>
+                                <p class="text-[11px] text-gray-500">
+                                    Período: <strong class="font-mono text-gray-700">{{ aiReport.periodo_expediente || 'Sin documentos' }}</strong>
+                                    | Pendientes: <strong :class="aiReport.documentos_faltantes.length > 0 ? 'text-amber-700' : 'text-emerald-700'">{{ aiReport.documentos_faltantes.length }}</strong>
+                                </p>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Resumen redactado por Groq -->
-                    <div v-if="aiReport.ai_summary" class="rounded-xl border border-[#465FFF]/25 bg-[#ECF3FF]/45 p-4 space-y-1.5">
-                        <div class="flex items-center justify-between">
+                    <!-- Diagnóstico Ejecutivo estructurado por Groq -->
+                    <div
+                        v-if="aiReport.ai_structured"
+                        class="rounded-xl border border-[#465FFF]/20 bg-gradient-to-br from-[#F8FAFF] to-white p-4 sm:p-5 space-y-4"
+                    >
+                        <div class="flex items-center justify-between gap-2">
                             <span class="text-[11px] font-bold uppercase tracking-wider text-[#465FFF]">
-                                Análisis IA (Groq)
+                                Diagnóstico Ejecutivo IA
+                            </span>
+                            <span class="px-2 py-0.5 rounded-md bg-white border border-[#465FFF]/20 text-[10px] font-semibold text-gray-500">
+                                Groq
                             </span>
                         </div>
+
+                        <p class="border-l-4 border-[#465FFF] pl-3.5 text-xs sm:text-sm font-medium text-gray-800 leading-relaxed">
+                            {{ aiReport.ai_structured.resumen_ejecutivo }}
+                        </p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div v-if="aiReport.ai_structured.analisis_bancos" class="rounded-lg border border-gray-200/80 bg-white p-3.5 space-y-1">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">
+                                    Diagnóstico Bancario
+                                </span>
+                                <p class="text-xs text-gray-700 leading-relaxed">
+                                    {{ aiReport.ai_structured.analisis_bancos }}
+                                </p>
+                            </div>
+                            <div v-if="aiReport.ai_structured.analisis_expediente" class="rounded-lg border border-gray-200/80 bg-white p-3.5 space-y-1">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">
+                                    Diagnóstico de Expediente
+                                </span>
+                                <p class="text-xs text-gray-700 leading-relaxed">
+                                    {{ aiReport.ai_structured.analisis_expediente }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div v-if="aiReport.ai_structured.proximos_pasos?.length" class="pt-1 space-y-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">
+                                Plan de Acción Recomendado
+                            </span>
+                            <ol class="space-y-1.5">
+                                <li
+                                    v-for="(paso, idx) in aiReport.ai_structured.proximos_pasos"
+                                    :key="'paso-' + idx"
+                                    class="flex items-start gap-2.5 text-xs text-gray-800"
+                                >
+                                    <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#465FFF] text-[10px] font-bold text-white">
+                                        {{ idx + 1 }}
+                                    </span>
+                                    <span class="leading-relaxed">{{ paso }}</span>
+                                </li>
+                            </ol>
+                        </div>
+                    </div>
+                    <div v-else-if="aiReport.ai_summary" class="rounded-xl border border-[#465FFF]/25 bg-[#ECF3FF]/45 p-4 space-y-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-[#465FFF] block">
+                            Diagnóstico IA (Groq)
+                        </span>
                         <div class="text-xs sm:text-sm text-gray-800 leading-relaxed whitespace-pre-line">
                             {{ aiReport.ai_summary }}
                         </div>
@@ -398,10 +571,10 @@ const searchResults = computed(() => {
                         {{ aiReport.ai_error }}
                     </div>
 
-                    <!-- Detalle exacto lado a lado: Bancos faltantes y Documentos faltantes -->
+                    <!-- Detalle accionable lado a lado: Bancos faltantes (Principales vs Otros) y Documentos -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <!-- Bancos que faltan -->
-                        <div class="rounded-xl border border-gray-200 p-4 space-y-2.5">
+                        <div class="rounded-xl border border-gray-200 p-4 space-y-3">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-xs font-bold uppercase tracking-wider text-gray-700">
                                     Bancos sin cuenta ({{ aiReport.bancos_faltantes.length }})
@@ -410,15 +583,41 @@ const searchResults = computed(() => {
                                     Completo
                                 </span>
                             </div>
-                            <div v-if="aiReport.bancos_faltantes.length > 0" class="flex flex-wrap gap-1.5">
-                                <span
-                                    v-for="b in aiReport.bancos_faltantes"
-                                    :key="'bf-' + b.banco"
-                                    class="inline-flex items-center px-2 py-1 rounded-lg bg-red-50 border border-red-200 text-[11px] font-semibold text-red-700"
-                                >
-                                    {{ b.code ? b.code + ' ' : '' }}{{ b.banco }}
-                                </span>
-                            </div>
+
+                            <template v-if="aiReport.bancos_faltantes.length > 0">
+                                <div class="space-y-1.5">
+                                    <span class="text-[11px] font-semibold text-gray-500 block">
+                                        Bancos principales faltantes ({{ aiReport.bancos_principales_faltantes?.length || 0 }})
+                                    </span>
+                                    <div v-if="aiReport.bancos_principales_faltantes?.length" class="flex flex-wrap gap-1.5">
+                                        <span
+                                            v-for="b in aiReport.bancos_principales_faltantes"
+                                            :key="'bpf-' + b.banco"
+                                            class="inline-flex items-center px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-[11px] font-bold text-red-700"
+                                        >
+                                            {{ b.code ? b.code + ' ' : '' }}{{ b.banco }}
+                                        </span>
+                                    </div>
+                                    <div v-else class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-[11px] font-semibold text-emerald-700">
+                                        Todos los bancos principales están cubiertos.
+                                    </div>
+                                </div>
+
+                                <div v-if="otherMissingBanks.length > 0" class="space-y-1.5 pt-2 border-t border-gray-100">
+                                    <span class="text-[11px] font-semibold text-gray-500 block">
+                                        Otros bancos y fintech sin cuenta ({{ otherMissingBanks.length }})
+                                    </span>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        <span
+                                            v-for="b in otherMissingBanks"
+                                            :key="'bof-' + b.banco"
+                                            class="inline-flex items-center px-2 py-0.5 rounded-md bg-gray-100 border border-gray-200 text-[11px] font-medium text-gray-700"
+                                        >
+                                            {{ b.code ? b.code + ' ' : '' }}{{ b.banco }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </template>
                             <p v-else class="text-xs text-emerald-700 font-medium">
                                 Este afiliado ya tiene cuenta en todos los bancos activos de la cartera.
                             </p>
@@ -441,7 +640,7 @@ const searchResults = computed(() => {
                         </div>
 
                         <!-- Documentos faltantes del expediente -->
-                        <div class="rounded-xl border border-gray-200 p-4 space-y-2.5">
+                        <div class="rounded-xl border border-gray-200 p-4 space-y-3">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-xs font-bold uppercase tracking-wider text-gray-700">
                                     Documentos faltantes ({{ aiReport.documentos_faltantes.length }} / 9)
@@ -450,14 +649,16 @@ const searchResults = computed(() => {
                                     {{ aiReport.periodo_expediente || 'Sin período' }}
                                 </span>
                             </div>
-                            <div v-if="aiReport.documentos_faltantes.length > 0" class="flex flex-wrap gap-1.5">
-                                <span
+
+                            <div v-if="aiReport.documentos_faltantes.length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                <div
                                     v-for="doc in aiReport.documentos_faltantes"
                                     :key="'df-' + doc"
-                                    class="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800"
+                                    class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50/80 border border-amber-200/80 text-[11px] font-semibold text-amber-900"
                                 >
-                                    {{ doc }}
-                                </span>
+                                    <span class="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                                    <span class="truncate">{{ doc }}</span>
+                                </div>
                             </div>
                             <div v-else class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700">
                                 Expediente completo (9 / 9 documentos cargados).
