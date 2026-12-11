@@ -25,23 +25,42 @@ class ClientController extends Controller
 
     public function index(Request $request)
     {
-        // Scope local query clean up
-        $clients = Client::query()
-            ->when($request->search, function($q, $search) {
-                $q->where(function($sub) use ($search) {
+        $sort = in_array($request->input('sort'), ['clave', 'razon_social'], true)
+            ? (string) $request->input('sort')
+            : 'clave';
+        $direction = $request->input('direction') === 'desc' ? 'desc' : 'asc';
+
+        $query = Client::query()
+            ->when($request->search, function ($q, $search) {
+                $q->where(function ($sub) use ($search) {
                     $sub->where('razon_social', 'like', "%{$search}%")
                         ->orWhere('rfc', 'like', "%{$search}%")
                         ->orWhere('clave', 'like', "%{$search}%")
                         ->orWhere('curp', 'like', "%{$search}%");
                 });
-            })
-            ->latest()
-            ->paginate(10)
-            ->withQueryString();
+            });
+
+        if ($sort === 'razon_social') {
+            $query->orderBy('razon_social', $direction)
+                ->orderByRaw("CASE WHEN clave IS NULL OR clave = '' THEN 1 ELSE 0 END ASC")
+                ->orderBy('clave', 'asc');
+        } else {
+            // Por defecto consecutivo 0001 en adelante; los registros sin clave van al final
+            $query->orderByRaw("CASE WHEN clave IS NULL OR clave = '' THEN 1 ELSE 0 END ASC")
+                ->orderByRaw("LENGTH(clave) {$direction}")
+                ->orderBy('clave', $direction)
+                ->orderBy('razon_social', 'asc');
+        }
+
+        $clients = $query->paginate(10)->withQueryString();
 
         return Inertia::render('Clients/Index', [
-            'clients' => $clients, 
-            'filters' => $request->only(['search'])
+            'clients' => $clients,
+            'filters' => [
+                'search' => $request->input('search', ''),
+                'sort' => $sort,
+                'direction' => $direction,
+            ],
         ]);
     }
 

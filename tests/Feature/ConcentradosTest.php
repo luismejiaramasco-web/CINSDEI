@@ -132,4 +132,33 @@ class ConcentradosTest extends TestCase
         $this->assertGreaterThanOrEqual(71, count($parsed['clients']));
         $this->assertGreaterThanOrEqual(40, count($parsed['terminals']));
     }
+
+    public function test_clients_index_defaults_to_consecutive_clave_and_supports_sorting(): void
+    {
+        $user = User::factory()->create(['rol' => User::ROL_ADMIN]);
+
+        Client::create(['user_id' => $user->id, 'clave' => '0010', 'tipo_persona' => 'fisica', 'razon_social' => 'Carlos Perez']);
+        Client::create(['user_id' => $user->id, 'clave' => '0001', 'tipo_persona' => 'fisica', 'razon_social' => 'Zulema Lopez']);
+        Client::create(['user_id' => $user->id, 'clave' => '0002', 'tipo_persona' => 'fisica', 'razon_social' => 'Ana Garcia']);
+
+        $this->actingAs($user)->get(route('clients.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('clients.data.0.clave', '0001')
+                ->where('clients.data.1.clave', '0002')
+                ->where('clients.data.2.clave', '0010')
+            );
+
+        $this->actingAs($user)->get(route('clients.index', ['sort' => 'clave', 'direction' => 'desc']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('clients.data.0.clave', '0010'));
+
+        $this->actingAs($user)->get(route('clients.index', ['sort' => 'razon_social', 'direction' => 'asc']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('clients.data.0.razon_social', 'Ana Garcia'));
+
+        $this->actingAs($user)->get(route('clients.index', ['sort' => 'razon_social', 'direction' => 'desc']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('clients.data.0.razon_social', 'Zulema Lopez'));
+    }
 }

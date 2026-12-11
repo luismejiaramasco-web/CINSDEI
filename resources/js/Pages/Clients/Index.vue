@@ -12,8 +12,33 @@ const props = defineProps({
 });
 
 const search = ref(props.filters.search || '');
-watch(search, debounce((value) => {
-    router.get(route('clients.index'), { search: value }, { preserveState: true, replace: true });
+const sortField = ref(props.filters.sort || 'clave');
+const sortDirection = ref(props.filters.direction || 'asc');
+
+const applyFilters = () => {
+    router.get(
+        route('clients.index'),
+        {
+            search: search.value,
+            sort: sortField.value,
+            direction: sortDirection.value,
+        },
+        { preserveState: true, replace: true }
+    );
+};
+
+const toggleSort = (field) => {
+    if (sortField.value === field) {
+        sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc';
+    } else {
+        sortField.value = field;
+        sortDirection.value = 'asc';
+    }
+    applyFilters();
+};
+
+watch(search, debounce(() => {
+    applyFilters();
 }, 300));
 
 // Lógica del Modal
@@ -61,20 +86,52 @@ const pageUrl = (url) => {
 
             <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
 
-                    <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-center gap-4">
-                        <div class="relative w-full sm:max-w-xs">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                </svg>
+                    <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3">
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                            <div class="relative w-full sm:max-w-xs">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                    </svg>
+                                </div>
+                                <input v-model="search" type="text" 
+                                    class="w-full pl-9 pr-4 py-2 bg-transparent border border-gray-200 rounded-lg text-sm text-gray-800 placeholder-gray-400 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF] transition-colors"
+                                    placeholder="Buscar por clave, nombre, RFC..." />
                             </div>
-                            <input v-model="search" type="text" 
-                                class="w-full pl-9 pr-4 py-2 bg-transparent border border-gray-200 rounded-lg text-sm text-gray-800 placeholder-gray-400 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF] transition-colors"
-                                placeholder="Buscar por razón social, RFC..." />
+
+                            <!-- Botones de ordenamiento (Clave / Nombre y Apellidos) -->
+                            <div class="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    @click="toggleSort('clave')"
+                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors"
+                                    :class="sortField === 'clave'
+                                        ? 'bg-[#ECF3FF] border-[#465FFF] text-[#465FFF]'
+                                        : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'"
+                                >
+                                    <span>Clave</span>
+                                    <span class="font-mono text-[11px]">
+                                        {{ sortField === 'clave' ? (sortDirection === 'asc' ? '0001->' : '<-0001') : '0001' }}
+                                    </span>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="toggleSort('razon_social')"
+                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors"
+                                    :class="sortField === 'razon_social'
+                                        ? 'bg-[#ECF3FF] border-[#465FFF] text-[#465FFF]'
+                                        : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'"
+                                >
+                                    <span>Nombre / Apellidos</span>
+                                    <span class="font-mono text-[11px]">
+                                        {{ sortField === 'razon_social' ? (sortDirection === 'asc' ? 'A-Z' : 'Z-A') : 'A-Z' }}
+                                    </span>
+                                </button>
+                            </div>
                         </div>
                         
                         <div class="text-xs text-gray-500 font-medium">
-                            Total: <span class="font-semibold text-gray-800">{{ clients.total }}</span> clientes
+                            Total: <span class="font-semibold text-gray-800">{{ clients.total }}</span> afiliados
                         </div>
                     </div>
 
@@ -82,7 +139,19 @@ const pageUrl = (url) => {
                         <table class="w-full text-left whitespace-nowrap">
                             <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
                                 <tr>
-                                    <th class="px-6 py-3.5">Razón Social</th>
+                                    <th class="px-6 py-3.5">
+                                        <div class="flex items-center gap-3">
+                                            <button type="button" @click="toggleSort('clave')" class="inline-flex items-center gap-1 font-semibold hover:text-[#465FFF]" :class="sortField === 'clave' ? 'text-[#465FFF]' : ''">
+                                                Clave
+                                                <span v-if="sortField === 'clave'">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+                                            </button>
+                                            <span class="text-gray-300">/</span>
+                                            <button type="button" @click="toggleSort('razon_social')" class="inline-flex items-center gap-1 font-semibold hover:text-[#465FFF]" :class="sortField === 'razon_social' ? 'text-[#465FFF]' : ''">
+                                                Nombre / Razón Social
+                                                <span v-if="sortField === 'razon_social'">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+                                            </button>
+                                        </div>
+                                    </th>
                                     <th class="px-6 py-3.5">RFC / Identificador</th>
                                     <th class="px-6 py-3.5 text-center">Tipo</th>
                                     <th class="px-6 py-3.5">Ubicación</th>
@@ -148,9 +217,14 @@ const pageUrl = (url) => {
                         <div v-for="client in clients.data" :key="client.id" class="p-5 flex flex-col gap-3">
                             <div class="flex justify-between items-start">
                                 <div class="max-w-[70%]">
-                                    <Link :href="route('clients.show', client.id)" class="text-base font-semibold text-gray-800 leading-snug hover:text-[#465FFF] block">
-                                        {{ client.razon_social }}
-                                    </Link>
+                                    <div class="flex items-center gap-1.5">
+                                        <span v-if="client.clave" class="px-1.5 py-0.5 text-[10px] font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200 rounded shrink-0">
+                                            {{ client.clave }}
+                                        </span>
+                                        <Link :href="route('clients.show', client.id)" class="text-base font-semibold text-gray-800 leading-snug hover:text-[#465FFF] block">
+                                            {{ client.razon_social }}
+                                        </Link>
+                                    </div>
                                     <div class="text-xs text-gray-500 mt-0.5">{{ client.regimen_fiscal || 'Sin régimen' }}</div>
                                 </div>
                                 <span class="px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider shrink-0" 
