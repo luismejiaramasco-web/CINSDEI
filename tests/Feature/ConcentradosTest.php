@@ -73,7 +73,11 @@ class ConcentradosTest extends TestCase
 
         $this->actingAs($user)->get(route('concentrados.bancos'))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->component('Concentrados/Bancos'));
+            ->assertInertia(fn ($page) => $page
+                ->component('Concentrados/Bancos')
+                ->has('bankGroups', 2)
+                ->has('rows', 1)
+            );
 
         $this->actingAs($user)->get(route('concentrados.cortes-pagos'))
             ->assertOk()
@@ -123,7 +127,7 @@ class ConcentradosTest extends TestCase
         }
 
         $parsed = $importer->parseSource($source);
-        $this->assertGreaterThan(50, count($parsed['clients']));
+        $this->assertGreaterThanOrEqual(71, count($parsed['clients']));
         $this->assertGreaterThanOrEqual(40, count($parsed['terminals']));
     }
 }

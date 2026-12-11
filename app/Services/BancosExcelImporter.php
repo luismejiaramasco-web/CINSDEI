@@ -86,42 +86,67 @@ class BancosExcelImporter
             &$totalEntries,
             &$terminalsUpserted
         ): void {
-            // 1. Actualizar o crear afiliados con sus productos bancarios estructurados
+            // Índice en memoria de clientes existentes por clave normalizada y nombre normalizado
+            $existingClients = Client::all();
+            $byClave = [];
+            $byName = [];
+
+            foreach ($existingClients as $c) {
+                $cl = trim((string) ($c->clave ?? ''));
+                if ($cl !== '' && preg_match('/^\d+$/', $cl)) {
+                    $byClave[str_pad($cl, 4, '0', STR_PAD_LEFT)] = $c;
+                }
+                $norm = $this->normalizeName((string) $c->razon_social);
+                if ($norm !== '' && !isset($byName[$norm])) {
+                    $byName[$norm] = $c;
+                }
+            }
+
+            // 1. Actualizar o crear TODOS los afiliados presentes en los Excel (incluso si aún no tienen cuentas)
             foreach ($parsed['clients'] as $clave => $clientData) {
                 $entries = $clientData['bancos'];
                 $nombre = $clientData['nombre'];
 
-                if (empty($entries)) {
+                if ($nombre === '' && empty($entries)) {
                     continue;
                 }
 
-                $client = Client::where('clave', $clave)->first();
+                $client = $byClave[$clave] ?? null;
 
                 if (!$client && $nombre !== '') {
-                    $client = Client::whereRaw('LOWER(TRIM(razon_social)) = ?', [mb_strtolower(trim($nombre))])->first();
+                    $client = $byName[$this->normalizeName($nombre)] ?? null;
                 }
 
                 if ($client) {
-                    $client->update([
-                        'clave' => $client->clave ?: $clave,
-                        'bancos' => $entries,
-                    ]);
+                    $update = [
+                        'clave' => $clave,
+                    ];
+                    if (trim((string) $client->razon_social) === '' && $nombre !== '') {
+                        $update['razon_social'] = $nombre;
+                    }
+                    if (!empty($entries)) {
+                        $update['bancos'] = $entries;
+                    }
+                    $client->update($update);
+                    $byClave[$clave] = $client;
                     $clientsUpdated++;
                 } elseif ($nombre !== '') {
-                    Client::create([
+                    $created = Client::create([
                         'user_id' => $user->id,
                         'clave' => $clave,
                         'tipo_persona' => 'fisica',
                         'razon_social' => $nombre,
-                        'bancos' => $entries,
+                        'bancos' => !empty($entries) ? $entries : null,
                     ]);
+                    $byClave[$clave] = $created;
+                    $byName[$this->normalizeName($nombre)] = $created;
                     $clientsCreated++;
                 }
 
                 $totalEntries += count($entries);
             }
 
-            // 2. Mapa de clientes por nombre normalizado para vincular terminales MP
+            // 2. Mapa actualizado de clientes por nombre normalizado para vincular terminales MP
             $clientByName = [];
             foreach (Client::select('id', 'razon_social')->get() as $c) {
                 $norm = $this->normalizeName((string) $c->razon_social);
@@ -181,14 +206,20 @@ class BancosExcelImporter
      */
     public function parseSource(string $sourcePath): array
     {
-        $xlsxBlobs = $this->collectXlsxBlobs($sourcePath);
-        ksort($xlsxBlobs);
+        $xlsxItems = $this->collectXlsxBlobs($sourcePath);
+        ksort($xlsxItems);
 
         $codeMap = SatBancos::excelCodeMap();
         $clients = [];
+        $nameCandidates = [];
         $terminals = [];
+        $cortePagosBlob = null;
 
-        foreach ($xlsxBlobs as $filename => $binary) {
+        foreach ($xlsxItems as $filename => $meta) {
+            if (stripos($filename, '000 Corte Pagos') === 0) {
+                $cortePagosBlob = $meta['binary'];
+                continue;
+            }
             if (str_starts_with($filename, '000 ')) {
                 continue;
             }
@@ -207,7 +238,7 @@ class BancosExcelImporter
             }
 
             try {
-                file_put_contents($tmpFile, $binary);
+                file_put_contents($tmpFile, $meta['binary']);
                 $zip = new \ZipArchive();
                 if ($zip->open($tmpFile) !== true) {
                     continue;
@@ -220,7 +251,7 @@ class BancosExcelImporter
                 // Hoja 1: datos bancarios por afiliado
                 if (isset($sheetTargets[0])) {
                     $rows = $this->readSheetRows($zip, $sheetTargets[0], $ss);
-                    $this->extractBankSheet($rows, $code, $bankName, $clients);
+                    $this->extractBankSheet($rows, $code, $bankName, $meta['mtime'], $clients, $nameCandidates);
                 }
 
                 // Hoja extra Terminales en 722 Mercado Pago W.xlsx
@@ -235,6 +266,35 @@ class BancosExcelImporter
             }
         }
 
+        // Complementar fechas/importes capturados directamente en 000 Corte Pagos TDC y Creditos.xlsx
+        if ($cortePagosBlob !== null) {
+            $this->mergeCortePagosFallback($cortePagosBlob, $codeMap, $clients);
+        }
+
+        // Elegir el nombre más completo (y más reciente en empate) para cada clave
+        foreach ($nameCandidates as $clave => $cands) {
+            usort($cands, static function (array $a, array $b): int {
+                // Preferir nombres completos (>= 2 palabras) sobre apodos de 1 palabra, luego más recientes
+                $aWords = count(preg_split('/\s+/', $a['name']) ?: []);
+                $bWords = count(preg_split('/\s+/', $b['name']) ?: []);
+                $aFull = $aWords >= 2 ? 1 : 0;
+                $bFull = $bWords >= 2 ? 1 : 0;
+                if ($aFull !== $bFull) {
+                    return $bFull <=> $aFull;
+                }
+                if ($a['mtime'] !== $b['mtime']) {
+                    return $b['mtime'] <=> $a['mtime'];
+                }
+                return mb_strlen($b['name']) <=> mb_strlen($a['name']);
+            });
+
+            if (!isset($clients[$clave])) {
+                $clients[$clave] = ['nombre' => $cands[0]['name'], 'bancos' => []];
+            } else {
+                $clients[$clave]['nombre'] = $cands[0]['name'];
+            }
+        }
+
         ksort($clients);
 
         return [
@@ -244,7 +304,7 @@ class BancosExcelImporter
     }
 
     /**
-     * @return array<string, string> basename => binary content
+     * @return array<string, array{binary: string, mtime: int}> basename => binary + mtime
      */
     private function collectXlsxBlobs(string $sourcePath): array
     {
@@ -254,7 +314,10 @@ class BancosExcelImporter
             foreach (glob(rtrim($sourcePath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . '*.xlsx') ?: [] as $file) {
                 $content = file_get_contents($file);
                 if ($content !== false) {
-                    $blobs[basename($file)] = $content;
+                    $blobs[basename($file)] = [
+                        'binary' => $content,
+                        'mtime' => (int) (filemtime($file) ?: 0),
+                    ];
                 }
             }
             return $blobs;
@@ -276,7 +339,11 @@ class BancosExcelImporter
             }
             $content = $outer->getFromIndex($i);
             if ($content !== false) {
-                $blobs[$base] = $content;
+                $stat = $outer->statIndex($i);
+                $blobs[$base] = [
+                    'binary' => $content,
+                    'mtime' => is_array($stat) ? (int) ($stat['mtime'] ?? 0) : 0,
+                ];
             }
         }
 
@@ -288,9 +355,16 @@ class BancosExcelImporter
     /**
      * @param array<int, array<string, string>> $rows
      * @param array<string, array{nombre: string, bancos: list<array<string, mixed>>}> $clients
+     * @param array<string, list<array{name: string, mtime: int}>> $nameCandidates
      */
-    private function extractBankSheet(array $rows, string $bankCode, string $bankName, array &$clients): void
-    {
+    private function extractBankSheet(
+        array $rows,
+        string $bankCode,
+        string $bankName,
+        int $mtime,
+        array &$clients,
+        array &$nameCandidates
+    ): void {
         if (count($rows) <= 3) {
             return;
         }
@@ -324,18 +398,29 @@ class BancosExcelImporter
                 continue;
             }
 
-            $nombre = trim((string) ($rowVals['B'] ?? ''));
+            $nombre = trim((string) preg_replace('/\s+/', ' ', (string) ($rowVals['B'] ?? '')));
             if ($nombre === '0') {
                 $nombre = '';
             }
 
+            if ($nombre !== '') {
+                $nameCandidates[$clave][] = ['name' => $nombre, 'mtime' => $mtime];
+                if (!isset($clients[$clave])) {
+                    $clients[$clave] = ['nombre' => $nombre, 'bancos' => []];
+                }
+            }
+
+            $nominaAsignada = trim((string) ($rowVals['C'] ?? ''));
+            if ($nominaAsignada === '0' || in_array($nominaAsignada, self::INVALID_VALUES, true)) {
+                $nominaAsignada = '';
+            }
+
             $online = [];
             $movil = [
-                'usuario' => '',
-                'password' => '',
-                'nip' => '',
-                'token' => '',
-                'extra' => [],
+                'usuario' => [],
+                'password' => [],
+                'nip' => [],
+                'token' => [],
             ];
             $products = [];
 
@@ -402,8 +487,13 @@ class BancosExcelImporter
                 $this->assignProductField($products[$sec1], $cat, $sec2, $sub3, $val);
             }
 
-            $defaultUser = $movil['usuario'] !== '' ? $movil['usuario'] : ($online['usuario'] ?? $online['cliente'] ?? '');
-            $defaultPass = $movil['password'] !== '' ? $movil['password'] : ($online['acceso'] ?? '');
+            $movilUser = implode(' / ', $movil['usuario']);
+            $movilPass = implode(' / ', $movil['password']);
+            $movilNip = implode(' / ', $movil['nip']);
+            $movilToken = implode(' / ', $movil['token']);
+
+            $defaultUser = $movilUser !== '' ? $movilUser : ($online['usuario'] ?? $online['cliente'] ?? '');
+            $defaultPass = $movilPass !== '' ? $movilPass : ($online['acceso'] ?? '');
 
             $entries = [];
             foreach ($products as $prod) {
@@ -414,22 +504,24 @@ class BancosExcelImporter
 
                 $isEmpresarial = stripos($prod['producto'], 'Empresarial') !== false;
                 $prod['usuario'] = $isEmpresarial
-                    ? ($online['usuario'] ?? $movil['usuario'] ?? '')
+                    ? ($online['usuario'] ?? $movilUser)
                     : $defaultUser;
                 $prod['password'] = $isEmpresarial
-                    ? ($online['acceso'] ?? $movil['password'] ?? '')
+                    ? ($online['acceso'] ?? $movilPass)
                     : $defaultPass;
-                $prod['nip_app'] = $movil['nip'];
-                $prod['token_app'] = $movil['token'];
+                $prod['nip_app'] = $movilNip;
+                $prod['token_app'] = $movilToken;
                 if (!empty($online)) {
                     $prod['banca_linea'] = $online;
+                }
+                if ($nominaAsignada !== '' && stripos($prod['producto'], 'Nomina') !== false) {
+                    $prod['observaciones'] = trim($prod['observaciones'] . ($prod['observaciones'] !== '' ? ' | ' : '') . "Nómina: {$nominaAsignada}");
                 }
 
                 if ($prod['cuenta_clabe'] === '' && $prod['numero_cuenta'] !== '') {
                     $prod['cuenta_clabe'] = $prod['numero_cuenta'];
                 }
 
-                // Si no tiene CLABE/cuenta pero es TDC o crédito, marcar tiene_tdc para agenda y concentrados
                 if (in_array($prod['categoria'], ['tdc', 'credito'], true)) {
                     $prod['tiene_tdc'] = true;
                 }
@@ -437,16 +529,19 @@ class BancosExcelImporter
                 $entries[] = $this->cleanProductPayload($prod);
             }
 
-            // Si solo tiene credenciales (app o en línea) sin cuentas abiertas aún, conservar registro de acceso
-            if (empty($entries) && ($defaultUser !== '' || $defaultPass !== '' || $movil['nip'] !== '' || $movil['token'] !== '' || !empty($online))) {
+            // Si solo tiene credenciales (app o en línea) o nota de nómina sin cuentas abiertas aún, conservar registro
+            if (empty($entries) && ($defaultUser !== '' || $defaultPass !== '' || $movilNip !== '' || $movilToken !== '' || !empty($online) || $nominaAsignada !== '')) {
                 $acc = $this->emptyProduct($bankCode, $bankName, 'Acceso Bancario', 'acceso');
                 unset($acc['_has_data']);
                 $acc['usuario'] = $defaultUser;
                 $acc['password'] = $defaultPass;
-                $acc['nip_app'] = $movil['nip'];
-                $acc['token_app'] = $movil['token'];
+                $acc['nip_app'] = $movilNip;
+                $acc['token_app'] = $movilToken;
                 if (!empty($online)) {
                     $acc['banca_linea'] = $online;
+                }
+                if ($nominaAsignada !== '') {
+                    $acc['observaciones'] = "Nómina: {$nominaAsignada}";
                 }
                 $entries[] = $this->cleanProductPayload($acc);
             }
@@ -457,8 +552,6 @@ class BancosExcelImporter
 
             if (!isset($clients[$clave])) {
                 $clients[$clave] = ['nombre' => $nombre, 'bancos' => []];
-            } elseif ($clients[$clave]['nombre'] === '' && $nombre !== '') {
-                $clients[$clave]['nombre'] = $nombre;
             }
 
             $clients[$clave]['bancos'] = array_merge($clients[$clave]['bancos'], $entries);
@@ -522,7 +615,9 @@ class BancosExcelImporter
     private function classifySection(string $sec1): string
     {
         $s = mb_strtolower($sec1);
-        if (str_contains($s, 'línea') || str_contains($s, 'linea')) {
+
+        // Solo "Aplicación en Línea" es acceso web; "Cuenta Nomina Abierta en Linea Empresarial" es cuenta de depósito
+        if ((str_contains($s, 'aplicación') || str_contains($s, 'aplicacion')) && (str_contains($s, 'línea') || str_contains($s, 'linea'))) {
             return 'online';
         }
         if (str_contains($s, 'movil') || str_contains($s, 'móvil')) {
@@ -539,6 +634,7 @@ class BancosExcelImporter
             str_contains($s, 'crédito') ||
             str_contains($s, 'prestamo') ||
             str_contains($s, 'préstamo') ||
+            str_contains($s, 'presta prenda') ||
             str_contains($s, 'paga despues') ||
             str_contains($s, 'link de pago')
         ) {
@@ -611,23 +707,132 @@ class BancosExcelImporter
         $h = mb_strtolower(trim($sec2 . ' ' . $sub3));
 
         if (str_contains($h, 'usuario')) {
-            if ($movil['usuario'] === '') {
-                $movil['usuario'] = $val;
-            }
-        } elseif (str_contains($h, 'contraseña') || str_contains($h, 'contrasena') || str_contains($h, 'clave')) {
-            if ($movil['password'] === '') {
-                $movil['password'] = $val;
-            } elseif ($movil['nip'] === '') {
-                $movil['nip'] = $val;
-            }
+            $bucket = 'usuario';
         } elseif (str_contains($h, 'token') || str_contains($h, 'codigo de seguridad') || str_contains($h, 'código de seguridad')) {
-            if ($movil['token'] === '') {
-                $movil['token'] = $val;
-            }
+            $bucket = 'token';
         } elseif (str_contains($h, 'nip')) {
-            if ($movil['nip'] === '') {
-                $movil['nip'] = $val;
+            $bucket = 'nip';
+        } else {
+            // Contraseña / clave / cualquier credencial móvil adicional sin sobreescribir NIP
+            $bucket = 'password';
+        }
+
+        if (!in_array($val, $movil[$bucket], true)) {
+            $movil[$bucket][] = $val;
+        }
+    }
+
+    /**
+     * Recupera fechas/importes capturados manualmente en 000 Corte Pagos TDC y Creditos.xlsx
+     * cuando faltan en el archivo individual del banco.
+     *
+     * @param array<string, string> $codeMap
+     * @param array<string, array{nombre: string, bancos: list<array<string, mixed>>}> $clients
+     */
+    private function mergeCortePagosFallback(string $binary, array $codeMap, array &$clients): void
+    {
+        $tmpFile = tempnam(sys_get_temp_dir(), 'cinsdei_cp_');
+        if ($tmpFile === false) {
+            return;
+        }
+
+        try {
+            file_put_contents($tmpFile, $binary);
+            $zip = new \ZipArchive();
+            if ($zip->open($tmpFile) !== true) {
+                return;
             }
+
+            $ss = $this->readSharedStrings($zip);
+            $sheets = $this->readSheetMap($zip);
+            $target = $sheets['TDC'] ?? null;
+            if ($target === null) {
+                $zip->close();
+                return;
+            }
+
+            $rows = $this->readSheetRows($zip, $target, $ss);
+            $zip->close();
+
+            foreach ($rows as $rowNum => $v) {
+                if ($rowNum < 5) {
+                    continue;
+                }
+                $claveRaw = trim((string) ($v['A'] ?? ''));
+                $bankLabel = trim((string) ($v['V'] ?? ''));
+                if ($claveRaw === '' || !preg_match('/^\d+$/', $claveRaw) || $bankLabel === '') {
+                    continue;
+                }
+
+                $corteRaw = (string) ($v['P'] ?? '');
+                $pagoRaw = (string) ($v['Q'] ?? '');
+                $limite = $this->parseFloat($v['R'] ?? null);
+                $disponible = $this->parseFloat($v['S'] ?? null);
+                $adeudo = $this->parseFloat($v['T'] ?? null);
+                $minimo = $this->parseFloat($v['U'] ?? null);
+
+                $hasAny = ($corteRaw !== '' && !in_array($corteRaw, self::INVALID_VALUES, true))
+                    || ($pagoRaw !== '' && !in_array($pagoRaw, self::INVALID_VALUES, true))
+                    || ($limite !== null && $limite != 0.0)
+                    || ($disponible !== null && $disponible != 0.0)
+                    || ($adeudo !== null && $adeudo != 0.0)
+                    || ($minimo !== null && $minimo != 0.0);
+
+                if (!$hasAny) {
+                    continue;
+                }
+
+                $clave = str_pad($claveRaw, 4, '0', STR_PAD_LEFT);
+                if (!isset($clients[$clave])) {
+                    continue;
+                }
+
+                $code = preg_match('/^(\d{3})/', $bankLabel, $m) ? $m[1] : '';
+                $bankName = $code !== '' ? ($codeMap[$code] ?? strtoupper($bankLabel)) : strtoupper($bankLabel);
+
+                // Buscar TDC o crédito del mismo banco en el afiliado y rellenar solo campos faltantes
+                $matchedIdx = null;
+                foreach ($clients[$clave]['bancos'] as $idx => $entry) {
+                    if ($entry['banco'] === $bankName && in_array($entry['categoria'], ['tdc', 'credito'], true)) {
+                        $matchedIdx = $idx;
+                        break;
+                    }
+                }
+
+                if ($matchedIdx === null) {
+                    $newTdc = $this->emptyProduct($code !== '' ? $code : '999', $bankName, 'Tarjeta de Credito', 'tdc');
+                    unset($newTdc['_has_data']);
+                    $newTdc['abierta'] = true;
+                    $newTdc['tiene_tdc'] = true;
+                    $clients[$clave]['bancos'][] = $this->cleanProductPayload($newTdc);
+                    $matchedIdx = count($clients[$clave]['bancos']) - 1;
+                }
+
+                $entry = &$clients[$clave]['bancos'][$matchedIdx];
+                if ($entry['fecha_corte'] === null && $corteRaw !== '' && !in_array($corteRaw, self::INVALID_VALUES, true)) {
+                    $entry['fecha_corte'] = $this->parseDayOfMonth($corteRaw);
+                    $entry['fecha_corte_exacta'] = $this->parseDate($corteRaw) ?? $corteRaw;
+                }
+                if ($entry['fecha_pago'] === null && $pagoRaw !== '' && !in_array($pagoRaw, self::INVALID_VALUES, true)) {
+                    $entry['fecha_pago'] = $this->parseDayOfMonth($pagoRaw);
+                    $entry['fecha_pago_exacta'] = $this->parseDate($pagoRaw) ?? $pagoRaw;
+                }
+                if ($entry['limite'] === null && $limite !== null && $limite != 0.0) {
+                    $entry['limite'] = $limite;
+                }
+                if ($entry['disponible'] === null && $disponible !== null && $disponible != 0.0) {
+                    $entry['disponible'] = $disponible;
+                }
+                if ($entry['adeudo_pago'] === null && $adeudo !== null && $adeudo != 0.0) {
+                    $entry['adeudo_pago'] = $adeudo;
+                }
+                if ($entry['pago_minimo'] === null && $minimo !== null && $minimo != 0.0) {
+                    $entry['pago_minimo'] = $minimo;
+                }
+                unset($entry);
+            }
+        } finally {
+            @unlink($tmpFile);
         }
     }
 
@@ -805,7 +1010,6 @@ class BancosExcelImporter
             return null;
         }
 
-        // Fecha serial de Excel (rango 1982..2119)
         if (is_numeric($val)) {
             $num = (float) $val;
             if ($num >= 30000 && $num <= 80000) {
@@ -815,7 +1019,6 @@ class BancosExcelImporter
             return null;
         }
 
-        // dd/mm/yyyy o dd/mm/yy
         if (preg_match('/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/', $val, $m)) {
             $day = (int) $m[1];
             $month = (int) $m[2];
@@ -828,7 +1031,6 @@ class BancosExcelImporter
             }
         }
 
-        // yyyy-mm-dd
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $val)) {
             return $val;
         }
@@ -952,9 +1154,20 @@ class BancosExcelImporter
                     continue;
                 }
                 $t = (string) $c['t'];
-                $v = isset($c->v) ? (string) $c->v : (isset($c->is->t) ? (string) $c->is->t : '');
-                if ($t === 's' && $v !== '') {
-                    $v = $ss[(int) $v] ?? '';
+                if ($t === 'inlineStr' && isset($c->is)) {
+                    $v = '';
+                    if (isset($c->is->t)) {
+                        $v = (string) $c->is->t;
+                    } elseif (isset($c->is->r)) {
+                        foreach ($c->is->r as $r) {
+                            $v .= (string) $r->t;
+                        }
+                    }
+                } else {
+                    $v = isset($c->v) ? (string) $c->v : '';
+                    if ($t === 's' && $v !== '') {
+                        $v = $ss[(int) $v] ?? '';
+                    }
                 }
                 $v = trim((string) preg_replace('/\s+/', ' ', $v));
                 if ($v !== '') {

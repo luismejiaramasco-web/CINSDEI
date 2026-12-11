@@ -134,8 +134,8 @@ class ConcentradosController extends Controller
     }
 
     /**
-     * Réplica de 000 Bancos.xlsx:
-     * Matriz Afiliado x Banco mostrando cuentas/productos abiertos (Sí + etiquetas cortas).
+     * Réplica exacta de 000 Bancos.xlsx:
+     * Matriz Afiliado x Banco x Sub-columna de cuenta (Cuenta Empresarial 1, Cuenta Nomina 1, Nomina 2, CD, NABE, etc.).
      */
     public function bancos(): Response
     {
@@ -144,7 +144,8 @@ class ConcentradosController extends Controller
             ->orderBy('razon_social')
             ->get();
 
-        $bankCounts = [];
+        $codeByName = array_flip(\App\Constants\SatBancos::excelCodeMap());
+        $groupsMap = [];
         $rows = [];
 
         foreach ($clients as $client) {
@@ -161,25 +162,46 @@ class ConcentradosController extends Controller
                 }
 
                 $cat = $this->resolveCategory($item);
-                $abierta = (bool) ($item['abierta'] ?? false);
-                $hasAccount = !empty($item['cuenta_clabe']) || !empty($item['numero_cuenta']) || $abierta || $cat === 'tdc' || $cat === 'credito';
-
-                if (!$hasAccount) {
+                if ($cat === 'acceso') {
                     continue;
                 }
 
-                $bankCounts[$bankName] = ($bankCounts[$bankName] ?? 0) + 1;
+                $code = trim((string) ($item['codigo_banco'] ?? ($codeByName[$bankName] ?? '999')));
+                $producto = trim((string) ($item['producto'] ?? ''));
+                $subLabel = $this->normalizeMatrixSubcolumn($producto, $cat);
+                $colKey = $bankName . '||' . $subLabel;
 
-                if (!isset($cells[$bankName])) {
-                    $cells[$bankName] = [];
+                if (!isset($groupsMap[$bankName])) {
+                    $groupsMap[$bankName] = [
+                        'code' => $code,
+                        'banco' => $bankName,
+                        'columns' => [],
+                    ];
                 }
 
-                $producto = trim((string) ($item['producto'] ?? ''));
-                $cells[$bankName][] = [
-                    'tag' => $this->shortProductTag($producto, $cat),
-                    'producto' => $producto !== '' ? $producto : strtoupper($cat),
+                if (!isset($groupsMap[$bankName]['columns'][$colKey])) {
+                    $groupsMap[$bankName]['columns'][$colKey] = [
+                        'key' => $colKey,
+                        'label' => $subLabel,
+                        'categoria' => $cat,
+                        'order' => $this->matrixColumnOrder($subLabel, $cat),
+                        'count' => 0,
+                    ];
+                }
+
+                if (!isset($cells[$colKey])) {
+                    $groupsMap[$bankName]['columns'][$colKey]['count']++;
+                }
+
+                $cells[$colKey] = [
+                    'si' => true,
+                    'abierta' => (bool) ($item['abierta'] ?? false),
                     'categoria' => $cat,
-                    'abierta' => $abierta,
+                    'producto' => $producto !== '' ? $producto : $subLabel,
+                    'cuenta_clabe' => (string) ($item['cuenta_clabe'] ?? ''),
+                    'numero_cuenta' => (string) ($item['numero_cuenta'] ?? ''),
+                    'saldo' => $cat === 'debito' ? $this->toFloat($item['saldo'] ?? null) : null,
+                    'adeudo_pago' => ($cat === 'tdc' || $cat === 'credito') ? $this->toFloat($item['adeudo_pago'] ?? null) : null,
                 ];
             }
 
@@ -187,24 +209,33 @@ class ConcentradosController extends Controller
                 'client_id' => $client->id,
                 'clave' => (string) ($client->clave ?? ''),
                 'razon_social' => (string) $client->razon_social,
-                'total_bancos' => count($cells),
+                'total_cuentas' => count($cells),
                 'cells' => $cells,
             ];
         }
 
-        // Ordenar columnas de bancos por frecuencia descendente para mostrar primero los más usados
-        arsort($bankCounts);
-        $bankColumns = [];
-        foreach ($bankCounts as $name => $count) {
-            $bankColumns[] = [
-                'banco' => $name,
-                'count' => $count,
-            ];
+        // Ordenar bancos por código Excel (002, 012, 014, ..., 072, ..., 729) y sus sub-columnas en orden natural
+        uasort($groupsMap, static function (array $a, array $b): int {
+            $cmp = strcmp($a['code'], $b['code']);
+            return $cmp !== 0 ? $cmp : strcmp($a['banco'], $b['banco']);
+        });
+
+        $bankGroups = [];
+        foreach ($groupsMap as $group) {
+            $cols = array_values($group['columns']);
+            usort($cols, static function (array $a, array $b): int {
+                if ($a['order'] !== $b['order']) {
+                    return $a['order'] <=> $b['order'];
+                }
+                return strcmp($a['label'], $b['label']);
+            });
+            $group['columns'] = $cols;
+            $bankGroups[] = $group;
         }
 
         return Inertia::render('Concentrados/Bancos', [
             'rows' => $rows,
-            'bankColumns' => $bankColumns,
+            'bankGroups' => $bankGroups,
         ]);
     }
 
@@ -401,55 +432,103 @@ class ConcentradosController extends Controller
         return round((float) $value, 2);
     }
 
-    private function shortProductTag(string $producto, string $cat): string
+    private function normalizeMatrixSubcolumn(string $producto, string $cat): string
     {
-        $p = mb_strtolower($producto);
-        if (str_contains($p, 'empresarial 2')) {
-            return 'Em2';
-        }
-        if (str_contains($p, 'empresarial')) {
-            return 'Em1';
-        }
-        if (str_contains($p, 'abierta en linea')) {
-            return 'NABE';
-        }
-        if (str_contains($p, 'nomina 4') || str_contains($p, 'nómina 4')) {
-            return 'No4';
-        }
-        if (str_contains($p, 'nomina 3') || str_contains($p, 'nómina 3')) {
-            return 'No3';
-        }
-        if (str_contains($p, 'nomina 2') || str_contains($p, 'nómina 2')) {
-            return 'No2';
-        }
-        if (str_contains($p, 'nomina') || str_contains($p, 'nómina')) {
-            return 'No1';
-        }
-        if (str_contains($p, 'digital')) {
-            return 'CD';
-        }
-        if (str_contains($p, 'inversión') || str_contains($p, 'inversion')) {
-            return 'Inv';
-        }
-        if (str_contains($p, 'debito') || str_contains($p, 'débito')) {
-            return 'Deb';
-        }
-        if (str_contains($p, 'enlace')) {
-            return 'EP';
-        }
-        if (str_contains($p, 'guardadito')) {
-            return 'Gua';
-        }
-        if ($cat === 'tdc') {
-            return 'TDC';
-        }
-        if ($cat === 'credito') {
-            return 'CP';
-        }
-        if ($cat === 'terminal') {
-            return 'MP';
+        $p = mb_strtolower(trim($producto));
+
+        if ($cat === 'debito') {
+            if (str_contains($p, 'empresarial 2')) {
+                return 'Cuenta Empresarial 2';
+            }
+            if (str_contains($p, 'abierta en linea') || str_contains($p, 'abierta en línea')) {
+                return 'Nomina Linea Emp. (NABE)';
+            }
+            if (str_contains($p, 'empresarial')) {
+                return 'Cuenta Empresarial 1';
+            }
+            if (str_contains($p, 'inversión negocios') || str_contains($p, 'inversion negocios')) {
+                return 'Inversión Negocios';
+            }
+            if (str_contains($p, 'inversión enlace') || str_contains($p, 'inversion enlace')) {
+                return 'Inversión Enlace Personal';
+            }
+            if (str_contains($p, 'enlace personal')) {
+                return 'Enlace Personal';
+            }
+            if (str_contains($p, 'efectiva digital 2')) {
+                return 'Efectiva Digital 2';
+            }
+            if (str_contains($p, 'efectiva digital 1')) {
+                return 'Efectiva Digital 1';
+            }
+            if (str_contains($p, 'digital')) {
+                return 'Cuenta Digital (CD)';
+            }
+            if (str_contains($p, 'guardadito')) {
+                return 'Guardadito';
+            }
+            if (str_contains($p, 'scotia')) {
+                return 'Cuenta Scotia';
+            }
+            if (str_contains($p, 'nomina 4') || str_contains($p, 'nómina 4')) {
+                return 'Cuenta Nomina 4';
+            }
+            if (str_contains($p, 'nomina 3') || str_contains($p, 'nómina 3')) {
+                return 'Cuenta Nomina 3';
+            }
+            if (str_contains($p, 'nomina 2') || str_contains($p, 'nómina 2')) {
+                return 'Cuenta Nomina 2';
+            }
+            if (str_contains($p, 'nomina') || str_contains($p, 'nómina')) {
+                return 'Cuenta Nomina 1';
+            }
+            if (str_contains($p, 'debito') || str_contains($p, 'débito')) {
+                return 'Cuenta Debito';
+            }
         }
 
-        return 'Sí';
+        if ($producto !== '') {
+            return $producto;
+        }
+
+        return match ($cat) {
+            'tdc' => 'Tarjeta de Credito',
+            'credito' => 'Credito',
+            'terminal' => 'Terminal Point',
+            default => 'Cuenta',
+        };
+    }
+
+    private function matrixColumnOrder(string $label, string $cat): int
+    {
+        if ($cat === 'tdc') {
+            return 80;
+        }
+        if ($cat === 'credito') {
+            return 90;
+        }
+        if ($cat === 'terminal') {
+            return 95;
+        }
+
+        return match ($label) {
+            'Cuenta Empresarial 1' => 10,
+            'Cuenta Empresarial 2' => 11,
+            'Inversión Negocios' => 15,
+            'Enlace Personal' => 20,
+            'Inversión Enlace Personal' => 21,
+            'Cuenta Digital (CD)' => 25,
+            'Efectiva Digital 1' => 26,
+            'Efectiva Digital 2' => 27,
+            'Guardadito' => 28,
+            'Cuenta Scotia' => 29,
+            'Cuenta Nomina 1' => 30,
+            'Cuenta Nomina 2' => 31,
+            'Cuenta Nomina 3' => 32,
+            'Cuenta Nomina 4' => 33,
+            'Nomina Linea Emp. (NABE)' => 40,
+            'Cuenta Debito' => 45,
+            default => 50,
+        };
     }
 }
