@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Appointment;
 use App\Models\Client;
+use App\Services\AiSummaryService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
@@ -60,8 +62,10 @@ class DashboardController extends Controller
             }
         }
 
-        // Lista de afiliados para nota rápida y buscador
-        $clientsList = Client::select('id', 'razon_social', 'rfc')
+        // Lista de afiliados para nota rápida, buscador y resumen IA por clave
+        $clientsList = Client::select('id', 'clave', 'razon_social', 'rfc')
+            ->orderByRaw("CASE WHEN clave IS NULL OR clave = '' THEN 1 ELSE 0 END ASC")
+            ->orderBy('clave')
             ->orderBy('razon_social')
             ->get();
 
@@ -81,5 +85,33 @@ class DashboardController extends Controller
             'clients_list' => $clientsList,
             'recent_clients' => $recent_clients,
         ]);
+    }
+
+    /**
+     * Genera resumen con IA (Groq) de bancos y documentos faltantes buscando por clave de afiliado.
+     */
+    public function affiliateAiSummary(Request $request, AiSummaryService $aiService): JsonResponse
+    {
+        $validated = $request->validate([
+            'clave' => 'required|string|max:50',
+        ]);
+
+        $rawClave = trim($validated['clave']);
+        $candidates = [$rawClave];
+        if (preg_match('/^\d+$/', $rawClave)) {
+            $candidates[] = str_pad($rawClave, 4, '0', STR_PAD_LEFT);
+            $candidates[] = ltrim($rawClave, '0') ?: '0';
+        }
+        $candidates = array_values(array_unique($candidates));
+
+        $client = Client::whereIn('clave', $candidates)->first();
+
+        if (!$client) {
+            return response()->json([
+                'message' => "No se encontró ningún afiliado con la clave {$rawClave}.",
+            ], 404);
+        }
+
+        return response()->json($aiService->analyzeAffiliateStatus($client));
     }
 }

@@ -17,6 +17,35 @@ const greeting = ref('');
 const activeOperationTab = ref('itinerario'); // 'itinerario' | 'notarapida'
 const searchQuery = ref('');
 
+// Diagnóstico IA (Groq) por clave de afiliado
+const aiClave = ref('');
+const aiLoading = ref(false);
+const aiError = ref('');
+const aiReport = ref(null);
+
+const requestAffiliateSummary = async (overrideClave = null) => {
+    const raw = String(overrideClave ?? aiClave.value ?? '').trim();
+    if (!raw) {
+        aiError.value = 'Escribe la clave del afiliado (ej. 0002).';
+        return;
+    }
+    // Si seleccionaron del datalist ("0002 - Nombre..."), extraer solo la clave inicial
+    const clave = raw.split(/\s*-\s*/)[0].trim();
+    aiClave.value = clave;
+    aiLoading.value = true;
+    aiError.value = '';
+
+    try {
+        const { data } = await window.axios.post(route('dashboard.affiliate-summary'), { clave });
+        aiReport.value = data;
+    } catch (err) {
+        aiReport.value = null;
+        aiError.value = err?.response?.data?.message || 'No se pudo generar el resumen del afiliado.';
+    } finally {
+        aiLoading.value = false;
+    }
+};
+
 // Formulario de Nota Rápida
 const quickNoteForm = useForm({
     content: '',
@@ -85,6 +114,7 @@ const searchResults = computed(() => {
     if (!q || q.length < 2) return null;
 
     const matchedClients = (props.clients_list || []).filter(c => 
+        (c.clave && String(c.clave).toLowerCase().includes(q)) ||
         (c.razon_social && c.razon_social.toLowerCase().includes(q)) ||
         (c.rfc && c.rfc.toLowerCase().includes(q))
     ).slice(0, 5);
@@ -160,7 +190,7 @@ const searchResults = computed(() => {
                     <input 
                         v-model="searchQuery" 
                         type="text" 
-                        placeholder="Buscador rápido: escribe nombre de afiliado o RFC..."
+                        placeholder="Buscador rápido: escribe clave, nombre de afiliado o RFC..."
                         class="h-full w-full bg-transparent ps-3 pe-8 text-sm text-gray-800 placeholder:text-gray-400 border-none focus:ring-0 focus:outline-none"
                     />
                     <button 
@@ -191,10 +221,21 @@ const searchResults = computed(() => {
                             class="flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 gap-2"
                         >
                             <div class="min-w-0">
-                                <span class="text-xs font-bold text-gray-800 block truncate">{{ c.razon_social }}</span>
-                                <span class="text-[11px] text-gray-400 font-mono">RFC: {{ c.rfc }}</span>
+                                <span class="text-xs font-bold text-gray-800 block truncate">
+                                    <span v-if="c.clave" class="font-mono text-[#465FFF] mr-1">{{ c.clave }}</span>
+                                    {{ c.razon_social }}
+                                </span>
+                                <span class="text-[11px] text-gray-400 font-mono">RFC: {{ c.rfc || 'Sin RFC' }}</span>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
+                                <button
+                                    v-if="c.clave"
+                                    type="button"
+                                    @click="searchQuery = ''; requestAffiliateSummary(c.clave)"
+                                    class="inline-flex items-center px-2.5 py-1 rounded-lg bg-purple-50 text-[11px] font-semibold text-purple-700 hover:bg-purple-100"
+                                >
+                                    Resumen IA
+                                </button>
                                 <Link 
                                     :href="route('clients.show', c.id)" 
                                     @click="searchQuery = ''"
@@ -252,6 +293,191 @@ const searchResults = computed(() => {
                             {{ stats.total_clients }}
                         </h4>
                         <p class="text-xs text-gray-400 mt-1">Directorio y expediente digital</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RESUMEN DE AFILIADO CON IA (GROQ) POR CLAVE -->
+            <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-gray-800 flex items-center gap-2">
+                            <svg class="size-5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            Resumen de Afiliado con IA (Groq)
+                        </h2>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            Ingresa la clave del afiliado para ver al instante qué bancos sin cuenta y qué documentos del expediente le faltan.
+                        </p>
+                    </div>
+
+                    <form @submit.prevent="requestAffiliateSummary()" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+                        <input
+                            v-model="aiClave"
+                            list="dashboard-affiliates-claves"
+                            type="text"
+                            placeholder="Clave (ej. 0002)"
+                            class="h-10 w-full sm:w-56 rounded-lg border border-gray-300 bg-white px-3.5 text-sm font-mono text-gray-800 placeholder:font-sans placeholder:text-gray-400 focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/15"
+                        />
+                        <datalist id="dashboard-affiliates-claves">
+                            <option
+                                v-for="c in clients_list"
+                                :key="'dl-' + c.id"
+                                :value="c.clave ? `${c.clave} - ${c.razon_social}` : c.razon_social"
+                            />
+                        </datalist>
+                        <button
+                            type="submit"
+                            :disabled="aiLoading"
+                            class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#465FFF] px-4 text-xs sm:text-sm font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-60 transition-colors shrink-0"
+                        >
+                            <svg v-if="aiLoading" class="size-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            <span>{{ aiLoading ? 'Consultando Groq...' : 'Generar Resumen' }}</span>
+                        </button>
+                    </form>
+                </div>
+
+                <div v-if="aiError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+                    {{ aiError }}
+                </div>
+
+                <div v-if="aiReport" class="space-y-4 pt-3 border-t border-gray-100">
+                    <!-- Encabezado del afiliado consultado -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gray-50/80 border border-gray-200/80 rounded-xl p-3.5">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-mono text-xs font-bold">
+                                    {{ aiReport.client.clave || 'Sin clave' }}
+                                </span>
+                                <span class="text-sm font-bold text-gray-900">{{ aiReport.client.razon_social }}</span>
+                                <span v-if="aiReport.client.rfc" class="text-[11px] font-mono text-gray-500">
+                                    RFC: {{ aiReport.client.rfc }}
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-gray-500 mt-1">
+                                Bancos con cuenta: <strong class="text-gray-800">{{ aiReport.bancos_tiene.length }}</strong> |
+                                Bancos faltantes: <strong class="text-red-600">{{ aiReport.bancos_faltantes.length }}</strong> |
+                                Expediente ({{ aiReport.periodo_expediente || 'Sin documentos' }}):
+                                <strong :class="aiReport.documentos_faltantes.length === 0 ? 'text-emerald-700' : 'text-amber-700'">
+                                    {{ aiReport.documentos_tiene.length }} / 9
+                                </strong>
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <Link
+                                :href="route('clients.show', aiReport.client.id)"
+                                class="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#ECF3FF] text-xs font-semibold text-[#465FFF] hover:bg-[#d8e6ff]"
+                            >
+                                Ver Expediente
+                            </Link>
+                            <Link
+                                :href="route('clients.edit', aiReport.client.id)"
+                                class="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                            >
+                                Editar
+                            </Link>
+                        </div>
+                    </div>
+
+                    <!-- Resumen redactado por Groq -->
+                    <div v-if="aiReport.ai_summary" class="rounded-xl border border-[#465FFF]/25 bg-[#ECF3FF]/45 p-4 space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-[#465FFF]">
+                                Análisis IA (Groq)
+                            </span>
+                        </div>
+                        <div class="text-xs sm:text-sm text-gray-800 leading-relaxed whitespace-pre-line">
+                            {{ aiReport.ai_summary }}
+                        </div>
+                    </div>
+                    <div v-else-if="aiReport.ai_error" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                        {{ aiReport.ai_error }}
+                    </div>
+
+                    <!-- Detalle exacto lado a lado: Bancos faltantes y Documentos faltantes -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <!-- Bancos que faltan -->
+                        <div class="rounded-xl border border-gray-200 p-4 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-700">
+                                    Bancos sin cuenta ({{ aiReport.bancos_faltantes.length }})
+                                </h3>
+                                <span v-if="aiReport.bancos_faltantes.length === 0" class="text-[11px] font-semibold text-emerald-700">
+                                    Completo
+                                </span>
+                            </div>
+                            <div v-if="aiReport.bancos_faltantes.length > 0" class="flex flex-wrap gap-1.5">
+                                <span
+                                    v-for="b in aiReport.bancos_faltantes"
+                                    :key="'bf-' + b.banco"
+                                    class="inline-flex items-center px-2 py-1 rounded-lg bg-red-50 border border-red-200 text-[11px] font-semibold text-red-700"
+                                >
+                                    {{ b.code ? b.code + ' ' : '' }}{{ b.banco }}
+                                </span>
+                            </div>
+                            <p v-else class="text-xs text-emerald-700 font-medium">
+                                Este afiliado ya tiene cuenta en todos los bancos activos de la cartera.
+                            </p>
+
+                            <details v-if="aiReport.bancos_tiene.length > 0" class="pt-2 border-t border-gray-100">
+                                <summary class="cursor-pointer text-[11px] font-semibold text-[#465FFF] select-none">
+                                    Ver bancos que ya tiene ({{ aiReport.bancos_tiene.length }})
+                                </summary>
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="b in aiReport.bancos_tiene"
+                                        :key="'bt-' + b.banco"
+                                        class="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-800"
+                                        :title="b.productos.join(', ')"
+                                    >
+                                        {{ b.code ? b.code + ' ' : '' }}{{ b.banco }}
+                                    </span>
+                                </div>
+                            </details>
+                        </div>
+
+                        <!-- Documentos faltantes del expediente -->
+                        <div class="rounded-xl border border-gray-200 p-4 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-700">
+                                    Documentos faltantes ({{ aiReport.documentos_faltantes.length }} / 9)
+                                </h3>
+                                <span class="text-[11px] text-gray-400 font-mono">
+                                    {{ aiReport.periodo_expediente || 'Sin período' }}
+                                </span>
+                            </div>
+                            <div v-if="aiReport.documentos_faltantes.length > 0" class="flex flex-wrap gap-1.5">
+                                <span
+                                    v-for="doc in aiReport.documentos_faltantes"
+                                    :key="'df-' + doc"
+                                    class="inline-flex items-center px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800"
+                                >
+                                    {{ doc }}
+                                </span>
+                            </div>
+                            <div v-else class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700">
+                                Expediente completo (9 / 9 documentos cargados).
+                            </div>
+
+                            <details v-if="aiReport.documentos_tiene.length > 0" class="pt-2 border-t border-gray-100">
+                                <summary class="cursor-pointer text-[11px] font-semibold text-[#465FFF] select-none">
+                                    Ver documentos cargados ({{ aiReport.documentos_tiene.length }})
+                                </summary>
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="doc in aiReport.documentos_tiene"
+                                        :key="'dt-' + doc"
+                                        class="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-800"
+                                    >
+                                        {{ doc }}
+                                    </span>
+                                </div>
+                            </details>
+                        </div>
                     </div>
                 </div>
             </div>

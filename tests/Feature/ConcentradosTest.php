@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Client;
+use App\Models\ClientDocument;
 use App\Models\MpTerminal;
 use App\Models\User;
 use App\Services\BancosExcelImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ConcentradosTest extends TestCase
@@ -160,5 +162,64 @@ class ConcentradosTest extends TestCase
         $this->actingAs($user)->get(route('clients.index', ['sort' => 'razon_social', 'direction' => 'desc']))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('clients.data.0.razon_social', 'Zulema Lopez'));
+    }
+
+    public function test_dashboard_affiliate_ai_summary_identifies_missing_banks_and_documents(): void
+    {
+        $user = User::factory()->create(['rol' => User::ROL_ADMIN]);
+
+        $c1 = Client::create([
+            'user_id' => $user->id,
+            'clave' => '0001',
+            'tipo_persona' => 'fisica',
+            'razon_social' => 'Afiliado Uno',
+            'bancos' => [
+                ['banco' => 'BANORTE', 'producto' => 'Cuenta Nomina 1', 'categoria' => 'debito', 'abierta' => true],
+            ],
+        ]);
+        Client::create([
+            'user_id' => $user->id,
+            'clave' => '0002',
+            'tipo_persona' => 'fisica',
+            'razon_social' => 'Afiliado Dos',
+            'bancos' => [
+                ['banco' => 'BANAMEX', 'producto' => 'Cuenta Nomina', 'categoria' => 'debito', 'abierta' => true],
+            ],
+        ]);
+
+        ClientDocument::create([
+            'client_id' => $c1->id,
+            'user_id' => $user->id,
+            'document_type' => 'ine',
+            'title' => 'INE / Identificación',
+            'file_path' => 'expedientes/test/ine.pdf',
+            'file_name' => 'INE.pdf',
+            'file_extension' => 'pdf',
+            'file_size' => 1024,
+            'year' => 2026,
+            'month' => 11,
+        ]);
+
+        config()->set('services.groq.key', 'test-groq-key');
+        Http::fake([
+            'api.groq.com/*' => Http::response([
+                'choices' => [
+                    ['message' => ['content' => 'Resumen Groq de prueba: falta BANAMEX y 8 documentos.']],
+                ],
+            ], 200),
+        ]);
+
+        $this->actingAs($user)
+            ->postJson(route('dashboard.affiliate-summary'), ['clave' => '1'])
+            ->assertOk()
+            ->assertJsonPath('client.clave', '0001')
+            ->assertJsonPath('bancos_faltantes.0.banco', 'BANAMEX')
+            ->assertJsonCount(1, 'documentos_tiene')
+            ->assertJsonCount(8, 'documentos_faltantes')
+            ->assertJsonPath('ai_used', true);
+
+        $this->actingAs($user)
+            ->postJson(route('dashboard.affiliate-summary'), ['clave' => '9999'])
+            ->assertNotFound();
     }
 }

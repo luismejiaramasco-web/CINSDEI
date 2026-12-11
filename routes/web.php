@@ -25,6 +25,10 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
+Route::post('/dashboard/affiliate-summary', [DashboardController::class, 'affiliateAiSummary'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard.affiliate-summary');
+
 Route::middleware('auth')->group(function () {
     
     // === RUTAS DE PERFIL ===
