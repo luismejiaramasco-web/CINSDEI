@@ -12,6 +12,17 @@ const search = ref('');
 const selectedBank = ref('');
 const statusFilter = ref('all'); // 'all' | 'nomina' | 'empresarial' | 'credito' | 'none'
 const includeCreditCols = ref(false);
+const mobileViewMode = ref('cards'); // 'cards' | 'table'
+const activeMobileCell = ref(null); // { rowId, key, banco, label, cell }
+
+const toggleMobileCell = (rowId, banco, label, cell) => {
+    const key = `${rowId}||${banco}||${label}`;
+    if (activeMobileCell.value && activeMobileCell.value.key === key) {
+        activeMobileCell.value = null;
+    } else {
+        activeMobileCell.value = { rowId, key, banco, label, cell };
+    }
+};
 
 const selectStatusFilter = (mode) => {
     statusFilter.value = mode;
@@ -260,6 +271,39 @@ const bankSiBadgeStyle = (banco) => {
     return { backgroundColor: hex, color: '#FFFFFF', borderColor: hex };
 };
 
+const bankMobileBlockStyle = (banco) => {
+    const hex = getBankColor(banco);
+    return {
+        backgroundColor: mixWithWhite(hex, 0.08),
+        borderColor: mixWithWhite(hex, 0.35),
+    };
+};
+
+const bankMobileTagStyle = (banco) => {
+    const hex = getBankColor(banco);
+    return {
+        backgroundColor: mixWithWhite(hex, 0.16),
+        color: hex,
+        borderColor: mixWithWhite(hex, 0.4),
+    };
+};
+
+const mobileBanksForRow = (row) => {
+    const out = [];
+    for (const group of visibleGroups.value) {
+        const items = [];
+        for (const col of group.columns) {
+            if (row.cells && row.cells[col.key]) {
+                items.push({ key: col.key, label: col.label, cell: row.cells[col.key] });
+            }
+        }
+        if (items.length > 0) {
+            out.push({ code: group.code, banco: group.banco, items });
+        }
+    }
+    return out;
+};
+
 const cellTooltip = (cell) => {
     const parts = [cell.producto];
     if (cell.cuenta_clabe) parts.push('CLABE: ' + cell.cuenta_clabe);
@@ -300,60 +344,60 @@ const cellTooltip = (cell) => {
             </div>
 
             <!-- 5 Tarjetas de Filtro Rápido -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
                 <button
                     type="button"
                     @click="selectStatusFilter('all')"
-                    class="text-left rounded-2xl border p-3.5 transition-all shadow-theme-xs"
+                    class="text-left rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 transition-all shadow-theme-xs"
                     :class="statusFilter === 'all' ? 'border-[#465FFF] bg-blue-50/70 ring-2 ring-[#465FFF]/15' : 'border-gray-200 bg-white hover:border-gray-300'"
                 >
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Todos</p>
-                    <p class="text-2xl font-bold text-gray-900 font-mono mt-0.5">{{ summaryCounts.all }}</p>
-                    <p class="text-[11px] text-gray-400">Afiliados totales</p>
+                    <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-gray-500">Todos</p>
+                    <p class="text-xl sm:text-2xl font-bold text-gray-900 font-mono mt-0.5">{{ summaryCounts.all }}</p>
+                    <p class="hidden sm:block text-[11px] text-gray-400">Afiliados totales</p>
                 </button>
 
                 <button
                     type="button"
                     @click="selectStatusFilter('nomina')"
-                    class="text-left rounded-2xl border p-3.5 transition-all shadow-theme-xs"
+                    class="text-left rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 transition-all shadow-theme-xs"
                     :class="statusFilter === 'nomina' ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/15' : 'border-gray-200 bg-white hover:border-gray-300'"
                 >
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Con Nómina</p>
-                    <p class="text-2xl font-bold text-emerald-700 font-mono mt-0.5">{{ summaryCounts.nomina }}</p>
-                    <p class="text-[11px] text-gray-400">No1, No2, Nomina 1..4</p>
+                    <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Con Nómina</p>
+                    <p class="text-xl sm:text-2xl font-bold text-emerald-700 font-mono mt-0.5">{{ summaryCounts.nomina }}</p>
+                    <p class="hidden sm:block text-[11px] text-gray-400">No1, No2, Nomina 1..4</p>
                 </button>
 
                 <button
                     type="button"
                     @click="selectStatusFilter('empresarial')"
-                    class="text-left rounded-2xl border p-3.5 transition-all shadow-theme-xs"
+                    class="text-left rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 transition-all shadow-theme-xs"
                     :class="statusFilter === 'empresarial' ? 'border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/15' : 'border-gray-200 bg-white hover:border-gray-300'"
                 >
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Con Empresariales</p>
-                    <p class="text-2xl font-bold text-indigo-700 font-mono mt-0.5">{{ summaryCounts.empresarial }}</p>
-                    <p class="text-[11px] text-gray-400">Em1, Em2, Inv. Negocios</p>
+                    <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Con Empresariales</p>
+                    <p class="text-xl sm:text-2xl font-bold text-indigo-700 font-mono mt-0.5">{{ summaryCounts.empresarial }}</p>
+                    <p class="hidden sm:block text-[11px] text-gray-400">Em1, Em2, Inv. Negocios</p>
                 </button>
 
                 <button
                     type="button"
                     @click="selectStatusFilter('credito')"
-                    class="text-left rounded-2xl border p-3.5 transition-all shadow-theme-xs"
+                    class="text-left rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 transition-all shadow-theme-xs"
                     :class="statusFilter === 'credito' ? 'border-amber-500 bg-amber-50/70 ring-2 ring-amber-500/15' : 'border-gray-200 bg-white hover:border-gray-300'"
                 >
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">Con Crédito / TDC</p>
-                    <p class="text-2xl font-bold text-amber-700 font-mono mt-0.5">{{ summaryCounts.credito }}</p>
-                    <p class="text-[11px] text-gray-400">TDC y Préstamos (CP)</p>
+                    <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-amber-700">Con Crédito / TDC</p>
+                    <p class="text-xl sm:text-2xl font-bold text-amber-700 font-mono mt-0.5">{{ summaryCounts.credito }}</p>
+                    <p class="hidden sm:block text-[11px] text-gray-400">TDC y Préstamos (CP)</p>
                 </button>
 
                 <button
                     type="button"
                     @click="selectStatusFilter('none')"
-                    class="text-left rounded-2xl border p-3.5 transition-all shadow-theme-xs col-span-2 sm:col-span-1"
+                    class="text-left rounded-xl sm:rounded-2xl border p-2.5 sm:p-3.5 transition-all shadow-theme-xs col-span-2 sm:col-span-1"
                     :class="statusFilter === 'none' ? 'border-red-500 bg-red-50/70 ring-2 ring-red-500/15' : 'border-gray-200 bg-white hover:border-gray-300'"
                 >
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-red-700">Sin Nada</p>
-                    <p class="text-2xl font-bold text-red-600 font-mono mt-0.5">{{ summaryCounts.none }}</p>
-                    <p class="text-[11px] text-gray-400">
+                    <p class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-red-700">Sin Nada</p>
+                    <p class="text-xl sm:text-2xl font-bold text-red-600 font-mono mt-0.5">{{ summaryCounts.none }}</p>
+                    <p class="hidden sm:block text-[11px] text-gray-400">
                         {{ selectedBank ? 'Sin cuentas en ' + selectedBank : 'Sin ninguna cuenta' }}
                     </p>
                 </button>
@@ -361,8 +405,8 @@ const cellTooltip = (cell) => {
 
             <!-- Tabla Matriz -->
             <div class="bg-white rounded-2xl border border-gray-200 shadow-theme-xs overflow-hidden">
-                <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-                    <div class="flex flex-col sm:flex-row gap-3 flex-1">
+                <div class="p-3.5 sm:p-5 border-b border-gray-100 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                    <div class="flex flex-col sm:flex-row gap-2.5 sm:gap-3 flex-1">
                         <input
                             v-model="search"
                             type="text"
@@ -380,13 +424,141 @@ const cellTooltip = (cell) => {
                         </select>
                     </div>
 
-                    <div class="text-xs text-gray-500">
-                        Mostrando <strong class="text-gray-800">{{ filteredRows.length }}</strong> afiliados |
-                        <strong class="text-emerald-700">{{ totalVisibleSi }}</strong> marcas "Sí" visibles
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="text-xs text-gray-500">
+                            <strong class="text-gray-800">{{ filteredRows.length }}</strong> afiliados |
+                            <strong class="text-emerald-700">{{ totalVisibleSi }}</strong> marcas "Sí"
+                        </div>
+
+                        <!-- Selector Tarjetas / Tabla solo en móvil -->
+                        <div class="md:hidden inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-[11px] font-semibold">
+                            <button
+                                type="button"
+                                @click="mobileViewMode = 'cards'"
+                                class="px-2.5 py-1 rounded-md transition-colors"
+                                :class="mobileViewMode === 'cards' ? 'bg-white text-[#465FFF] shadow-xs' : 'text-gray-500'"
+                            >
+                                Tarjetas
+                            </button>
+                            <button
+                                type="button"
+                                @click="mobileViewMode = 'table'"
+                                class="px-2.5 py-1 rounded-md transition-colors"
+                                :class="mobileViewMode === 'table' ? 'bg-white text-[#465FFF] shadow-xs' : 'text-gray-500'"
+                            >
+                                Tabla
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                <div class="overflow-x-auto max-h-[70vh]">
+                <!-- VISTA MÓVIL EN TARJETAS (por defecto en celular) -->
+                <div v-if="mobileViewMode === 'cards'" class="md:hidden divide-y divide-gray-100">
+                    <div
+                        v-for="row in filteredRows"
+                        :key="'m-' + row.client_id"
+                        class="p-3.5 space-y-2.5"
+                        :class="!row.has_any ? 'bg-red-50/25' : 'bg-white'"
+                    >
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0 flex items-center gap-2">
+                                <span class="px-1.5 py-0.5 text-[11px] font-bold font-mono bg-gray-100 text-gray-700 border border-gray-200 rounded shrink-0">
+                                    {{ row.clave || '-' }}
+                                </span>
+                                <Link
+                                    :href="route('clients.show', row.client_id)"
+                                    class="text-sm font-semibold text-gray-900 hover:text-[#465FFF] leading-snug break-words"
+                                >
+                                    {{ row.razon_social }}
+                                </Link>
+                            </div>
+                            <span
+                                v-if="!row.has_any"
+                                class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold text-[10px]"
+                            >
+                                Sin nada
+                            </span>
+                            <span
+                                v-else
+                                class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-blue-50 text-[#465FFF] font-bold font-mono text-[11px]"
+                            >
+                                {{ row.visible_count }}
+                            </span>
+                        </div>
+
+                        <div v-if="mobileBanksForRow(row).length > 0" class="space-y-1.5">
+                            <div
+                                v-for="bank in mobileBanksForRow(row)"
+                                :key="row.client_id + '-' + bank.banco"
+                                :style="bankMobileBlockStyle(bank.banco)"
+                                class="rounded-xl border p-2 flex flex-wrap items-center gap-1.5"
+                            >
+                                <span
+                                    :style="bankSiBadgeStyle(bank.banco)"
+                                    class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide shrink-0"
+                                >
+                                    {{ bank.code }} {{ bank.banco }}
+                                </span>
+                                <button
+                                    v-for="item in bank.items"
+                                    :key="item.key"
+                                    type="button"
+                                    @click="toggleMobileCell(row.client_id, bank.banco, item.label, item.cell)"
+                                    :style="bankMobileTagStyle(bank.banco)"
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold"
+                                >
+                                    <span>{{ item.label }}</span>
+                                    <span class="opacity-75 text-[10px]">Sí</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <p v-else class="text-xs text-gray-400 italic">
+                            Sin cuentas registradas en los filtros seleccionados.
+                        </p>
+
+                        <!-- Detalle rápido al tocar cualquier etiqueta en móvil -->
+                        <div
+                            v-if="activeMobileCell && activeMobileCell.rowId === row.client_id"
+                            class="rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-[11px] text-gray-700 space-y-1"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-gray-900">
+                                    {{ activeMobileCell.banco }} — {{ activeMobileCell.cell.producto }}
+                                </span>
+                                <button
+                                    type="button"
+                                    @click="activeMobileCell = null"
+                                    class="text-gray-400 hover:text-gray-700 font-bold text-xs px-1"
+                                >
+                                    X
+                                </button>
+                            </div>
+                            <div v-if="activeMobileCell.cell.cuenta_clabe" class="font-mono text-gray-600 break-all">
+                                CLABE: {{ activeMobileCell.cell.cuenta_clabe }}
+                            </div>
+                            <div v-if="activeMobileCell.cell.numero_cuenta && activeMobileCell.cell.numero_cuenta !== activeMobileCell.cell.cuenta_clabe" class="font-mono text-gray-600">
+                                Cuenta: {{ activeMobileCell.cell.numero_cuenta }}
+                            </div>
+                            <div v-if="activeMobileCell.cell.saldo !== null && activeMobileCell.cell.saldo !== undefined && activeMobileCell.cell.saldo !== 0" class="font-mono font-semibold text-emerald-700">
+                                Saldo: ${{ Number(activeMobileCell.cell.saldo).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}
+                            </div>
+                            <div v-if="activeMobileCell.cell.adeudo_pago !== null && activeMobileCell.cell.adeudo_pago !== undefined && activeMobileCell.cell.adeudo_pago !== 0" class="font-mono font-semibold text-red-600">
+                                Adeudo: ${{ Number(activeMobileCell.cell.adeudo_pago).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="filteredRows.length === 0" class="px-6 py-10 text-center text-sm text-gray-400">
+                        No hay afiliados que coincidan con los filtros seleccionados.
+                    </div>
+                </div>
+
+                <!-- VISTA TABLA EXCEL (siempre en desktop, opcional en móvil) -->
+                <div
+                    class="overflow-x-auto max-h-[70vh]"
+                    :class="mobileViewMode === 'cards' ? 'hidden md:block' : 'block'"
+                >
                     <table class="w-full text-left border-collapse whitespace-nowrap text-xs">
                         <thead class="sticky top-0 z-30">
                             <!-- Fila 1: Bancos con colspan exacto -->
@@ -399,7 +571,7 @@ const cellTooltip = (cell) => {
                                 </th>
                                 <th
                                     rowspan="2"
-                                    class="sticky left-14 z-40 bg-gray-100 px-4 py-2.5 border-r border-gray-200 font-bold text-gray-700 min-w-[230px] align-bottom"
+                                    class="md:sticky md:left-14 md:z-40 bg-gray-100 px-4 py-2.5 border-r border-gray-200 font-bold text-gray-700 min-w-[180px] md:min-w-[230px] align-bottom"
                                 >
                                     Nombre Completo
                                 </th>
@@ -441,7 +613,7 @@ const cellTooltip = (cell) => {
                                 <td class="sticky left-0 z-10 w-14 min-w-[56px] bg-gray-100 px-3 py-2 border-r border-gray-200 text-[#465FFF]">
                                     TOTAL
                                 </td>
-                                <td class="sticky left-14 z-10 bg-gray-100 px-4 py-2 border-r border-gray-200 text-gray-700">
+                                <td class="md:sticky md:left-14 md:z-10 bg-gray-100 px-4 py-2 border-r border-gray-200 text-gray-700">
                                     {{ filteredRows.length }} afiliados visibles
                                 </td>
                                 <td class="bg-gray-100 px-3 py-2 text-center border-r border-gray-200 text-gray-900 font-mono">
@@ -471,7 +643,7 @@ const cellTooltip = (cell) => {
                                     {{ row.clave || '-' }}
                                 </td>
                                 <td
-                                    class="sticky left-14 z-10 px-4 py-2 border-r border-gray-200 font-medium text-gray-900"
+                                    class="md:sticky md:left-14 md:z-10 px-4 py-2 border-r border-gray-200 font-medium text-gray-900"
                                     :class="!row.has_any ? 'bg-red-50/40' : 'bg-white'"
                                 >
                                     <Link :href="route('clients.show', row.client_id)" class="hover:text-[#465FFF] hover:underline">
