@@ -77,6 +77,8 @@ class ConcentradosTest extends TestCase
                 ->component('Concentrados/Bancos')
                 ->has('bankGroups', 2)
                 ->has('rows', 1)
+                ->where('rows.0.cells.BANORTE||Nomina 1.si', true)
+                ->where('rows.0.cells.BANAMEX||TDC.si', true)
             );
 
         $this->actingAs($user)->get(route('concentrados.cortes-pagos'))

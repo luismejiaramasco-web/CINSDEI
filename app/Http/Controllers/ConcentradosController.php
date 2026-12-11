@@ -135,7 +135,8 @@ class ConcentradosController extends Controller
 
     /**
      * Réplica exacta de 000 Bancos.xlsx:
-     * Matriz Afiliado x Banco x Sub-columna de cuenta (Cuenta Empresarial 1, Cuenta Nomina 1, Nomina 2, CD, NABE, etc.).
+     * Matriz Afiliado x Banco x Sub-columna exacta (Em1, Em2, No1, No2, CD, NABE, Nomina 1..4, etc.)
+     * más columnas de TDC / Crédito y clasificación por tipo para filtrar Nómina, Empresariales, Crédito y Sin nada.
      */
     public function bancos(): Response
     {
@@ -168,23 +169,21 @@ class ConcentradosController extends Controller
 
                 $code = trim((string) ($item['codigo_banco'] ?? ($codeByName[$bankName] ?? '999')));
                 $producto = trim((string) ($item['producto'] ?? ''));
-                $subLabel = $this->normalizeMatrixSubcolumn($producto, $cat);
-                $colKey = $bankName . '||' . $subLabel;
 
                 if (!isset($groupsMap[$bankName])) {
-                    $groupsMap[$bankName] = [
-                        'code' => $code,
-                        'banco' => $bankName,
-                        'columns' => [],
-                    ];
+                    $groupsMap[$bankName] = $this->initBankMatrixGroup($code, $bankName);
                 }
+
+                $sub = $this->resolveExcelMatrixColumn($bankName, $producto, $cat);
+                $colKey = $bankName . '||' . $sub['label'];
 
                 if (!isset($groupsMap[$bankName]['columns'][$colKey])) {
                     $groupsMap[$bankName]['columns'][$colKey] = [
                         'key' => $colKey,
-                        'label' => $subLabel,
+                        'label' => $sub['label'],
                         'categoria' => $cat,
-                        'order' => $this->matrixColumnOrder($subLabel, $cat),
+                        'tipo' => $sub['tipo'],
+                        'order' => $sub['order'],
                         'count' => 0,
                     ];
                 }
@@ -196,8 +195,10 @@ class ConcentradosController extends Controller
                 $cells[$colKey] = [
                     'si' => true,
                     'abierta' => (bool) ($item['abierta'] ?? false),
+                    'banco' => $bankName,
                     'categoria' => $cat,
-                    'producto' => $producto !== '' ? $producto : $subLabel,
+                    'tipo' => $sub['tipo'],
+                    'producto' => $producto !== '' ? $producto : $sub['label'],
                     'cuenta_clabe' => (string) ($item['cuenta_clabe'] ?? ''),
                     'numero_cuenta' => (string) ($item['numero_cuenta'] ?? ''),
                     'saldo' => $cat === 'debito' ? $this->toFloat($item['saldo'] ?? null) : null,
@@ -214,7 +215,7 @@ class ConcentradosController extends Controller
             ];
         }
 
-        // Ordenar bancos por código Excel (002, 012, 014, ..., 072, ..., 729) y sus sub-columnas en orden natural
+        // Ordenar bancos por código Excel (002, 012, 014, ..., 072, ..., 729)
         uasort($groupsMap, static function (array $a, array $b): int {
             $cmp = strcmp($a['code'], $b['code']);
             return $cmp !== 0 ? $cmp : strcmp($a['banco'], $b['banco']);
@@ -432,103 +433,156 @@ class ConcentradosController extends Controller
         return round((float) $value, 2);
     }
 
-    private function normalizeMatrixSubcolumn(string $producto, string $cat): string
+    /**
+     * Inicializa las sub-columnas base idénticas a 000 Bancos.xlsx para cada banco activo.
+     *
+     * @return array{code: string, banco: string, columns: array<string, array<string, mixed>>}
+     */
+    private function initBankMatrixGroup(string $code, string $bankName): array
     {
-        $p = mb_strtolower(trim($producto));
+        $templates = [
+            'BANAMEX' => [
+                ['Em1', 'debito', 'empresarial', 10],
+                ['No1', 'debito', 'nomina', 30],
+                ['No2', 'debito', 'nomina', 31],
+            ],
+            'BBVA MEXICO' => [
+                ['Em1', 'debito', 'empresarial', 10],
+                ['Em2', 'debito', 'empresarial', 11],
+                ['No1', 'debito', 'nomina', 30],
+                ['No2', 'debito', 'nomina', 31],
+            ],
+            'SANTANDER' => [
+                ['Em1', 'debito', 'empresarial', 10],
+                ['CD', 'debito', 'digital', 25],
+                ['No1', 'debito', 'nomina', 30],
+                ['No2', 'debito', 'nomina', 31],
+                ['NABE', 'debito', 'nomina', 40],
+            ],
+            'BANORTE' => [
+                ['Em1', 'debito', 'empresarial', 10],
+                ['Inversión Negocios', 'debito', 'empresarial', 15],
+                ['Enlace Personal', 'debito', 'nomina', 20],
+                ['Inversión Enlace Personal', 'debito', 'inversion', 21],
+                ['Nomina 1', 'debito', 'nomina', 30],
+                ['Nomina 2', 'debito', 'nomina', 31],
+                ['Nomina 3', 'debito', 'nomina', 32],
+                ['Nomina 4', 'debito', 'nomina', 33],
+            ],
+            'AZTECA' => [
+                ['Em1', 'debito', 'empresarial', 10],
+                ['Guardadito', 'debito', 'nomina', 28],
+                ['Nomina', 'debito', 'nomina', 30],
+            ],
+            'BANCOPPEL' => [
+                ['Em1', 'debito', 'empresarial', 10],
+                ['No1', 'debito', 'nomina', 30],
+                ['Efectiva Digital 1', 'debito', 'digital', 35],
+                ['Efectiva Digital 2', 'debito', 'digital', 36],
+            ],
+        ];
 
-        if ($cat === 'debito') {
-            if (str_contains($p, 'empresarial 2')) {
-                return 'Cuenta Empresarial 2';
-            }
-            if (str_contains($p, 'abierta en linea') || str_contains($p, 'abierta en línea')) {
-                return 'Nomina Linea Emp. (NABE)';
-            }
-            if (str_contains($p, 'empresarial')) {
-                return 'Cuenta Empresarial 1';
-            }
-            if (str_contains($p, 'inversión negocios') || str_contains($p, 'inversion negocios')) {
-                return 'Inversión Negocios';
-            }
-            if (str_contains($p, 'inversión enlace') || str_contains($p, 'inversion enlace')) {
-                return 'Inversión Enlace Personal';
-            }
-            if (str_contains($p, 'enlace personal')) {
-                return 'Enlace Personal';
-            }
-            if (str_contains($p, 'efectiva digital 2')) {
-                return 'Efectiva Digital 2';
-            }
-            if (str_contains($p, 'efectiva digital 1')) {
-                return 'Efectiva Digital 1';
-            }
-            if (str_contains($p, 'digital')) {
-                return 'Cuenta Digital (CD)';
-            }
-            if (str_contains($p, 'guardadito')) {
-                return 'Guardadito';
-            }
-            if (str_contains($p, 'scotia')) {
-                return 'Cuenta Scotia';
-            }
-            if (str_contains($p, 'nomina 4') || str_contains($p, 'nómina 4')) {
-                return 'Cuenta Nomina 4';
-            }
-            if (str_contains($p, 'nomina 3') || str_contains($p, 'nómina 3')) {
-                return 'Cuenta Nomina 3';
-            }
-            if (str_contains($p, 'nomina 2') || str_contains($p, 'nómina 2')) {
-                return 'Cuenta Nomina 2';
-            }
-            if (str_contains($p, 'nomina') || str_contains($p, 'nómina')) {
-                return 'Cuenta Nomina 1';
-            }
-            if (str_contains($p, 'debito') || str_contains($p, 'débito')) {
-                return 'Cuenta Debito';
-            }
+        $columns = [];
+        $baseCols = $templates[$bankName] ?? [
+            ['Em1', 'debito', 'empresarial', 10],
+            ['No1', 'debito', 'nomina', 30],
+            ['No2', 'debito', 'nomina', 31],
+        ];
+
+        foreach ($baseCols as [$label, $cat, $tipo, $order]) {
+            $colKey = $bankName . '||' . $label;
+            $columns[$colKey] = [
+                'key' => $colKey,
+                'label' => $label,
+                'categoria' => $cat,
+                'tipo' => $tipo,
+                'order' => $order,
+                'count' => 0,
+            ];
         }
 
-        if ($producto !== '') {
-            return $producto;
-        }
-
-        return match ($cat) {
-            'tdc' => 'Tarjeta de Credito',
-            'credito' => 'Credito',
-            'terminal' => 'Terminal Point',
-            default => 'Cuenta',
-        };
+        return [
+            'code' => $code,
+            'banco' => $bankName,
+            'columns' => $columns,
+        ];
     }
 
-    private function matrixColumnOrder(string $label, string $cat): int
+    /**
+     * Mapea cada producto del banco a la sub-columna exacta de 000 Bancos.xlsx y su tipo de filtro.
+     *
+     * @return array{label: string, tipo: string, order: int}
+     */
+    private function resolveExcelMatrixColumn(string $bankName, string $producto, string $cat): array
     {
         if ($cat === 'tdc') {
-            return 80;
+            return ['label' => 'TDC', 'tipo' => 'credito', 'order' => 80];
         }
         if ($cat === 'credito') {
-            return 90;
+            return ['label' => 'Crédito', 'tipo' => 'credito', 'order' => 90];
         }
         if ($cat === 'terminal') {
-            return 95;
+            return ['label' => 'Terminal MP', 'tipo' => 'terminal', 'order' => 95];
         }
 
-        return match ($label) {
-            'Cuenta Empresarial 1' => 10,
-            'Cuenta Empresarial 2' => 11,
-            'Inversión Negocios' => 15,
-            'Enlace Personal' => 20,
-            'Inversión Enlace Personal' => 21,
-            'Cuenta Digital (CD)' => 25,
-            'Efectiva Digital 1' => 26,
-            'Efectiva Digital 2' => 27,
-            'Guardadito' => 28,
-            'Cuenta Scotia' => 29,
-            'Cuenta Nomina 1' => 30,
-            'Cuenta Nomina 2' => 31,
-            'Cuenta Nomina 3' => 32,
-            'Cuenta Nomina 4' => 33,
-            'Nomina Linea Emp. (NABE)' => 40,
-            'Cuenta Debito' => 45,
-            default => 50,
-        };
+        $p = mb_strtolower(trim($producto));
+
+        if (str_contains($p, 'abierta en linea') || str_contains($p, 'abierta en línea')) {
+            return ['label' => 'NABE', 'tipo' => 'nomina', 'order' => 40];
+        }
+        if (str_contains($p, 'empresarial 2')) {
+            return ['label' => 'Em2', 'tipo' => 'empresarial', 'order' => 11];
+        }
+        if (str_contains($p, 'empresarial')) {
+            return ['label' => 'Em1', 'tipo' => 'empresarial', 'order' => 10];
+        }
+        if (str_contains($p, 'inversión negocios') || str_contains($p, 'inversion negocios')) {
+            return ['label' => 'Inversión Negocios', 'tipo' => 'empresarial', 'order' => 15];
+        }
+        if (str_contains($p, 'inversión enlace') || str_contains($p, 'inversion enlace')) {
+            return ['label' => 'Inversión Enlace Personal', 'tipo' => 'inversion', 'order' => 21];
+        }
+        if (str_contains($p, 'enlace personal')) {
+            return ['label' => 'Enlace Personal', 'tipo' => 'nomina', 'order' => 20];
+        }
+        if (str_contains($p, 'efectiva digital 2')) {
+            return ['label' => 'Efectiva Digital 2', 'tipo' => 'digital', 'order' => 36];
+        }
+        if (str_contains($p, 'efectiva digital 1')) {
+            return ['label' => 'Efectiva Digital 1', 'tipo' => 'digital', 'order' => 35];
+        }
+        if (str_contains($p, 'digital')) {
+            return ['label' => 'CD', 'tipo' => 'digital', 'order' => 25];
+        }
+        if (str_contains($p, 'guardadito')) {
+            return ['label' => 'Guardadito', 'tipo' => 'nomina', 'order' => 28];
+        }
+        if (str_contains($p, 'scotia')) {
+            return ['label' => 'Cuenta Scotia', 'tipo' => 'nomina', 'order' => 34];
+        }
+
+        // Banorte usa "Nomina 1..4", Azteca usa "Nomina", los demás bancos usan "No1 / No2" igual a 000 Bancos.xlsx
+        if ($bankName === 'BANORTE') {
+            if (str_contains($p, 'nomina 4') || str_contains($p, 'nómina 4')) {
+                return ['label' => 'Nomina 4', 'tipo' => 'nomina', 'order' => 33];
+            }
+            if (str_contains($p, 'nomina 3') || str_contains($p, 'nómina 3')) {
+                return ['label' => 'Nomina 3', 'tipo' => 'nomina', 'order' => 32];
+            }
+            if (str_contains($p, 'nomina 2') || str_contains($p, 'nómina 2')) {
+                return ['label' => 'Nomina 2', 'tipo' => 'nomina', 'order' => 31];
+            }
+            return ['label' => 'Nomina 1', 'tipo' => 'nomina', 'order' => 30];
+        }
+
+        if ($bankName === 'AZTECA') {
+            return ['label' => 'Nomina', 'tipo' => 'nomina', 'order' => 30];
+        }
+
+        if (str_contains($p, 'nomina 2') || str_contains($p, 'nómina 2')) {
+            return ['label' => 'No2', 'tipo' => 'nomina', 'order' => 31];
+        }
+
+        return ['label' => 'No1', 'tipo' => 'nomina', 'order' => 30];
     }
 }
