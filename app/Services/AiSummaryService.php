@@ -31,7 +31,7 @@ class AiSummaryService
 
         // 2. Configuration for Groq
         $apiKey = config('services.groq.key');
-        $model = config('services.groq.model', 'llama-3.3-70b-versatile');
+        $model = config('services.groq.model', 'openai/gpt-oss-120b');
         $apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
 
         if (empty($apiKey)) {
@@ -193,7 +193,7 @@ class AiSummaryService
 
         // 4. Llamada a Groq Cloud para redactar el resumen ejecutivo accionable
         $apiKey = config('services.groq.key');
-        $model = config('services.groq.model', 'llama-3.3-70b-versatile');
+        $model = config('services.groq.model', 'openai/gpt-oss-120b');
         $apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
 
         $aiSummary = null;
@@ -253,7 +253,8 @@ class AiSummaryService
 
                 $content = $response->json('choices.0.message.content');
                 if (is_string($content) && trim($content) !== '') {
-                    $aiSummary = trim($content);
+                    $clean = trim((string) preg_replace('/<think>.*?<\/think>/s', '', $content));
+                    $aiSummary = $clean !== '' ? $clean : trim($content);
                     $aiUsed = true;
                 } else {
                     $aiError = 'Groq devolvió una respuesta vacía.';
