@@ -748,36 +748,106 @@ const handleDeleteDoc = (doc) => {
                             </Link>
                         </div>
                         <div v-if="client.bancos && client.bancos.length > 0" class="space-y-3">
-                            <div v-for="(b, idx) in client.bancos" :key="idx" class="rounded-xl border border-gray-100 bg-gray-50/75 p-3.5 space-y-1.5">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-gray-900 uppercase">{{ b.banco || 'BANCO NO ESPECIFICADO' }}</span>
-                                    <span class="text-[10px] bg-blue-50 text-[#465FFF] font-semibold px-2 py-0.5 rounded-full">Cuenta {{ idx + 1 }}</span>
+                            <div v-for="(b, idx) in client.bancos" :key="idx" class="rounded-xl border border-gray-100 bg-gray-50/75 p-3.5 space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                    <div>
+                                        <span class="text-xs font-bold text-gray-900 uppercase">{{ b.banco || 'BANCO NO ESPECIFICADO' }}</span>
+                                        <span v-if="b.producto" class="block text-[11px] font-medium text-gray-600">{{ b.producto }}</span>
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <span v-if="b.abierta" class="text-[10px] bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded-full">Abierta</span>
+                                        <span class="text-[10px] bg-blue-50 text-[#465FFF] font-semibold px-2 py-0.5 rounded-full uppercase">
+                                            {{ b.categoria || (b.tiene_tdc ? 'tdc' : 'debito') }}
+                                        </span>
+                                    </div>
                                 </div>
-                                <div v-if="b.cuenta_clabe" class="text-xs text-gray-600">
-                                    <span class="font-medium text-gray-400 block mb-0.5">CLABE:</span>
-                                    <span class="font-mono bg-white px-2 py-1 rounded border border-gray-200 inline-block">{{ b.cuenta_clabe }}</span>
+
+                                <div class="grid grid-cols-1 gap-1.5 text-xs text-gray-600">
+                                    <div v-if="b.cuenta_clabe">
+                                        <span class="font-medium text-gray-400">CLABE: </span>
+                                        <span class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">{{ b.cuenta_clabe }}</span>
+                                    </div>
+                                    <div v-if="b.numero_cuenta && b.numero_cuenta !== b.cuenta_clabe">
+                                        <span class="font-medium text-gray-400">Cuenta: </span>
+                                        <span class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">{{ b.numero_cuenta }}</span>
+                                    </div>
+                                    <div v-if="b.saldo !== null && b.saldo !== undefined && b.saldo !== ''" class="bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                                        <span class="text-[11px] font-medium text-emerald-800">Saldo Disponible</span>
+                                        <span class="font-mono font-bold text-emerald-900">${{ Number(b.saldo).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
+                                    </div>
+                                    <div v-if="b.usuario || b.password" class="flex flex-wrap gap-2 pt-0.5">
+                                        <span v-if="b.usuario" class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">Usr: {{ b.usuario }}</span>
+                                        <span v-if="b.password" class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">Pass: {{ b.password }}</span>
+                                        <span v-if="b.nip_app" class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">NIP: {{ b.nip_app }}</span>
+                                        <span v-if="b.token_app" class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">Token: {{ b.token_app }}</span>
+                                    </div>
                                 </div>
-                                <div v-if="b.usuario" class="text-xs text-gray-600">
-                                    <span class="font-medium text-gray-400 block mb-0.5">Usuario App:</span>
-                                    <span class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 inline-block text-[11px]">{{ b.usuario }}</span>
-                                </div>
-                                <div v-if="b.password" class="text-xs text-gray-600">
-                                    <span class="font-medium text-gray-400 block mb-0.5">Contraseña App:</span>
-                                    <span class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 inline-block text-[11px]">{{ b.password }}</span>
-                                </div>
-                                <div v-if="b.tiene_tdc" class="mt-2 pt-2 border-t border-gray-200/60">
-                                    <span class="text-[11px] font-bold text-gray-700 block mb-1">Tarjeta de Crédito:</span>
-                                    <div class="grid grid-cols-2 gap-2 text-xs">
+
+                                <div v-if="b.tiene_tdc || b.categoria === 'tdc' || b.categoria === 'credito'" class="pt-2 border-t border-gray-200/60 space-y-2">
+                                    <div v-if="b.limite !== null || b.disponible !== null || b.adeudo_pago !== null || b.pago_minimo !== null" class="grid grid-cols-2 gap-1.5 text-[11px]">
+                                        <div v-if="b.limite !== null && b.limite !== undefined" class="bg-white p-1.5 rounded border border-gray-200">
+                                            <span class="text-gray-400 block">Límite</span>
+                                            <span class="font-mono font-semibold text-gray-800">${{ Number(b.limite).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
+                                        </div>
+                                        <div v-if="b.disponible !== null && b.disponible !== undefined" class="bg-white p-1.5 rounded border border-gray-200">
+                                            <span class="text-gray-400 block">Disponible</span>
+                                            <span class="font-mono font-semibold text-emerald-700">${{ Number(b.disponible).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
+                                        </div>
+                                        <div v-if="b.adeudo_pago !== null && b.adeudo_pago !== undefined" class="bg-red-50/70 p-1.5 rounded border border-red-200/70">
+                                            <span class="text-red-700 block">Adeudo / Pago</span>
+                                            <span class="font-mono font-bold text-red-900">${{ Number(b.adeudo_pago).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
+                                        </div>
+                                        <div v-if="b.pago_minimo !== null && b.pago_minimo !== undefined" class="bg-white p-1.5 rounded border border-gray-200">
+                                            <span class="text-gray-400 block">Mínimo</span>
+                                            <span class="font-mono font-semibold text-gray-800">${{ Number(b.pago_minimo).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
+                                        </div>
+                                    </div>
+                                    <div v-if="b.fecha_corte || b.fecha_pago" class="grid grid-cols-2 gap-2 text-xs">
                                         <div class="bg-amber-50 p-2 rounded-lg border border-amber-200/60">
-                                            <span class="text-[10px] text-amber-700 font-medium block">Fecha de Corte:</span>
-                                            <span class="font-bold text-amber-900">Día {{ b.fecha_corte || 'N/A' }}</span>
+                                            <span class="text-[10px] text-amber-700 font-medium block">Corte:</span>
+                                            <span class="font-bold text-amber-900">{{ b.fecha_corte_exacta || ('Día ' + (b.fecha_corte || 'N/A')) }}</span>
                                         </div>
                                         <div class="bg-red-50 p-2 rounded-lg border border-red-200/60">
-                                            <span class="text-[10px] text-red-700 font-medium block">Fecha de Pago:</span>
-                                            <span class="font-bold text-red-900">Día {{ b.fecha_pago || 'N/A' }}</span>
+                                            <span class="text-[10px] text-red-700 font-medium block">Pago:</span>
+                                            <span class="font-bold text-red-900">{{ b.fecha_pago_exacta || ('Día ' + (b.fecha_pago || 'N/A')) }}</span>
                                         </div>
                                     </div>
                                 </div>
+
+                                <details v-if="b.tarjeta_fisica || b.tarjeta_digital || b.banca_linea || b.cliente_banco || b.sucursal || b.observaciones" class="pt-1.5 border-t border-gray-200/60">
+                                    <summary class="cursor-pointer text-[11px] font-semibold text-[#465FFF] select-none">
+                                        Ver tarjetas y detalles
+                                    </summary>
+                                    <div class="mt-2 space-y-1.5 text-[11px] text-gray-600">
+                                        <div v-if="b.cliente_banco || b.sucursal || b.fecha_apertura" class="flex flex-wrap gap-2">
+                                            <span v-if="b.cliente_banco">Cliente: <strong class="font-mono">{{ b.cliente_banco }}</strong></span>
+                                            <span v-if="b.sucursal">Suc: <strong class="font-mono">{{ b.sucursal }}</strong></span>
+                                            <span v-if="b.fecha_apertura">Apertura: <strong>{{ b.fecha_apertura }}</strong></span>
+                                        </div>
+                                        <div v-if="b.tarjeta_fisica" class="bg-white p-2 rounded border border-gray-200 font-mono">
+                                            <span class="font-sans font-semibold text-gray-500 block mb-0.5">Tarjeta Física:</span>
+                                            <div>{{ b.tarjeta_fisica.numero || '-' }}</div>
+                                            <div class="text-[10px] text-gray-500">
+                                                Vig: {{ b.tarjeta_fisica.vigencia || '-' }} | CVV: {{ b.tarjeta_fisica.cvv || '-' }} | NIP: {{ b.tarjeta_fisica.nip || '-' }}
+                                            </div>
+                                        </div>
+                                        <div v-if="b.tarjeta_digital" class="bg-white p-2 rounded border border-gray-200 font-mono">
+                                            <span class="font-sans font-semibold text-gray-500 block mb-0.5">Tarjeta Digital:</span>
+                                            <div>{{ b.tarjeta_digital.numero || '-' }}</div>
+                                            <div class="text-[10px] text-gray-500">
+                                                Vig: {{ b.tarjeta_digital.vigencia || '-' }} | CVV: {{ b.tarjeta_digital.cvv || '-' }} | NIP: {{ b.tarjeta_digital.nip || '-' }}
+                                            </div>
+                                        </div>
+                                        <div v-if="b.banca_linea && Object.keys(b.banca_linea).length > 0" class="bg-white p-2 rounded border border-gray-200">
+                                            <span class="font-semibold text-gray-500 block mb-0.5">Banca en Línea:</span>
+                                            <div v-for="(val, key) in b.banca_linea" :key="key" class="flex justify-between gap-2 text-[10px]">
+                                                <span class="text-gray-400 capitalize">{{ String(key).replace(/_/g, ' ') }}:</span>
+                                                <span class="font-mono text-gray-800">{{ val }}</span>
+                                            </div>
+                                        </div>
+                                        <div v-if="b.observaciones" class="text-gray-500 italic">{{ b.observaciones }}</div>
+                                    </div>
+                                </details>
                             </div>
                         </div>
                         <p v-else class="text-xs text-gray-400 italic">No hay cuentas bancarias registradas.</p>

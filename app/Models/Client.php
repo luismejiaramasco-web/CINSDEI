@@ -72,4 +72,12 @@ class Client extends Model
     {
         return $this->hasMany(ClientDocument::class)->orderBy('year', 'desc')->orderBy('month', 'desc')->latest();
     }
+
+    /**
+     * Relación: Terminales Point de Mercado Pago asociadas al afiliado.
+     */
+    public function mpTerminals()
+    {
+        return $this->hasMany(MpTerminal::class);
+    }
 }

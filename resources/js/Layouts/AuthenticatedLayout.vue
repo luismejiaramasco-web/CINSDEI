@@ -40,6 +40,37 @@ const navigation = [
     },
 ];
 
+const concentradosNavigation = [
+    {
+        name: 'Saldos',
+        href: route('concentrados.saldos'),
+        current: route().current('concentrados.saldos'),
+        iconPath: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
+        isStroke: true
+    },
+    {
+        name: 'Matriz de Bancos',
+        href: route('concentrados.bancos'),
+        current: route().current('concentrados.bancos'),
+        iconPath: 'M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3',
+        isStroke: true
+    },
+    {
+        name: 'Cortes y Pagos',
+        href: route('concentrados.cortes-pagos'),
+        current: route().current('concentrados.cortes-pagos'),
+        iconPath: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z',
+        isStroke: true
+    },
+    {
+        name: 'Terminales MP',
+        href: route('concentrados.terminales'),
+        current: route().current('concentrados.terminales'),
+        iconPath: 'M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z',
+        isStroke: true
+    },
+];
+
 const adminNavigation = [
     { 
         name: 'Usuarios', 
@@ -168,6 +199,42 @@ const subscribeToPush = async () => {
                                     stroke-linejoin="round"
                                 >
                                     <path :d="item.iconPath" fill-rule="evenodd" clip-rule="evenodd" />
+                                </svg>
+                                <span v-if="isSidebarOpen || isMobileSidebarOpen" class="text-sm font-medium">
+                                    {{ item.name }}
+                                </span>
+                            </Link>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Concentrados -->
+                <div>
+                    <h3 v-if="isSidebarOpen || isMobileSidebarOpen" class="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
+                        Concentrados
+                    </h3>
+                    <ul class="flex flex-col gap-1">
+                        <li v-for="item in concentradosNavigation" :key="item.name">
+                            <Link 
+                                :href="item.href"
+                                @click="isMobileSidebarOpen = false"
+                                class="menu-item group"
+                                :class="item.current ? 'menu-item-active' : 'menu-item-inactive'"
+                                :title="!isSidebarOpen ? item.name : ''"
+                            >
+                                <svg 
+                                    class="size-6 shrink-0" 
+                                    :class="item.current ? 'menu-item-icon-active' : 'menu-item-icon-inactive'"
+                                    width="24" 
+                                    height="24" 
+                                    viewBox="0 0 24 24" 
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.5"
+                                    stroke-linecap="round" 
+                                    stroke-linejoin="round"
+                                >
+                                    <path :d="item.iconPath" />
                                 </svg>
                                 <span v-if="isSidebarOpen || isMobileSidebarOpen" class="text-sm font-medium">
                                     {{ item.name }}

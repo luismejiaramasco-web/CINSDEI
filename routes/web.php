@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ClientController; 
 use App\Http\Controllers\CompanyController;
+use App\Http\Controllers\ConcentradosController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\UserController;
 use App\Models\CodigoPostal;
@@ -49,6 +50,15 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/clients/{client}/summary', [ClientController::class, 'generateSummary'])
         ->name('clients.summary.generate');
+
+    // === CONCENTRADOS FINANCIEROS Y TERMINALES ===
+    Route::get('/concentrados/saldos', [ConcentradosController::class, 'saldos'])->name('concentrados.saldos');
+    Route::get('/concentrados/bancos', [ConcentradosController::class, 'bancos'])->name('concentrados.bancos');
+    Route::get('/concentrados/cortes-pagos', [ConcentradosController::class, 'cortesPagos'])->name('concentrados.cortes-pagos');
+    Route::get('/concentrados/terminales', [ConcentradosController::class, 'terminales'])->name('concentrados.terminales');
+    Route::post('/concentrados/terminales', [ConcentradosController::class, 'storeTerminal'])->name('concentrados.terminales.store');
+    Route::put('/concentrados/terminales/{terminal}', [ConcentradosController::class, 'updateTerminal'])->name('concentrados.terminales.update');
+    Route::delete('/concentrados/terminales/{terminal}', [ConcentradosController::class, 'destroyTerminal'])->name('concentrados.terminales.destroy');
 
     // === GESTIÓN DE EQUIPO ===
     Route::resource('users', UserController::class);
