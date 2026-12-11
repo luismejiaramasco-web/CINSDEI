@@ -3,7 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppModal from '@/Components/AppModal.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { ref, computed, watch } from 'vue';
 import debounce from 'lodash/debounce';
 
 const props = defineProps({
@@ -26,6 +26,16 @@ const applyFilters = () => {
         { preserveState: true, replace: true }
     );
 };
+
+const sortValue = computed({
+    get: () => `${sortField.value}:${sortDirection.value}`,
+    set: (val) => {
+        const [field, dir] = String(val).split(':');
+        sortField.value = field || 'clave';
+        sortDirection.value = dir === 'desc' ? 'desc' : 'asc';
+        applyFilters();
+    },
+});
 
 const toggleSort = (field) => {
     if (sortField.value === field) {
@@ -99,34 +109,28 @@ const pageUrl = (url) => {
                                     placeholder="Buscar por clave, nombre, RFC..." />
                             </div>
 
-                            <!-- Botones de ordenamiento (Clave / Nombre y Apellidos) -->
-                            <div class="flex items-center gap-1.5">
-                                <button
-                                    type="button"
-                                    @click="toggleSort('clave')"
-                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors"
-                                    :class="sortField === 'clave'
-                                        ? 'bg-[#ECF3FF] border-[#465FFF] text-[#465FFF]'
-                                        : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'"
+                            <!-- Selector de ordenamiento -->
+                            <div class="relative flex items-center sm:w-64">
+                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+                                    </svg>
+                                </div>
+                                <select
+                                    v-model="sortValue"
+                                    aria-label="Ordenar afiliados"
+                                    class="w-full appearance-none rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-9 text-sm text-gray-700 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-1 focus:ring-[#465FFF] transition-colors cursor-pointer"
                                 >
-                                    <span>Clave</span>
-                                    <span class="font-mono text-[11px]">
-                                        {{ sortField === 'clave' ? (sortDirection === 'asc' ? '0001->' : '<-0001') : '0001' }}
-                                    </span>
-                                </button>
-                                <button
-                                    type="button"
-                                    @click="toggleSort('razon_social')"
-                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border transition-colors"
-                                    :class="sortField === 'razon_social'
-                                        ? 'bg-[#ECF3FF] border-[#465FFF] text-[#465FFF]'
-                                        : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'"
-                                >
-                                    <span>Nombre / Apellidos</span>
-                                    <span class="font-mono text-[11px]">
-                                        {{ sortField === 'razon_social' ? (sortDirection === 'asc' ? 'A-Z' : 'Z-A') : 'A-Z' }}
-                                    </span>
-                                </button>
+                                    <option value="clave:asc">Clave: Ascendente (0001...)</option>
+                                    <option value="clave:desc">Clave: Descendente</option>
+                                    <option value="razon_social:asc">Nombre y Apellidos: A - Z</option>
+                                    <option value="razon_social:desc">Nombre y Apellidos: Z - A</option>
+                                </select>
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
+                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
                             </div>
                         </div>
                         
@@ -137,20 +141,35 @@ const pageUrl = (url) => {
 
                     <div class="hidden md:block overflow-x-auto">
                         <table class="w-full text-left whitespace-nowrap">
-                            <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
+                            <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium uppercase tracking-wider">
                                 <tr>
+                                    <th class="px-6 py-3.5 w-28">
+                                        <button
+                                            type="button"
+                                            @click="toggleSort('clave')"
+                                            class="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#465FFF] transition-colors"
+                                            :class="sortField === 'clave' ? 'text-[#465FFF]' : 'text-gray-500'"
+                                        >
+                                            <span>Clave</span>
+                                            <svg class="h-3.5 w-3.5 transition-transform" :class="sortField === 'clave' && sortDirection === 'desc' ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                                <path v-if="sortField === 'clave'" stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                                                <path v-else stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                                            </svg>
+                                        </button>
+                                    </th>
                                     <th class="px-6 py-3.5">
-                                        <div class="flex items-center gap-3">
-                                            <button type="button" @click="toggleSort('clave')" class="inline-flex items-center gap-1 font-semibold hover:text-[#465FFF]" :class="sortField === 'clave' ? 'text-[#465FFF]' : ''">
-                                                Clave
-                                                <span v-if="sortField === 'clave'">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
-                                            </button>
-                                            <span class="text-gray-300">/</span>
-                                            <button type="button" @click="toggleSort('razon_social')" class="inline-flex items-center gap-1 font-semibold hover:text-[#465FFF]" :class="sortField === 'razon_social' ? 'text-[#465FFF]' : ''">
-                                                Nombre / Razón Social
-                                                <span v-if="sortField === 'razon_social'">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
-                                            </button>
-                                        </div>
+                                        <button
+                                            type="button"
+                                            @click="toggleSort('razon_social')"
+                                            class="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#465FFF] transition-colors"
+                                            :class="sortField === 'razon_social' ? 'text-[#465FFF]' : 'text-gray-500'"
+                                        >
+                                            <span>Nombre / Razón Social</span>
+                                            <svg class="h-3.5 w-3.5 transition-transform" :class="sortField === 'razon_social' && sortDirection === 'desc' ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                                <path v-if="sortField === 'razon_social'" stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+                                                <path v-else stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                                            </svg>
+                                        </button>
                                     </th>
                                     <th class="px-6 py-3.5">RFC / Identificador</th>
                                     <th class="px-6 py-3.5 text-center">Tipo</th>
@@ -163,16 +182,17 @@ const pageUrl = (url) => {
                                     class="hover:bg-gray-50/60 transition-colors">
                                     
                                     <td class="px-6 py-4">
+                                        <span v-if="client.clave" class="inline-flex items-center px-2 py-0.5 text-xs font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200 rounded-md">
+                                            {{ client.clave }}
+                                        </span>
+                                        <span v-else class="text-xs text-gray-300">-</span>
+                                    </td>
+                                    <td class="px-6 py-4">
                                         <div class="flex flex-col">
-                                            <div class="flex items-center gap-2">
-                                                <span v-if="client.clave" class="px-1.5 py-0.5 text-[10px] font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200 rounded">
-                                                    {{ client.clave }}
-                                                </span>
-                                                <Link :href="route('clients.show', client.id)" 
-                                                    class="font-medium text-gray-800 hover:text-[#465FFF] transition-colors">
-                                                    {{ client.razon_social }}
-                                                </Link>
-                                            </div>
+                                            <Link :href="route('clients.show', client.id)" 
+                                                class="font-medium text-gray-800 hover:text-[#465FFF] transition-colors">
+                                                {{ client.razon_social }}
+                                            </Link>
                                             <span class="text-xs text-gray-500 mt-0.5">{{ client.regimen_fiscal || 'Sin régimen' }}</span>
                                         </div>
                                     </td>
@@ -206,7 +226,7 @@ const pageUrl = (url) => {
                                     </td>
                                 </tr>
                                 <tr v-if="clients.data.length === 0">
-                                    <td colspan="5" class="px-6 py-12 text-center text-gray-400 text-sm">No se encontraron afiliados registrados</td>
+                                    <td colspan="6" class="px-6 py-12 text-center text-gray-400 text-sm">No se encontraron afiliados registrados</td>
                                 </tr>
                             </tbody>
                         </table>
