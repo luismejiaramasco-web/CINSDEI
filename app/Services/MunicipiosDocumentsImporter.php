@@ -22,6 +22,15 @@ class MunicipiosDocumentsImporter
     ];
 
     /**
+     * Documentos con vigencia mensual/periódica que NO se duplican al resto del año.
+     */
+    public const EXCLUDED_ANNUAL_DUPLICATION_TYPES = [
+        'opinion_cumplimiento',
+        'comprobante_domicilio',
+        'constancia_fiscal',
+    ];
+
+    /**
      * Localiza MUNICPIOS.zip, MUNICIPIOS.zip o carpeta extraída en la raíz del proyecto.
      */
     public function resolveDefaultSource(): ?string
@@ -251,7 +260,7 @@ class MunicipiosDocumentsImporter
 
                 if ($existing) {
                     if ($existing->file_path && $existing->file_path !== $storagePath) {
-                        $disk->delete($existing->file_path);
+                        $existing->deleteFileIfUnreferenced();
                     }
                     $existing->update([
                         'user_id' => $user->id,
@@ -309,6 +318,89 @@ class MunicipiosDocumentsImporter
             'missing_clients' => $missingList,
             'unmapped' => $parsed['unmapped'],
             'source' => $sourcePath,
+        ];
+    }
+
+    /**
+     * Para todo afiliado con expediente completo (9/9) en algún mes de un año,
+     * duplica los 6 documentos fijos a los 12 meses de ese mismo año (omitiendo
+     * opinión de cumplimiento, comprobante de domicilio y constancia fiscal).
+     *
+     * @return array{clients_processed: int, documents_created: int}
+     */
+    public function duplicateCompleteExpedientesAcrossYear(?int $onlyClientId = null, ?int $onlyYear = null): array
+    {
+        $requiredTypes = array_keys(self::DOCUMENT_TITLES);
+        $requiredCount = count($requiredTypes);
+        $duplicableTypes = array_values(array_diff($requiredTypes, self::EXCLUDED_ANNUAL_DUPLICATION_TYPES));
+
+        $query = ClientDocument::query();
+        if ($onlyClientId !== null) {
+            $query->where('client_id', $onlyClientId);
+        }
+        if ($onlyYear !== null) {
+            $query->where('year', $onlyYear);
+        }
+
+        $grouped = [];
+        foreach ($query->get() as $doc) {
+            $grouped[(int) $doc->client_id][(int) $doc->year][(int) $doc->month][(string) $doc->document_type] = $doc;
+        }
+
+        $clientsProcessed = [];
+        $documentsCreated = 0;
+
+        foreach ($grouped as $clientId => $years) {
+            foreach ($years as $year => $months) {
+                $completeMonths = [];
+                foreach ($months as $month => $docsByType) {
+                    if (count(array_intersect($requiredTypes, array_keys($docsByType))) === $requiredCount) {
+                        $completeMonths[] = $month;
+                    }
+                }
+
+                if (empty($completeMonths)) {
+                    continue;
+                }
+
+                $sourceMonth = max($completeMonths);
+                $sourceDocs = $months[$sourceMonth];
+
+                foreach ($duplicableTypes as $type) {
+                    $source = $sourceDocs[$type] ?? null;
+                    if ($source === null) {
+                        continue;
+                    }
+
+                    for ($targetMonth = 1; $targetMonth <= 12; $targetMonth++) {
+                        if (isset($months[$targetMonth][$type])) {
+                            continue;
+                        }
+
+                        ClientDocument::create([
+                            'client_id' => $clientId,
+                            'user_id' => $source->user_id,
+                            'document_type' => $type,
+                            'title' => $source->title,
+                            'file_path' => $source->file_path,
+                            'file_name' => $source->file_name,
+                            'file_extension' => $source->file_extension,
+                            'file_size' => $source->file_size,
+                            'year' => $year,
+                            'month' => $targetMonth,
+                        ]);
+
+                        $months[$targetMonth][$type] = true;
+                        $clientsProcessed[$clientId] = true;
+                        $documentsCreated++;
+                    }
+                }
+            }
+        }
+
+        return [
+            'clients_processed' => count($clientsProcessed),
+            'documents_created' => $documentsCreated,
         ];
     }
 

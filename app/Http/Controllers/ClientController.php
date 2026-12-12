@@ -10,6 +10,7 @@ use App\Http\Requests\StoreClientRequest; // <--- Usamos el Request
 use App\Http\Requests\UpdateClientRequest; // <--- (Asumiendo que creas uno similar al Store)
 use App\Http\Requests\StoreCommentRequest; // <--- Usamos el Request
 use App\Services\AiSummaryService;         // <--- Usamos el Servicio
+use App\Services\MunicipiosDocumentsImporter;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
@@ -202,8 +203,8 @@ class ClientController extends Controller
             ->first();
 
         if ($existing) {
-            if ($existing->file_path) {
-                Storage::disk('public')->delete($existing->file_path);
+            if ($existing->file_path && $existing->file_path !== $path) {
+                $existing->deleteFileIfUnreferenced();
             }
             $existing->update([
                 'user_id' => Auth::id(),
@@ -227,6 +228,9 @@ class ClientController extends Controller
             ]);
         }
 
+        // Si el expediente quedó completo (9/9), duplicar documentos fijos a los 12 meses del año
+        (new MunicipiosDocumentsImporter())->duplicateCompleteExpedientesAcrossYear($client->id, $year);
+
         return redirect()->back();
     }
 
@@ -236,9 +240,7 @@ class ClientController extends Controller
             abort(404);
         }
 
-        if ($document->file_path) {
-            Storage::disk('public')->delete($document->file_path);
-        }
+        $document->deleteFileIfUnreferenced();
 
         $document->delete();
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class ClientDocument extends Model
 {
@@ -37,6 +38,24 @@ class ClientDocument extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Elimina el archivo físico solo si ningún otro registro de expediente lo referencia.
+     */
+    public function deleteFileIfUnreferenced(): void
+    {
+        if (!$this->file_path) {
+            return;
+        }
+
+        $stillUsed = static::where('file_path', $this->file_path)
+            ->where('id', '!=', $this->id)
+            ->exists();
+
+        if (!$stillUsed) {
+            Storage::disk('public')->delete($this->file_path);
+        }
     }
 }
 
