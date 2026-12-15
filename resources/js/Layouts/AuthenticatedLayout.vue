@@ -144,6 +144,14 @@ const adminNavigation = computed(() => {
     void page.url;
     return [
         { 
+            name: 'Reloj Checador', 
+            href: route('asistencias.index'), 
+            current: route().current('asistencias.*'), 
+            roles: ['administrador'],
+            iconPath: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
+            isStroke: true
+        },
+        { 
             name: 'Usuarios', 
             href: route('users.index'), 
             current: route().current('users.*'), 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ChecadorController;
 use App\Http\Controllers\ClientController; 
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\ConcentradosController;
@@ -28,6 +29,15 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 Route::post('/dashboard/affiliate-summary', [DashboardController::class, 'affiliateAiSummary'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard.affiliate-summary');
+
+// === RELOJ CHECADOR (MODO KIOSCO PARA TABLET) ===
+Route::get('/checador', [ChecadorController::class, 'kiosk'])->name('checador.kiosk');
+Route::post('/checador/lookup', [ChecadorController::class, 'lookupPin'])
+    ->middleware('throttle:30,1')
+    ->name('checador.lookup');
+Route::post('/checador/registrar', [ChecadorController::class, 'checkIn'])
+    ->middleware('throttle:30,1')
+    ->name('checador.checkin');
 
 Route::middleware('auth')->group(function () {
     
@@ -70,6 +80,14 @@ Route::middleware('auth')->group(function () {
 
     // === GESTIÓN DE EQUIPO ===
     Route::resource('users', UserController::class);
+
+    // === RELOJ CHECADOR (ADMINISTRACIÓN DE ASISTENCIAS Y PERSONAL) ===
+    Route::get('/asistencias', [ChecadorController::class, 'index'])->name('asistencias.index');
+    Route::get('/asistencias/export', [ChecadorController::class, 'exportCsv'])->name('asistencias.export');
+    Route::post('/asistencias/empleados', [ChecadorController::class, 'storeEmployee'])->name('asistencias.employees.store');
+    Route::put('/asistencias/empleados/{employee}', [ChecadorController::class, 'updateEmployee'])->name('asistencias.employees.update');
+    Route::delete('/asistencias/empleados/{employee}', [ChecadorController::class, 'destroyEmployee'])->name('asistencias.employees.destroy');
+    Route::delete('/asistencias/{attendance}', [ChecadorController::class, 'destroyAttendance'])->name('asistencias.destroy');
 
     // === AGENDA Y CALENDARIO ===
     Route::get('/agenda', [App\Http\Controllers\AgendaController::class, 'index'])->name('agenda.index');
