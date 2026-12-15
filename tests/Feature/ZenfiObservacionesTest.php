@@ -36,6 +36,25 @@ class ZenfiObservacionesTest extends TestCase
         $this->assertSame('experiencia', ZenfiImporter::classifyImageByText('Años de experiencia Impacto en tu calificación: MEDIO 4 Regular'));
         $this->assertSame('cuentas_activas', ZenfiImporter::classifyImageByText('Cuentas activas Impacto en tu calificación: BAJO 12 Excelente'));
         $this->assertSame('consultas_buro', ZenfiImporter::classifyImageByText('Consultas a Buró Impacto en tu calificación: BAJO 20 Mejorable'));
+
+        // Extracción determinista de métricas ignorando rangos fijos de Zenfi (456/760, 0-96%, 0-30%, 0-3)
+        $extracted = ZenfiImporter::extractMetricsFromOcr([
+            ['category' => 'calificacion', 'ocr_text' => 'Debes mejorar tu calificación crediticia Tu calificación: 501 456 760 Actualizar ahora'],
+            ['category' => 'puntualidad', 'ocr_text' => 'Puntualidad Impacto en tu calificación: ALTO 9% Mejorable 0 - 96% 97 - 98% 99% o más'],
+            ['category' => 'uso_creditos', 'ocr_text' => 'Uso de tus créditos Impacto en tu calificación: ALTO 591% Malo 0 - 30% 31 - 50% 51% o más'],
+            ['category' => 'experiencia', 'ocr_text' => 'Años de experiencia Impacto en tu calificación: MEDIO 4 Regular 0 - 3 4 - 7 8 o más'],
+            ['category' => 'cuentas_activas', 'ocr_text' => 'Cuentas activas Impacto en tu calificación: BAJO 13 Excelente'],
+            ['category' => 'consultas_buro', 'ocr_text' => 'Consultas a Buró Impacto en tu calificación: BAJO 6 Mejorable'],
+            ['category' => 'alertas', 'ocr_text' => 'Alertas No tienes alertas registradas'],
+        ]);
+
+        $this->assertSame(501, $extracted['puntos']);
+        $this->assertSame(9.0, $extracted['puntualidad']);
+        $this->assertSame(591.0, $extracted['uso_creditos']);
+        $this->assertSame(4, $extracted['anos_experiencia']);
+        $this->assertSame(13, $extracted['cuentas_activas']);
+        $this->assertSame(6, $extracted['consultas_buro']);
+        $this->assertSame(0, $extracted['alertas']);
     }
 
     public function test_bulk_upload_auto_classifies_and_analyzes_zenfi_images(): void

@@ -331,7 +331,7 @@ class AiSummaryService
      *
      * @return array<string, mixed>
      */
-    public function analyzeZenfiReport(ZenfiReport $report, bool $updateMetricsFromPhotos = false): array
+    public function analyzeZenfiReport(ZenfiReport $report, bool $updateMetricsFromPhotos = false, bool $forceRescanOcr = false): array
     {
         $apiKey = config('services.groq.key');
         $model = config('services.groq.model', 'openai/gpt-oss-120b');
@@ -358,8 +358,8 @@ class AiSummaryService
                 continue;
             }
             $existingOcr = trim((string) ($img['ocr_text'] ?? ''));
-            // Si ya hay OCR legible (>= 80 caracteres), reusar y reclasificar con las reglas actualizadas
-            if ($existingOcr !== '' && mb_strlen($existingOcr) >= 80) {
+            // Reusar OCR cacheado solo si no se pidió reescanear y es suficientemente largo
+            if (!$forceRescanOcr && $existingOcr !== '' && mb_strlen($existingOcr) >= 80) {
                 $ocrSource = $visionModel !== '' ? 'vision' : 'ocr';
                 $detectedByOcr = ZenfiImporter::classifyImageByText($existingOcr);
                 if ($detectedByOcr !== null && ($img['category'] ?? 'otra') !== $detectedByOcr) {
@@ -402,6 +402,25 @@ class AiSummaryService
         if ($imagesChanged) {
             $images = ZenfiImporter::sortImages($images);
             $report->images = $images;
+        }
+
+        // Extraer métricas exactas desde el OCR antes de armar el prompt para que Groq vea los números reales
+        $ocrMetrics = ZenfiImporter::extractMetricsFromOcr($images);
+        if ($updateMetricsFromPhotos && !empty($ocrMetrics)) {
+            if (isset($ocrMetrics['puntos'])) {
+                $report->puntos = (int) $ocrMetrics['puntos'];
+                $report->estatus_calificacion = ZenfiImporter::scoreLabel($report->puntos);
+            }
+            foreach (['cuentas_activas', 'consultas_buro', 'alertas', 'anos_experiencia'] as $intField) {
+                if (isset($ocrMetrics[$intField])) {
+                    $report->{$intField} = (int) $ocrMetrics[$intField];
+                }
+            }
+            foreach (['puntualidad', 'uso_creditos'] as $pctField) {
+                if (isset($ocrMetrics[$pctField])) {
+                    $report->{$pctField} = (float) $ocrMetrics[$pctField];
+                }
+            }
         }
 
         // 2. Construir contexto financiero + inventario detallado de cada fotografía
@@ -457,7 +476,7 @@ class AiSummaryService
             . "  \"recomendaciones\": [\"Acción concreta 1 para mejorar su puntaje o salud financiera\", \"Acción 2\", \"Acción 3\", \"Acción 4\"]\n"
             . "}\n\n"
             . "Reglas:\n"
-            . "- En metricas_detectadas llena solo los números que aparezcan explícitamente en el texto leído de las fotos (deja null los que no aparezcan).\n"
+            . "- En metricas_detectadas llena solo los números reales del afiliado (NUNCA tomes los extremos fijos de la escala de Zenfi: 456 ni 760 del velocímetro, ni 0 de '0-30%' o '0-96%' o '0-3 años').\n"
             . "- En imagenes_explicadas incluye una entrada por cada captura listada abajo con su categoria_clave exacta (si hay más de 15, agrupa solo las repetidas de la misma categoría indicando sus archivos).\n"
             . "- Referencias Zenfi: Puntualidad excelente >= 99%, Regular 97-98%, Mejorable <= 96%; Uso de créditos excelente 0-30%, Regular 31-50%, Malo >= 51%; Alertas > 0 requieren revisión por posibles cambios de domicilio/teléfono o robo de identidad; exceso de consultas a Buró baja el score.\n\n"
             . "Datos del afiliado:\n"
@@ -549,23 +568,23 @@ class AiSummaryService
                 }
             }
 
-            // Si se subió un lote nuevo de fotos y Groq detectó métricas explícitas en ellas, actualizarlas
+            // Si se subió un lote nuevo de fotos y Groq detectó métricas explícitas que el OCR determinista no cubrió, completarlas
             if ($updateMetricsFromPhotos && is_array($decoded['metricas_detectadas'] ?? null)) {
                 $m = $decoded['metricas_detectadas'];
-                if (isset($m['puntos']) && is_numeric($m['puntos'])) {
+                if (!isset($ocrMetrics['puntos']) && isset($m['puntos']) && is_numeric($m['puntos'])) {
                     $pts = (int) round((float) $m['puntos']);
-                    if ($pts >= 300 && $pts <= 900) {
+                    if ($pts >= 300 && $pts <= 850 && $pts !== 456 && $pts !== 760) {
                         $report->puntos = $pts;
                         $report->estatus_calificacion = ZenfiImporter::scoreLabel($pts);
                     }
                 }
                 foreach (['cuentas_activas', 'consultas_buro', 'alertas', 'anos_experiencia'] as $intField) {
-                    if (isset($m[$intField]) && is_numeric($m[$intField])) {
+                    if (!isset($ocrMetrics[$intField]) && isset($m[$intField]) && is_numeric($m[$intField])) {
                         $report->{$intField} = max(0, (int) round((float) $m[$intField]));
                     }
                 }
                 foreach (['puntualidad', 'uso_creditos'] as $pctField) {
-                    if (isset($m[$pctField]) && is_numeric($m[$pctField])) {
+                    if (!isset($ocrMetrics[$pctField]) && isset($m[$pctField]) && is_numeric($m[$pctField])) {
                         $report->{$pctField} = round(max(0, (float) $m[$pctField]), 2);
                     }
                 }
@@ -632,7 +651,7 @@ class AiSummaryService
 
     private function extractImageWithTesseract(string $binary, string $absPath): ?string
     {
-        // Si la captura es en modo oscuro (texto blanco sobre fondo oscuro), invertir a texto negro sobre blanco para mejorar OCR
+        // Si la captura es en modo oscuro, convertir usando max(R,G,B) invertido para que números neón (rojo/rosa/morado/blanco) queden negros nítidos sobre blanco
         $ocrTarget = $absPath;
         $tempInverted = $this->prepareOcrImageIfDarkMode($absPath);
         if ($tempInverted !== null) {
@@ -640,17 +659,22 @@ class AiSummaryService
         }
 
         try {
-            $cmd = escapeshellarg($binary) . ' ' . escapeshellarg($ocrTarget) . ' stdout -l spa+eng --psm 6 2>/dev/null';
-            $output = @shell_exec($cmd);
-            if (!is_string($output) || trim($output) === '') {
-                $cmdFallback = escapeshellarg($binary) . ' ' . escapeshellarg($ocrTarget) . ' stdout --psm 6 2>/dev/null';
-                $output = @shell_exec($cmdFallback);
+            // PSM 11 (texto disperso) captura los números grandes aislados de Zenfi (ej. 501, 9%, 591%, 4) que PSM 6 suele omitir
+            $cmdSparse = escapeshellarg($binary) . ' ' . escapeshellarg($ocrTarget) . ' stdout -l spa+eng --psm 11 2>/dev/null';
+            $outSparse = @shell_exec($cmdSparse);
+            if (!is_string($outSparse) || trim($outSparse) === '') {
+                $cmdFallback = escapeshellarg($binary) . ' ' . escapeshellarg($ocrTarget) . ' stdout --psm 11 2>/dev/null';
+                $outSparse = @shell_exec($cmdFallback);
             }
-            if (!is_string($output) || trim($output) === '') {
+            if (!is_string($outSparse) || trim($outSparse) === '') {
+                $cmdBlock = escapeshellarg($binary) . ' ' . escapeshellarg($ocrTarget) . ' stdout -l spa+eng --psm 6 2>/dev/null';
+                $outSparse = @shell_exec($cmdBlock);
+            }
+            if (!is_string($outSparse) || trim($outSparse) === '') {
                 return null;
             }
-            $clean = trim((string) preg_replace('/\s+/', ' ', $output));
-            return mb_substr($clean, 0, 700);
+            $clean = trim((string) preg_replace('/\s+/', ' ', $outSparse));
+            return mb_substr($clean, 0, 850);
         } finally {
             if ($tempInverted !== null) {
                 @unlink($tempInverted);
@@ -659,11 +683,13 @@ class AiSummaryService
     }
 
     /**
-     * Detecta si una captura está en modo oscuro y devuelve una copia temporal invertida (negro sobre blanco) para Tesseract.
+     * Detecta si una captura está en modo oscuro y genera una versión temporal de alto contraste
+     * usando max(R, G, B) invertido: así el texto blanco, rojo/rosa (9%, 591%) y morado (4) queda
+     * negro puro sobre fondo blanco puro para Tesseract.
      */
     private function prepareOcrImageIfDarkMode(string $absPath): ?string
     {
-        if (!function_exists('imagecreatefromstring') || !function_exists('imagefilter')) {
+        if (!function_exists('imagecreatefromstring')) {
             return null;
         }
 
@@ -677,6 +703,7 @@ class AiSummaryService
             return null;
         }
 
+        $out = null;
         try {
             $w = imagesx($im);
             $h = imagesy($im);
@@ -698,14 +725,31 @@ class AiSummaryService
                 }
             }
 
-            // Solo invertir si la captura es claramente oscura (< 115 de brillo promedio)
-            if ($samples === 0 || ($sum / $samples) >= 115.0) {
+            // Solo preprocesar si la captura es claramente oscura (< 120 de brillo promedio)
+            if ($samples === 0 || ($sum / $samples) >= 120.0) {
                 return null;
             }
 
-            imagefilter($im, IMG_FILTER_GRAYSCALE);
-            imagefilter($im, IMG_FILTER_NEGATE);
-            imagefilter($im, IMG_FILTER_CONTRAST, -15);
+            // Normalizar ancho a máx 720px para que el filtro pixel a pixel sea instantáneo y nítido
+            $targetW = $w > 720 ? 720 : $w;
+            $targetH = (int) round($h * ($targetW / $w));
+            $out = imagecreatetruecolor($targetW, $targetH);
+            imagecopyresampled($out, $im, 0, 0, 0, 0, $targetW, $targetH, $w, $h);
+
+            // Convertir con max(R, G, B) invertido: preserva rojo/rosa/morado neón como texto oscuro nítido
+            for ($y = 0; $y < $targetH; $y++) {
+                for ($x = 0; $x < $targetW; $x++) {
+                    $rgb = imagecolorat($out, $x, $y);
+                    $r = ($rgb >> 16) & 0xFF;
+                    $g = ($rgb >> 8) & 0xFF;
+                    $b = $rgb & 0xFF;
+                    $peak = max($r, $g, $b);
+                    // Fondo oscuro (< 95) -> blanco puro (255); texto brillante (>= 95) -> oscuro invertido
+                    $gray = $peak < 95 ? 255 : max(0, (int) round(255 - (($peak - 75) * 1.45)));
+                    $color = ($gray << 16) | ($gray << 8) | $gray;
+                    imagesetpixel($out, $x, $y, $color);
+                }
+            }
 
             $tmp = tempnam(sys_get_temp_dir(), 'zenfi_ocr_');
             if ($tmp === false) {
@@ -714,13 +758,13 @@ class AiSummaryService
             $pngPath = $tmp . '.png';
             @unlink($tmp);
 
-            if (!@imagepng($im, $pngPath)) {
+            if (!@imagepng($out, $pngPath)) {
                 return null;
             }
 
             return $pngPath;
         } finally {
-            unset($im);
+            unset($out, $im);
         }
     }
 

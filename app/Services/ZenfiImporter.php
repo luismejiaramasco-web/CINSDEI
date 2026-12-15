@@ -456,6 +456,96 @@ class ZenfiImporter
     }
 
     /**
+     * Extrae de forma determinista puntaje y métricas principales desde el OCR de las capturas
+     * clasificadas, ignorando los rangos fijos de las escalas de Zenfi (456/760, 0-30%, 0-96%, 0-3).
+     *
+     * @param list<array<string, mixed>> $images
+     * @return array<string, int|float>
+     */
+    public static function extractMetricsFromOcr(array $images): array
+    {
+        $metrics = [];
+
+        foreach ($images as $img) {
+            if (!is_array($img) || empty($img['ocr_text'])) {
+                continue;
+            }
+            $cat = (string) ($img['category'] ?? 'otra');
+            $raw = (string) $img['ocr_text'];
+            $norm = mb_strtolower($raw);
+            $norm = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $norm);
+
+            // Quitar los rangos fijos de referencia de Zenfi para no confundir "0 - 30%" o "0 - 3" con la cifra real
+            $noRanges = (string) preg_replace('/\b\d{1,3}\s*[-–]\s*\d{1,3}\s*%?/u', ' ', $norm);
+            $noRanges = (string) preg_replace('/\b(99|51)%\s*o\s*mas\b/u', ' ', $noRanges);
+            $noRanges = (string) preg_replace('/\b\d{1,2}\s*o\s*mas\b/u', ' ', $noRanges);
+
+            if ($cat === 'calificacion' && !isset($metrics['puntos'])) {
+                // Buscar puntaje de 3 dígitos (300..850) excluyendo los extremos fijos 456 y 760 del velocímetro
+                if (preg_match('/tu\s+calificacion\D{0,15}(\d{3})\b/u', $noRanges, $m)) {
+                    $p = (int) $m[1];
+                    if ($p >= 300 && $p <= 850 && $p !== 456 && $p !== 760) {
+                        $metrics['puntos'] = $p;
+                    }
+                }
+                if (!isset($metrics['puntos']) && preg_match_all('/\b(\d{3})\b/', $noRanges, $all)) {
+                    foreach ($all[1] as $cand) {
+                        $p = (int) $cand;
+                        if ($p >= 457 && $p <= 759) {
+                            $metrics['puntos'] = $p;
+                            break;
+                        }
+                    }
+                }
+            } elseif ($cat === 'puntualidad' && !isset($metrics['puntualidad'])) {
+                if (preg_match('/(\d{1,3}(?:\.\d+)?)\s*%\s*(?:mejorable|regular|excelente|malo|paga)/u', $noRanges, $m)) {
+                    $v = (float) $m[1];
+                    if ($v >= 0 && $v <= 100) {
+                        $metrics['puntualidad'] = round($v, 2);
+                    }
+                } elseif (preg_match('/\b(\d{1,3}(?:\.\d+)?)\s*%/u', mb_substr($noRanges, 0, 260), $m)) {
+                    $v = (float) $m[1];
+                    if ($v >= 0 && $v <= 100) {
+                        $metrics['puntualidad'] = round($v, 2);
+                    }
+                }
+            } elseif ($cat === 'uso_creditos' && !isset($metrics['uso_creditos'])) {
+                if (preg_match('/(\d{1,4}(?:\.\d+)?)\s*%\s*(?:excelente|regular|malo|mejorable)/u', $noRanges, $m)) {
+                    $metrics['uso_creditos'] = round((float) $m[1], 2);
+                } elseif (preg_match('/\b(\d{1,4}(?:\.\d+)?)\s*%/u', mb_substr($noRanges, 0, 260), $m)) {
+                    $metrics['uso_creditos'] = round((float) $m[1], 2);
+                }
+            } elseif ($cat === 'experiencia' && !isset($metrics['anos_experiencia'])) {
+                if (preg_match('/\b(\d{1,2})\s+(?:mejorable|regular|excelente|malo|anos?)\b/u', $noRanges, $m)) {
+                    $metrics['anos_experiencia'] = (int) $m[1];
+                } elseif (preg_match('/impacto\s+en\s+tu\s+calificacion\s*:?\s*(?:alto|medio|bajo)\D{0,25}\b(\d{1,2})\b/u', $noRanges, $m)) {
+                    $metrics['anos_experiencia'] = (int) $m[1];
+                }
+            } elseif ($cat === 'cuentas_activas' && !isset($metrics['cuentas_activas'])) {
+                if (preg_match('/\b(\d{1,3})\s+(?:excelente|regular|mejorable|malo)\b/u', $noRanges, $m)) {
+                    $metrics['cuentas_activas'] = (int) $m[1];
+                } elseif (preg_match('/tus\s+cuentas\s+activas\D{0,10}\b(\d{1,3})\b/u', $noRanges, $m)) {
+                    $metrics['cuentas_activas'] = (int) $m[1];
+                }
+            } elseif ($cat === 'consultas_buro' && !isset($metrics['consultas_buro'])) {
+                if (preg_match('/\b(\d{1,3})\s+(?:excelente|regular|mejorable|malo)\b/u', $noRanges, $m)) {
+                    $metrics['consultas_buro'] = (int) $m[1];
+                } elseif (preg_match('/consultas\s+realizadas\D{0,15}\b(\d{1,3})\b/u', $noRanges, $m)) {
+                    $metrics['consultas_buro'] = (int) $m[1];
+                }
+            } elseif ($cat === 'alertas' && !isset($metrics['alertas'])) {
+                if (str_contains($noRanges, 'no tienes alertas') || str_contains($noRanges, 'sin alertas')) {
+                    $metrics['alertas'] = 0;
+                } elseif (preg_match('/alertas\D{0,15}\b(\d{1,3})\b/u', mb_substr($noRanges, 0, 180), $m)) {
+                    $metrics['alertas'] = (int) $m[1];
+                }
+            }
+        }
+
+        return $metrics;
+    }
+
+    /**
      * Ordena una lista de capturas siguiendo el orden estándar de secciones de Zenfi.
      *
      * @param list<array<string, mixed>> $images
