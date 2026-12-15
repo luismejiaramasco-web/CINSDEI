@@ -344,20 +344,37 @@ class ZenfiImporter
 
     /**
      * Detecta la sección de Zenfi a partir del texto leído dentro de la captura (OCR / Vision).
-     * Revisa primero el encabezado superior para no confundir "Impacto en tu calificación: ALTO"
-     * (que aparece en todas las subpantallas) con la pantalla principal de Calificación General.
+     * 1) Primero detecta frases exclusivas de la portada principal de puntaje (ej. "calificación crediticia",
+     *    "¿De qué se compone tu calificación?", "Actualizar ahora"), porque esa portada muestra abajo tarjetas
+     *    que mencionan "Puntualidad" y "Uso de tus créditos".
+     * 2) Luego elimina "impacto en tu calificacion" (presente en todas las subpantallas) y revisa el encabezado.
      */
     public static function classifyImageByText(string $text): ?string
     {
         $low = mb_strtolower($text);
         $low = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $low);
 
-        // Quitar la frase fija presente en todas las subpantallas para que nunca dispare "calificacion"
+        // Quitar primero la frase fija presente en todas las subpantallas para que nunca dispare "calificacion"
         $cleaned = str_replace('impacto en tu calificacion', '', $low);
         $header = mb_substr($cleaned, 0, 220);
 
-        // 1. Subpantallas específicas por encabezado superior (prioridad máxima)
-        if (str_contains($header, 'puntualidad') && !str_contains($header, 'de que se compone')) {
+        // 1. Pantalla principal de Calificación General (frases exclusivas que NUNCA salen en subpantallas)
+        if (
+            str_contains($cleaned, 'calificacion crediticia')
+            || str_contains($cleaned, 'de que se compone tu calificacion')
+            || str_contains($cleaned, 'no tienes calificacion')
+            || str_contains($cleaned, 'actualizar ahora')
+            || str_contains($cleaned, 'tu calificacion:')
+            || str_contains($cleaned, 'tu calificacion ')
+            || str_contains($cleaned, 'debes mejorar tu calificacion')
+            || str_contains($cleaned, 'buena calificacion')
+            || str_contains($cleaned, 'excelente calificacion')
+        ) {
+            return 'calificacion';
+        }
+
+        // 2. Subpantallas específicas por encabezado superior
+        if (str_contains($header, 'puntualidad')) {
             return 'puntualidad';
         }
         if (str_contains($header, 'uso de tus creditos') || str_contains($header, 'uso de creditos') || str_contains($header, 'uso de credito')) {
@@ -372,19 +389,8 @@ class ZenfiImporter
         if (str_contains($header, 'cuentas activas')) {
             return 'cuentas_activas';
         }
-        if (str_contains($header, 'alertas') && !str_contains($header, 'calificacion crediticia') && !str_contains($header, 'de que se compone')) {
+        if (str_contains($header, 'alertas')) {
             return 'alertas';
-        }
-
-        // 2. Pantalla principal de Calificación General (frases exclusivas de la portada de Zenfi)
-        if (
-            str_contains($cleaned, 'calificacion crediticia')
-            || str_contains($cleaned, 'de que se compone tu calificacion')
-            || str_contains($cleaned, 'no tienes calificacion')
-            || str_contains($cleaned, 'actualizar ahora')
-            || str_contains($header, 'tu calificacion')
-        ) {
-            return 'calificacion';
         }
 
         // 3. Coincidencia por cuerpo completo si el encabezado vino recortado por OCR

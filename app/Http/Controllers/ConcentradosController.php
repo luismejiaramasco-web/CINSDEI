@@ -628,7 +628,8 @@ class ConcentradosController extends Controller
     public function analyzeZenfi(ZenfiReport $report, AiSummaryService $aiService): JsonResponse
     {
         @set_time_limit(120);
-        $result = $aiService->analyzeZenfiReport($report);
+        // Si el afiliado todavía no tiene puntaje/métricas o se reanaliza, sincronizar métricas detectadas en las fotos
+        $result = $aiService->analyzeZenfiReport($report, true);
 
         if (empty($result['ok'])) {
             return response()->json([

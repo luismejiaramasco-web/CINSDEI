@@ -28,8 +28,8 @@ class ZenfiObservacionesTest extends TestCase
         $this->assertSame('consultas_buro', ZenfiImporter::classifyImage('0027 Consultas de buro.jpeg'));
         $this->assertSame('detalle_otorgante', ZenfiImporter::classifyImage('FINANCIERA/0003.jpeg'));
 
-        // Clasificación automática por contenido OCR de Zenfi (incluyendo la frase fija "Impacto en tu calificación" de las subpantallas)
-        $this->assertSame('calificacion', ZenfiImporter::classifyImageByText('Debes mejorar tu calificación crediticia 501 Actualizar ahora ¿De qué se compone tu calificación? Alertas Puntualidad'));
+        // Clasificación automática por contenido OCR de Zenfi (portada con tarjetas abajo + subpantallas con "Impacto en tu calificación")
+        $this->assertSame('calificacion', ZenfiImporter::classifyImageByText('Debes mejorar tu calificación crediticia 501 Actualizar ahora ¿De qué se compone tu calificación? Puntualidad 9% Uso de tus créditos 591%'));
         $this->assertSame('alertas', ZenfiImporter::classifyImageByText('Alertas 3 pueden indicar un robo de identidad Se registró un nuevo teléfono'));
         $this->assertSame('puntualidad', ZenfiImporter::classifyImageByText('Puntualidad Impacto en tu calificación: ALTO 91% Mejorable Es el % de pagos que has realizado a tiempo'));
         $this->assertSame('uso_creditos', ZenfiImporter::classifyImageByText('Uso de tus créditos Impacto en tu calificación: ALTO 591% Malo Es el % del saldo utilizado en tus tarjetas'));
