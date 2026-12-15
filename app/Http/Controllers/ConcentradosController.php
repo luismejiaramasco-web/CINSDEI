@@ -4,6 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Client;
 use App\Models\MpTerminal;
+use App\Models\ZenfiReport;
+use App\Services\AiSummaryService;
+use App\Services\ZenfiImporter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -584,5 +588,103 @@ class ConcentradosController extends Controller
         }
 
         return ['label' => 'No1', 'tipo' => 'nomina', 'order' => 30];
+    }
+
+    /**
+     * Reporte Especial: Observaciones Financieras (Concentrado ZENFIS + Galería + Diagnóstico IA).
+     */
+    public function observacionesFinancieras(): Response
+    {
+        $reports = ZenfiReport::orderBy('clave')
+            ->get()
+            ->map(static fn (ZenfiReport $r): array => [
+                'id' => $r->id,
+                'client_id' => $r->client_id,
+                'clave' => $r->clave,
+                'nombre_completo' => $r->nombre_completo,
+                'fecha_consulta' => $r->fecha_consulta ? $r->fecha_consulta->format('Y-m-d') : null,
+                'puntos' => $r->puntos,
+                'estatus_calificacion' => $r->estatus_calificacion,
+                'cuentas_activas' => $r->cuentas_activas,
+                'consultas_buro' => $r->consultas_buro,
+                'alertas' => $r->alertas,
+                'puntualidad' => $r->puntualidad,
+                'uso_creditos' => $r->uso_creditos,
+                'anos_experiencia' => $r->anos_experiencia,
+                'detalle_cuentas' => $r->detalle_cuentas ?? [],
+                'images' => $r->images ?? [],
+                'ai_analysis' => $r->ai_analysis,
+                'ai_generated_at' => $r->ai_generated_at ? $r->ai_generated_at->toIso8601String() : null,
+            ])
+            ->values();
+
+        return Inertia::render('Concentrados/ObservacionesFinancieras', [
+            'reports' => $reports,
+            'imageCategories' => ZenfiImporter::IMAGE_CATEGORIES,
+        ]);
+    }
+
+    public function analyzeZenfi(ZenfiReport $report, AiSummaryService $aiService): JsonResponse
+    {
+        $result = $aiService->analyzeZenfiReport($report);
+
+        if (empty($result['ok'])) {
+            return response()->json([
+                'message' => $result['error'] ?? 'No se pudo generar el análisis con IA.',
+            ], 422);
+        }
+
+        return response()->json($result);
+    }
+
+    public function updateZenfi(Request $request, ZenfiReport $report): RedirectResponse
+    {
+        $validated = $request->validate([
+            'fecha_consulta' => 'nullable|date',
+            'puntos' => 'nullable|integer|min:300|max:900',
+            'estatus_calificacion' => 'nullable|string|max:255',
+            'cuentas_activas' => 'nullable|integer|min:0|max:999',
+            'consultas_buro' => 'nullable|integer|min:0|max:999',
+            'alertas' => 'nullable|integer|min:0|max:999',
+            'puntualidad' => 'nullable|numeric|min:0|max:100',
+            'uso_creditos' => 'nullable|numeric|min:0|max:999',
+            'anos_experiencia' => 'nullable|integer|min:0|max:99',
+        ]);
+
+        if (isset($validated['puntos']) && $validated['puntos'] !== null && empty($validated['estatus_calificacion'])) {
+            $validated['estatus_calificacion'] = ZenfiImporter::scoreLabel((int) $validated['puntos']);
+        }
+
+        $report->update($validated);
+
+        return redirect()->back();
+    }
+
+    public function uploadZenfiImage(Request $request, ZenfiReport $report): RedirectResponse
+    {
+        $validated = $request->validate([
+            'category' => 'required|string|in:' . implode(',', array_keys(ZenfiImporter::IMAGE_CATEGORIES)),
+            'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:10240',
+        ]);
+
+        $file = $request->file('image');
+        $path = $file->store("zenfi/{$report->clave}", 'public');
+        $category = $validated['category'];
+
+        $images = is_array($report->images) ? $report->images : [];
+        $images[] = [
+            'path' => $path,
+            'file_name' => $file->getClientOriginalName(),
+            'rel_path' => $file->getClientOriginalName(),
+            'category' => $category,
+            'label' => ZenfiImporter::IMAGE_CATEGORIES[$category] ?? 'Captura',
+            'size' => $file->getSize(),
+            'ocr_text' => null,
+            'manual' => true,
+        ];
+
+        $report->update(['images' => $images]);
+
+        return redirect()->back();
     }
 }

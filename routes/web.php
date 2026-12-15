@@ -63,6 +63,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/concentrados/terminales', [ConcentradosController::class, 'storeTerminal'])->name('concentrados.terminales.store');
     Route::put('/concentrados/terminales/{terminal}', [ConcentradosController::class, 'updateTerminal'])->name('concentrados.terminales.update');
     Route::delete('/concentrados/terminales/{terminal}', [ConcentradosController::class, 'destroyTerminal'])->name('concentrados.terminales.destroy');
+    Route::get('/concentrados/observaciones-financieras', [ConcentradosController::class, 'observacionesFinancieras'])->name('concentrados.observaciones-financieras');
+    Route::post('/concentrados/observaciones-financieras/{report}/analyze', [ConcentradosController::class, 'analyzeZenfi'])->name('concentrados.observaciones-financieras.analyze');
+    Route::put('/concentrados/observaciones-financieras/{report}', [ConcentradosController::class, 'updateZenfi'])->name('concentrados.observaciones-financieras.update');
+    Route::post('/concentrados/observaciones-financieras/{report}/images', [ConcentradosController::class, 'uploadZenfiImage'])->name('concentrados.observaciones-financieras.upload-image');
 
     // === GESTIÓN DE EQUIPO ===
     Route::resource('users', UserController::class);

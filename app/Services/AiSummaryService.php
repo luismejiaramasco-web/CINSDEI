@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Constants\SatBancos;
 use App\Models\Client;
+use App\Models\ZenfiReport;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class AiSummaryService
 {
@@ -321,6 +323,290 @@ class AiSummaryService
             'ai_used' => $aiUsed,
             'ai_error' => $aiError,
         ];
+    }
+
+    /**
+     * Analiza un reporte ZENFIS (métricas del concentrado + todas sus capturas) con Groq
+     * y persiste el diagnóstico estructurado en `zenfi_reports.ai_analysis`.
+     *
+     * @return array<string, mixed>
+     */
+    public function analyzeZenfiReport(ZenfiReport $report): array
+    {
+        $apiKey = config('services.groq.key');
+        $model = config('services.groq.model', 'openai/gpt-oss-120b');
+        $visionModel = trim((string) config('services.groq.vision_model', ''));
+        $apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
+
+        if (empty($apiKey)) {
+            return [
+                'ok' => false,
+                'error' => 'GROQ_API_KEY no está configurada en el servidor (.env).',
+            ];
+        }
+
+        $images = is_array($report->images) ? $report->images : [];
+        $ocrSource = 'metadata';
+        $imagesChanged = false;
+
+        // 1. Extraer texto real de cada captura si hay modelo Vision en Groq o Tesseract en el servidor
+        $tesseract = $visionModel === '' ? $this->findTesseractBinary() : null;
+        $disk = Storage::disk('public');
+
+        foreach ($images as $i => $img) {
+            if (!is_array($img) || empty($img['path'])) {
+                continue;
+            }
+            if (!empty($img['ocr_text'])) {
+                $ocrSource = $visionModel !== '' ? 'vision' : 'ocr';
+                continue;
+            }
+
+            $absPath = $disk->path((string) $img['path']);
+            if (!is_file($absPath)) {
+                continue;
+            }
+
+            $extracted = null;
+            if ($visionModel !== '' && $i < 12) {
+                $extracted = $this->extractImageWithGroqVision($apiKey, $visionModel, $absPath, (string) ($img['label'] ?? 'Captura Zenfi'));
+                if ($extracted !== null) {
+                    $ocrSource = 'vision';
+                }
+            } elseif ($tesseract !== null) {
+                $extracted = $this->extractImageWithTesseract($tesseract, $absPath);
+                if ($extracted !== null) {
+                    $ocrSource = 'ocr';
+                }
+            }
+
+            if ($extracted !== null && $extracted !== '') {
+                $images[$i]['ocr_text'] = $extracted;
+                $imagesChanged = true;
+            }
+        }
+
+        if ($imagesChanged) {
+            $report->images = $images;
+        }
+
+        // 2. Construir contexto financiero + inventario detallado de cada fotografía
+        $puntosTxt = $report->puntos !== null
+            ? "{$report->puntos} puntos (escala Zenfi 456 a 760, nivel: " . ($report->estatus_calificacion ?: ZenfiImporter::scoreLabel($report->puntos)) . ')'
+            : ($report->estatus_calificacion ?: 'Sin calificación registrada');
+
+        $detalleTxt = 'Sin desglose individual en Excel';
+        if (is_array($report->detalle_cuentas) && !empty($report->detalle_cuentas)) {
+            $parts = [];
+            foreach ($report->detalle_cuentas as $d) {
+                $u = isset($d['uso']) && $d['uso'] !== null ? $d['uso'] . '%' : 'N/D';
+                $p = isset($d['puntualidad']) && $d['puntualidad'] !== null ? $d['puntualidad'] . '%' : 'N/D';
+                $parts[] = ($d['tipo'] ?? 'Cuenta') . " (Uso: {$u}, Puntualidad: {$p})";
+            }
+            $detalleTxt = implode('; ', $parts);
+        }
+
+        $imagesLines = [];
+        foreach ($images as $idx => $img) {
+            $fname = (string) ($img['file_name'] ?? ('Imagen ' . ($idx + 1)));
+            $catLabel = (string) ($img['label'] ?? ($img['category'] ?? 'Captura'));
+            $ocr = trim((string) ($img['ocr_text'] ?? ''));
+            $line = ($idx + 1) . ". Archivo: {$fname} | Categoría: {$catLabel}";
+            if ($ocr !== '') {
+                $line .= " | Contenido leído de la imagen: " . mb_substr($ocr, 0, 500);
+            }
+            $imagesLines[] = $line;
+        }
+        $imagesBlock = empty($imagesLines)
+            ? 'Este afiliado aún no tiene capturas de Zenfi cargadas.'
+            : implode("\n", $imagesLines);
+
+        $systemPrompt = 'Eres un asesor financiero y analista de Buró de Crédito (Zenfi) del sistema CINSDEI. Responde EXCLUSIVAMENTE en JSON válido en español, sin emojis y sin Markdown (sin asteriscos ni almohadillas). No inventes cifras que no estén en los datos o en el texto leído de las capturas.';
+        $userPrompt = "Analiza el perfil Zenfi y todas las capturas de este afiliado. Devuelve un JSON con exactamente estas claves:\n"
+            . "{\n"
+            . "  \"nivel\": \"Excelente | Bueno | Regular | Atención prioritaria | Sin calificación\",\n"
+            . "  \"puntos_resumen\": \"1 oración clara indicando cuántos puntos tiene y qué significa ese puntaje en Zenfi/Buró.\",\n"
+            . "  \"resumen_general\": \"2 o 3 oraciones ejecutivas resumiendo toda su situación crediticia actual.\",\n"
+            . "  \"imagenes_explicadas\": [\n"
+            . "    {\"archivo\": \"nombre exacto del archivo\", \"categoria\": \"categoría\", \"explicacion\": \"1 o 2 oraciones concretas explicando qué muestra esa captura y qué implica para el afiliado.\"}\n"
+            . "  ],\n"
+            . "  \"hallazgos_clave\": [\"Hallazgo concreto 1\", \"Hallazgo concreto 2\", \"Hallazgo concreto 3\"],\n"
+            . "  \"recomendaciones\": [\"Acción concreta 1 para mejorar su puntaje o salud financiera\", \"Acción 2\", \"Acción 3\", \"Acción 4\"]\n"
+            . "}\n\n"
+            . "Reglas:\n"
+            . "- En imagenes_explicadas incluye una entrada por cada captura listada abajo (si hay más de 12, agrupa solo las repetidas de la misma categoría indicando sus archivos).\n"
+            . "- Referencias Zenfi: Puntualidad excelente >= 99%, Regular 97-98%, Mejorable <= 96%; Uso de créditos excelente 0-30%, Regular 31-50%, Malo >= 51%; Alertas > 0 requieren revisión por posibles cambios de domicilio/teléfono o robo de identidad; exceso de consultas a Buró baja el score.\n\n"
+            . "Datos del afiliado:\n"
+            . "- Clave: {$report->clave}\n"
+            . "- Nombre: {$report->nombre_completo}\n"
+            . "- Fecha de consulta: " . ($report->fecha_consulta ? $report->fecha_consulta->format('Y-m-d') : 'Sin fecha') . "\n"
+            . "- Puntos Zenfi: {$puntosTxt}\n"
+            . "- Cuentas activas: " . ($report->cuentas_activas !== null ? $report->cuentas_activas : 'N/D') . "\n"
+            . "- Consultas a Buró: " . ($report->consultas_buro !== null ? $report->consultas_buro : 'N/D') . "\n"
+            . "- Alertas de Buró: " . ($report->alertas !== null ? $report->alertas : 'N/D') . "\n"
+            . "- Puntualidad: " . ($report->puntualidad !== null ? $report->puntualidad . '%' : 'N/D') . "\n"
+            . "- Uso de créditos: " . ($report->uso_creditos !== null ? $report->uso_creditos . '%' : 'N/D') . "\n"
+            . "- Años de experiencia: " . ($report->anos_experiencia !== null ? $report->anos_experiencia : 'N/D') . "\n"
+            . "- Desglose por otorgante (Excel): {$detalleTxt}\n\n"
+            . "Capturas disponibles (" . count($images) . "):\n{$imagesBlock}";
+
+        try {
+            $response = Http::withToken($apiKey)
+                ->timeout(45)
+                ->post($apiUrl, [
+                    'model' => $model,
+                    'messages' => [
+                        ['role' => 'system', 'content' => $systemPrompt],
+                        ['role' => 'user', 'content' => $userPrompt],
+                    ],
+                    'response_format' => ['type' => 'json_object'],
+                    'temperature' => 0.25,
+                    'max_tokens' => 2400,
+                ]);
+
+            if ($response->failed()) {
+                throw new \RuntimeException('Groq HTTP ' . $response->status());
+            }
+
+            $content = $response->json('choices.0.message.content');
+            if (!is_string($content) || trim($content) === '') {
+                throw new \RuntimeException('Groq devolvió una respuesta vacía.');
+            }
+
+            $clean = trim((string) preg_replace('/<think>.*?<\/think>/s', '', $content));
+            $clean = trim((string) preg_replace('/^```(?:json)?\s*|\s*```$/i', '', $clean));
+            $decoded = json_decode($clean, true);
+
+            if (!is_array($decoded) || empty($decoded['resumen_general'])) {
+                throw new \RuntimeException('Respuesta de Groq fuera de formato JSON esperado.');
+            }
+
+            $imagenesExplicadas = [];
+            if (is_array($decoded['imagenes_explicadas'] ?? null)) {
+                foreach ($decoded['imagenes_explicadas'] as $item) {
+                    if (!is_array($item)) {
+                        continue;
+                    }
+                    $imagenesExplicadas[] = [
+                        'archivo' => $this->stripMarkdown((string) ($item['archivo'] ?? '')),
+                        'categoria' => $this->stripMarkdown((string) ($item['categoria'] ?? '')),
+                        'explicacion' => $this->stripMarkdown((string) ($item['explicacion'] ?? '')),
+                    ];
+                }
+            }
+
+            $analysis = [
+                'nivel' => $this->stripMarkdown((string) ($decoded['nivel'] ?? ZenfiImporter::scoreLabel($report->puntos))),
+                'puntos_resumen' => $this->stripMarkdown((string) ($decoded['puntos_resumen'] ?? $puntosTxt)),
+                'resumen_general' => $this->stripMarkdown((string) $decoded['resumen_general']),
+                'imagenes_explicadas' => $imagenesExplicadas,
+                'hallazgos_clave' => array_values(array_filter(array_map(
+                    fn ($h): string => $this->stripMarkdown((string) $h),
+                    is_array($decoded['hallazgos_clave'] ?? null) ? $decoded['hallazgos_clave'] : []
+                ))),
+                'recomendaciones' => array_values(array_filter(array_map(
+                    fn ($r): string => $this->stripMarkdown((string) $r),
+                    is_array($decoded['recomendaciones'] ?? null) ? $decoded['recomendaciones'] : []
+                ))),
+                'lectura_imagenes' => $ocrSource,
+            ];
+
+            $report->ai_analysis = $analysis;
+            $report->ai_generated_at = now();
+            $report->save();
+
+            return [
+                'ok' => true,
+                'analysis' => $analysis,
+                'generated_at' => $report->ai_generated_at->toIso8601String(),
+                'images' => $report->images,
+            ];
+        } catch (\Throwable $e) {
+            Log::error("Error Groq análisis Zenfi {$report->clave}: " . $e->getMessage());
+            $msg = str_contains($e->getMessage(), '429')
+                ? 'Groq está temporalmente saturado. Reintenta en unos segundos.'
+                : 'No se pudo completar el análisis con Groq (' . $e->getMessage() . ').';
+
+            return [
+                'ok' => false,
+                'error' => $msg,
+            ];
+        }
+    }
+
+    private function findTesseractBinary(): ?string
+    {
+        foreach (['/usr/bin/tesseract', '/usr/local/bin/tesseract'] as $bin) {
+            if (@is_executable($bin)) {
+                return $bin;
+            }
+        }
+        return null;
+    }
+
+    private function extractImageWithTesseract(string $binary, string $absPath): ?string
+    {
+        $cmd = escapeshellarg($binary) . ' ' . escapeshellarg($absPath) . ' stdout -l spa+eng --psm 6 2>/dev/null';
+        $output = @shell_exec($cmd);
+        if (!is_string($output) || trim($output) === '') {
+            $cmdFallback = escapeshellarg($binary) . ' ' . escapeshellarg($absPath) . ' stdout --psm 6 2>/dev/null';
+            $output = @shell_exec($cmdFallback);
+        }
+        if (!is_string($output) || trim($output) === '') {
+            return null;
+        }
+        $clean = trim((string) preg_replace('/\s+/', ' ', $output));
+        return mb_substr($clean, 0, 700);
+    }
+
+    private function extractImageWithGroqVision(string $apiKey, string $visionModel, string $absPath, string $label): ?string
+    {
+        $raw = @file_get_contents($absPath);
+        if ($raw === false) {
+            return null;
+        }
+        $ext = strtolower(pathinfo($absPath, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            default => 'image/jpeg',
+        };
+        $dataUrl = "data:{$mime};base64," . base64_encode($raw);
+
+        try {
+            $resp = Http::withToken($apiKey)
+                ->timeout(30)
+                ->post('https://api.groq.com/openai/v1/chat/completions', [
+                    'model' => $visionModel,
+                    'messages' => [
+                        [
+                            'role' => 'user',
+                            'content' => [
+                                [
+                                    'type' => 'text',
+                                    'text' => "Transcribe de forma breve y exacta los datos clave de esta captura de Zenfi ({$label}): puntaje, porcentajes, otorgantes/bancos, alertas y fechas visibles. Sin Markdown.",
+                                ],
+                                [
+                                    'type' => 'image_url',
+                                    'image_url' => ['url' => $dataUrl],
+                                ],
+                            ],
+                        ],
+                    ],
+                    'temperature' => 0.1,
+                    'max_tokens' => 300,
+                ]);
+            if ($resp->successful()) {
+                $txt = $resp->json('choices.0.message.content');
+                if (is_string($txt) && trim($txt) !== '') {
+                    return $this->stripMarkdown($txt);
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning("Vision Groq falló en {$absPath}: " . $e->getMessage());
+        }
+
+        return null;
     }
 
     private function stripMarkdown(string $text): string
