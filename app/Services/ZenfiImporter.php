@@ -344,35 +344,69 @@ class ZenfiImporter
 
     /**
      * Detecta la sección de Zenfi a partir del texto leído dentro de la captura (OCR / Vision).
+     * Revisa primero el encabezado superior para no confundir "Impacto en tu calificación: ALTO"
+     * (que aparece en todas las subpantallas) con la pantalla principal de Calificación General.
      */
     public static function classifyImageByText(string $text): ?string
     {
         $low = mb_strtolower($text);
         $low = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $low);
 
-        // Orden específico: pantallas con encabezados propios de Zenfi
-        if (str_contains($low, 'tu calificacion') || str_contains($low, 'calificacion crediticia') || str_contains($low, 'de que se compone tu calificacion') || str_contains($low, 'no tienes calificacion')) {
-            return 'calificacion';
-        }
-        if (str_contains($low, 'robo de identidad') || str_contains($low, 'se registro un nuevo') || str_contains($low, 'se registraron') || str_contains($low, 'marcar como leida')) {
-            return 'alertas';
-        }
-        if (str_contains($low, 'pagos que has realizado a tiempo') || (str_contains($low, 'puntualidad') && str_contains($low, 'impacto en tu calificacion'))) {
+        // Quitar la frase fija presente en todas las subpantallas para que nunca dispare "calificacion"
+        $cleaned = str_replace('impacto en tu calificacion', '', $low);
+        $header = mb_substr($cleaned, 0, 220);
+
+        // 1. Subpantallas específicas por encabezado superior (prioridad máxima)
+        if (str_contains($header, 'puntualidad') && !str_contains($header, 'de que se compone')) {
             return 'puntualidad';
         }
-        if (str_contains($low, 'uso de tus creditos') || str_contains($low, 'saldo utilizado en tus tarjetas')) {
+        if (str_contains($header, 'uso de tus creditos') || str_contains($header, 'uso de creditos') || str_contains($header, 'uso de credito')) {
             return 'uso_creditos';
         }
-        if (str_contains($low, 'anos de experiencia') || str_contains($low, 'antiguedad de tus creditos') || str_contains($low, 'credito mas antiguo')) {
+        if (str_contains($header, 'anos de experiencia') || str_contains($header, 'experiencia')) {
             return 'experiencia';
         }
-        if (str_contains($low, 'consultas a buro') || str_contains($low, 'consultas de buro') || str_contains($low, 'han consultado tu historial') || str_contains($low, 'consultas realizadas')) {
+        if (str_contains($header, 'consultas a buro') || str_contains($header, 'consultas de buro')) {
             return 'consultas_buro';
         }
-        if (str_contains($low, 'cuentas activas') || str_contains($low, 'reportadas por buro de credito')) {
+        if (str_contains($header, 'cuentas activas')) {
             return 'cuentas_activas';
         }
-        if (str_contains($low, 'otorgante') || str_contains($low, 'financiera') || str_contains($low, 'tienda comercial')) {
+        if (str_contains($header, 'alertas') && !str_contains($header, 'calificacion crediticia') && !str_contains($header, 'de que se compone')) {
+            return 'alertas';
+        }
+
+        // 2. Pantalla principal de Calificación General (frases exclusivas de la portada de Zenfi)
+        if (
+            str_contains($cleaned, 'calificacion crediticia')
+            || str_contains($cleaned, 'de que se compone tu calificacion')
+            || str_contains($cleaned, 'no tienes calificacion')
+            || str_contains($cleaned, 'actualizar ahora')
+            || str_contains($header, 'tu calificacion')
+        ) {
+            return 'calificacion';
+        }
+
+        // 3. Coincidencia por cuerpo completo si el encabezado vino recortado por OCR
+        if (str_contains($cleaned, 'robo de identidad') || str_contains($cleaned, 'se registro un nuevo') || str_contains($cleaned, 'se registraron') || str_contains($cleaned, 'marcar como leida')) {
+            return 'alertas';
+        }
+        if (str_contains($cleaned, 'pagos que has realizado a tiempo')) {
+            return 'puntualidad';
+        }
+        if (str_contains($cleaned, 'saldo utilizado en tus tarjetas') || str_contains($cleaned, 'uso de tus creditos')) {
+            return 'uso_creditos';
+        }
+        if (str_contains($cleaned, 'antiguedad de tus creditos') || str_contains($cleaned, 'credito mas antiguo') || str_contains($cleaned, 'anos de experiencia')) {
+            return 'experiencia';
+        }
+        if (str_contains($cleaned, 'han consultado tu historial') || str_contains($cleaned, 'consultas realizadas') || str_contains($cleaned, 'consultas a buro')) {
+            return 'consultas_buro';
+        }
+        if (str_contains($cleaned, 'tus cuentas activas') || str_contains($cleaned, 'cuentas activas')) {
+            return 'cuentas_activas';
+        }
+        if (str_contains($cleaned, 'otorgante') || str_contains($cleaned, 'financiera') || str_contains($cleaned, 'tienda comercial')) {
             return 'detalle_otorgante';
         }
 

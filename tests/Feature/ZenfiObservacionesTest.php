@@ -28,11 +28,14 @@ class ZenfiObservacionesTest extends TestCase
         $this->assertSame('consultas_buro', ZenfiImporter::classifyImage('0027 Consultas de buro.jpeg'));
         $this->assertSame('detalle_otorgante', ZenfiImporter::classifyImage('FINANCIERA/0003.jpeg'));
 
-        // Clasificación automática por contenido OCR de Zenfi
-        $this->assertSame('calificacion', ZenfiImporter::classifyImageByText('Tienes una buena calificación crediticia Tu calificación 670'));
+        // Clasificación automática por contenido OCR de Zenfi (incluyendo la frase fija "Impacto en tu calificación" de las subpantallas)
+        $this->assertSame('calificacion', ZenfiImporter::classifyImageByText('Debes mejorar tu calificación crediticia 501 Actualizar ahora ¿De qué se compone tu calificación? Alertas Puntualidad'));
         $this->assertSame('alertas', ZenfiImporter::classifyImageByText('Alertas 3 pueden indicar un robo de identidad Se registró un nuevo teléfono'));
-        $this->assertSame('puntualidad', ZenfiImporter::classifyImageByText('Puntualidad 94% Es el % de pagos que has realizado a tiempo'));
-        $this->assertSame('uso_creditos', ZenfiImporter::classifyImageByText('Uso de tus créditos 0% Es el % del saldo utilizado en tus tarjetas'));
+        $this->assertSame('puntualidad', ZenfiImporter::classifyImageByText('Puntualidad Impacto en tu calificación: ALTO 91% Mejorable Es el % de pagos que has realizado a tiempo'));
+        $this->assertSame('uso_creditos', ZenfiImporter::classifyImageByText('Uso de tus créditos Impacto en tu calificación: ALTO 591% Malo Es el % del saldo utilizado en tus tarjetas'));
+        $this->assertSame('experiencia', ZenfiImporter::classifyImageByText('Años de experiencia Impacto en tu calificación: MEDIO 4 Regular'));
+        $this->assertSame('cuentas_activas', ZenfiImporter::classifyImageByText('Cuentas activas Impacto en tu calificación: BAJO 12 Excelente'));
+        $this->assertSame('consultas_buro', ZenfiImporter::classifyImageByText('Consultas a Buró Impacto en tu calificación: BAJO 20 Mejorable'));
     }
 
     public function test_bulk_upload_auto_classifies_and_analyzes_zenfi_images(): void

@@ -357,9 +357,11 @@ class AiSummaryService
             if (!is_array($img) || empty($img['path'])) {
                 continue;
             }
-            if (!empty($img['ocr_text'])) {
+            $existingOcr = trim((string) ($img['ocr_text'] ?? ''));
+            // Si ya hay OCR legible (>= 80 caracteres), reusar y reclasificar con las reglas actualizadas
+            if ($existingOcr !== '' && mb_strlen($existingOcr) >= 80) {
                 $ocrSource = $visionModel !== '' ? 'vision' : 'ocr';
-                $detectedByOcr = ZenfiImporter::classifyImageByText((string) $img['ocr_text']);
+                $detectedByOcr = ZenfiImporter::classifyImageByText($existingOcr);
                 if ($detectedByOcr !== null && ($img['category'] ?? 'otra') !== $detectedByOcr) {
                     $images[$i]['category'] = $detectedByOcr;
                     $images[$i]['label'] = ZenfiImporter::IMAGE_CATEGORIES[$detectedByOcr] ?? 'Captura';
@@ -525,16 +527,17 @@ class AiSummaryService
                 }
             }
 
-            // Aplicar clasificación sugerida por Groq a cualquier foto que haya quedado en "otra"
+            // Aplicar clasificación sugerida por Groq si OCR no determinó categoría específica
             if (!empty($aiCatByFile) && !empty($images)) {
                 $reclassified = false;
                 foreach ($images as $idx => $img) {
-                    if (($img['category'] ?? 'otra') !== 'otra') {
+                    $fnKey = mb_strtolower((string) ($img['file_name'] ?? ''));
+                    if (!isset($aiCatByFile[$fnKey])) {
                         continue;
                     }
-                    $fnKey = mb_strtolower((string) ($img['file_name'] ?? ''));
-                    if (isset($aiCatByFile[$fnKey])) {
-                        $k = $aiCatByFile[$fnKey];
+                    $k = $aiCatByFile[$fnKey];
+                    $ocrCat = !empty($img['ocr_text']) ? ZenfiImporter::classifyImageByText((string) $img['ocr_text']) : null;
+                    if ($ocrCat === null && ($img['category'] ?? 'otra') !== $k) {
                         $images[$idx]['category'] = $k;
                         $images[$idx]['label'] = ZenfiImporter::IMAGE_CATEGORIES[$k] ?? 'Captura';
                         $reclassified = true;
@@ -629,17 +632,96 @@ class AiSummaryService
 
     private function extractImageWithTesseract(string $binary, string $absPath): ?string
     {
-        $cmd = escapeshellarg($binary) . ' ' . escapeshellarg($absPath) . ' stdout -l spa+eng --psm 6 2>/dev/null';
-        $output = @shell_exec($cmd);
-        if (!is_string($output) || trim($output) === '') {
-            $cmdFallback = escapeshellarg($binary) . ' ' . escapeshellarg($absPath) . ' stdout --psm 6 2>/dev/null';
-            $output = @shell_exec($cmdFallback);
+        // Si la captura es en modo oscuro (texto blanco sobre fondo oscuro), invertir a texto negro sobre blanco para mejorar OCR
+        $ocrTarget = $absPath;
+        $tempInverted = $this->prepareOcrImageIfDarkMode($absPath);
+        if ($tempInverted !== null) {
+            $ocrTarget = $tempInverted;
         }
-        if (!is_string($output) || trim($output) === '') {
+
+        try {
+            $cmd = escapeshellarg($binary) . ' ' . escapeshellarg($ocrTarget) . ' stdout -l spa+eng --psm 6 2>/dev/null';
+            $output = @shell_exec($cmd);
+            if (!is_string($output) || trim($output) === '') {
+                $cmdFallback = escapeshellarg($binary) . ' ' . escapeshellarg($ocrTarget) . ' stdout --psm 6 2>/dev/null';
+                $output = @shell_exec($cmdFallback);
+            }
+            if (!is_string($output) || trim($output) === '') {
+                return null;
+            }
+            $clean = trim((string) preg_replace('/\s+/', ' ', $output));
+            return mb_substr($clean, 0, 700);
+        } finally {
+            if ($tempInverted !== null) {
+                @unlink($tempInverted);
+            }
+        }
+    }
+
+    /**
+     * Detecta si una captura está en modo oscuro y devuelve una copia temporal invertida (negro sobre blanco) para Tesseract.
+     */
+    private function prepareOcrImageIfDarkMode(string $absPath): ?string
+    {
+        if (!function_exists('imagecreatefromstring') || !function_exists('imagefilter')) {
             return null;
         }
-        $clean = trim((string) preg_replace('/\s+/', ' ', $output));
-        return mb_substr($clean, 0, 700);
+
+        $raw = @file_get_contents($absPath);
+        if ($raw === false) {
+            return null;
+        }
+
+        $im = @imagecreatefromstring($raw);
+        if ($im === false) {
+            return null;
+        }
+
+        try {
+            $w = imagesx($im);
+            $h = imagesy($im);
+            if ($w < 10 || $h < 10) {
+                return null;
+            }
+
+            // Muestrear una rejilla rápida de 10x10 píxeles para medir luminosidad promedio
+            $sum = 0.0;
+            $samples = 0;
+            for ($gx = 1; $gx <= 10; $gx++) {
+                for ($gy = 1; $gy <= 10; $gy++) {
+                    $rgb = imagecolorat($im, (int) (($w - 1) * $gx / 11), (int) (($h - 1) * $gy / 11));
+                    $r = ($rgb >> 16) & 0xFF;
+                    $g = ($rgb >> 8) & 0xFF;
+                    $b = $rgb & 0xFF;
+                    $sum += (0.299 * $r + 0.587 * $g + 0.114 * $b);
+                    $samples++;
+                }
+            }
+
+            // Solo invertir si la captura es claramente oscura (< 115 de brillo promedio)
+            if ($samples === 0 || ($sum / $samples) >= 115.0) {
+                return null;
+            }
+
+            imagefilter($im, IMG_FILTER_GRAYSCALE);
+            imagefilter($im, IMG_FILTER_NEGATE);
+            imagefilter($im, IMG_FILTER_CONTRAST, -15);
+
+            $tmp = tempnam(sys_get_temp_dir(), 'zenfi_ocr_');
+            if ($tmp === false) {
+                return null;
+            }
+            $pngPath = $tmp . '.png';
+            @unlink($tmp);
+
+            if (!@imagepng($im, $pngPath)) {
+                return null;
+            }
+
+            return $pngPath;
+        } finally {
+            unset($im);
+        }
     }
 
     private function extractImageWithGroqVision(string $apiKey, string $visionModel, string $absPath, string $label): ?string
