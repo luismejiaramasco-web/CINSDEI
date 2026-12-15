@@ -52,10 +52,11 @@ const editForm = useForm({
     anos_experiencia: '',
 });
 
-const uploadForm = useForm({
-    category: 'calificacion',
-    image: null,
-});
+const selectedUploadFiles = ref([]);
+const replaceExisting = ref(false);
+const uploadLoading = ref(false);
+const uploadSuccessMsg = ref('');
+const isDraggingUpload = ref(false);
 const uploadFileInput = ref(null);
 
 const stats = computed(() => {
@@ -164,6 +165,10 @@ const openReport = (r) => {
     aiError.value = '';
     aiCopied.value = false;
     showEditForm.value = false;
+    selectedUploadFiles.value = [];
+    replaceExisting.value = false;
+    uploadSuccessMsg.value = '';
+    if (uploadFileInput.value) uploadFileInput.value.value = '';
 };
 
 const closeReport = () => {
@@ -197,22 +202,79 @@ const saveEdit = () => {
     });
 };
 
-const handleUploadFile = (e) => {
-    if (e.target.files && e.target.files[0]) {
-        uploadForm.image = e.target.files[0];
+const handleUploadFiles = (e) => {
+    const files = Array.from(e.target?.files || []).filter((f) => f.type.startsWith('image/'));
+    selectedUploadFiles.value = files;
+    uploadSuccessMsg.value = '';
+    aiError.value = '';
+};
+
+const handleDropFiles = (e) => {
+    isDraggingUpload.value = false;
+    const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'));
+    if (files.length > 0) {
+        selectedUploadFiles.value = files;
+        uploadSuccessMsg.value = '';
+        aiError.value = '';
     }
 };
 
-const submitImageUpload = () => {
-    if (!selectedReport.value || !uploadForm.image) return;
-    uploadForm.post(route('concentrados.observaciones-financieras.upload-image', selectedReport.value.id), {
-        preserveScroll: true,
-        forceFormData: true,
-        onSuccess: () => {
-            uploadForm.reset('image');
-            if (uploadFileInput.value) uploadFileInput.value.value = '';
-        },
-    });
+const clearSelectedUploadFiles = () => {
+    selectedUploadFiles.value = [];
+    if (uploadFileInput.value) uploadFileInput.value.value = '';
+};
+
+const submitBatchUpload = async () => {
+    const r = selectedReport.value;
+    if (!r || selectedUploadFiles.value.length === 0 || uploadLoading.value) return;
+
+    uploadLoading.value = true;
+    aiError.value = '';
+    uploadSuccessMsg.value = '';
+
+    const fd = new FormData();
+    for (const file of selectedUploadFiles.value) {
+        fd.append('images[]', file);
+    }
+    fd.append('replace_existing', replaceExisting.value ? '1' : '0');
+    fd.append('auto_analyze', '1');
+
+    try {
+        const { data } = await window.axios.post(
+            route('concentrados.observaciones-financieras.upload-image', r.id),
+            fd,
+            {
+                headers: { Accept: 'application/json' },
+                timeout: 120000,
+            }
+        );
+
+        const target = localReports.value.find((item) => item.id === r.id);
+        if (target) {
+            if (Array.isArray(data.images)) target.images = data.images;
+            if (data.fecha_consulta) target.fecha_consulta = data.fecha_consulta;
+            if (data.metrics) {
+                Object.assign(target, data.metrics);
+            }
+            if (data.analysis) {
+                target.ai_analysis = data.analysis;
+                target.ai_generated_at = data.generated_at;
+            }
+        }
+
+        if (data.ai_error) {
+            aiError.value = data.ai_error;
+        }
+        uploadSuccessMsg.value = `Listo: ${data.uploaded_count || selectedUploadFiles.value.length} capturas subidas, separadas por categoría y resumidas con IA.`;
+        activeImgCategory.value = 'all';
+        clearSelectedUploadFiles();
+    } catch (err) {
+        aiError.value =
+            err?.response?.data?.message ||
+            'No se pudieron subir las capturas. Verifica que sean imágenes JPG/PNG/WEBP (máximo 25 por lote).';
+    } finally {
+        uploadLoading.value = false;
+    }
 };
 
 const runAiAnalysis = async () => {
@@ -223,13 +285,20 @@ const runAiAnalysis = async () => {
     aiCopied.value = false;
 
     try {
-        const { data } = await window.axios.post(route('concentrados.observaciones-financieras.analyze', r.id));
+        const { data } = await window.axios.post(
+            route('concentrados.observaciones-financieras.analyze', r.id),
+            {},
+            { timeout: 120000 }
+        );
         const target = localReports.value.find((item) => item.id === r.id);
         if (target) {
             target.ai_analysis = data.analysis;
             target.ai_generated_at = data.generated_at;
             if (Array.isArray(data.images)) {
                 target.images = data.images;
+            }
+            if (data.metrics) {
+                Object.assign(target, data.metrics);
             }
         }
     } catch (err) {
@@ -931,38 +1000,99 @@ const formatDateTime = (iso) => {
                         </button>
                     </div>
 
-                    <!-- Galería de Capturas Zenfi + Subir nueva -->
+                    <!-- Galería de Capturas Zenfi + Carga masiva en un solo movimiento -->
                     <div class="space-y-3">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <h3 class="text-xs font-bold uppercase tracking-wider text-gray-700">
                                 Galería de Capturas Zenfi ({{ selectedReport.images?.length || 0 }})
                             </h3>
+                            <span class="text-[11px] text-gray-400">
+                                Sube todas las fotos juntas; el sistema y la IA las separan solas
+                            </span>
+                        </div>
 
-                            <!-- Subir nueva captura -->
-                            <form @submit.prevent="submitImageUpload" class="flex flex-wrap items-center gap-2">
-                                <select
-                                    v-model="uploadForm.category"
-                                    class="h-8 rounded-lg border-gray-300 text-[11px] font-semibold text-gray-700 py-0 pr-7"
-                                >
-                                    <option v-for="(label, key) in imageCategories" :key="key" :value="key">
-                                        {{ label }}
-                                    </option>
-                                </select>
-                                <input
-                                    ref="uploadFileInput"
-                                    type="file"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    @change="handleUploadFile"
-                                    class="text-[11px] text-gray-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200 max-w-[180px]"
-                                />
+                        <!-- Zona de carga masiva (Drag & Drop o selección múltiple en un solo movimiento) -->
+                        <div
+                            @dragover.prevent="isDraggingUpload = true"
+                            @dragleave.prevent="isDraggingUpload = false"
+                            @drop.prevent="handleDropFiles"
+                            class="rounded-xl border-2 border-dashed p-4 transition-colors space-y-3"
+                            :class="isDraggingUpload ? 'border-[#465FFF] bg-[#ECF3FF]/60' : 'border-gray-300 bg-gray-50/70'"
+                        >
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-gray-800">
+                                        Subir o actualizar todas las capturas de Zenfi en un solo paso
+                                    </p>
+                                    <p class="text-[11px] text-gray-500 mt-0.5">
+                                        Arrastra aquí o selecciona varias imágenes a la vez (hasta 25). Se clasifican automáticamente (Calificación, Alertas, Puntualidad, Uso, Buró) y se actualiza el resumen IA.
+                                    </p>
+                                </div>
+                                <div class="shrink-0">
+                                    <input
+                                        ref="uploadFileInput"
+                                        type="file"
+                                        multiple
+                                        accept="image/jpeg,image/png,image/webp"
+                                        @change="handleUploadFiles"
+                                        class="hidden"
+                                    />
+                                    <button
+                                        type="button"
+                                        @click="uploadFileInput?.click()"
+                                        :disabled="uploadLoading"
+                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50"
+                                    >
+                                        Seleccionar Fotos
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div
+                                v-if="selectedUploadFiles.length > 0"
+                                class="pt-2.5 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                            >
+                                <div class="flex flex-wrap items-center gap-3 text-xs">
+                                    <span class="px-2.5 py-0.5 rounded-full bg-[#ECF3FF] text-[#465FFF] font-bold">
+                                        {{ selectedUploadFiles.length }} {{ selectedUploadFiles.length === 1 ? 'imagen lista' : 'imágenes listas' }}
+                                    </span>
+                                    <label class="inline-flex items-center gap-1.5 text-gray-700 font-medium cursor-pointer select-none">
+                                        <input
+                                            v-model="replaceExisting"
+                                            type="checkbox"
+                                            class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]"
+                                        />
+                                        <span>Reemplazar capturas anteriores</span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        @click="clearSelectedUploadFiles"
+                                        class="text-[11px] text-gray-400 hover:text-gray-700 underline"
+                                    >
+                                        Limpiar
+                                    </button>
+                                </div>
+
                                 <button
-                                    type="submit"
-                                    :disabled="!uploadForm.image || uploadForm.processing"
-                                    class="h-8 px-3 rounded-lg bg-gray-900 text-white text-[11px] font-semibold disabled:opacity-40"
+                                    type="button"
+                                    @click="submitBatchUpload"
+                                    :disabled="uploadLoading"
+                                    class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] disabled:opacity-60 shrink-0"
                                 >
-                                    {{ uploadForm.processing ? 'Subiendo...' : 'Subir Foto' }}
+                                    <svg v-if="uploadLoading" class="size-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                                    </svg>
+                                    <span>{{ uploadLoading ? `Subiendo y analizando ${selectedUploadFiles.length} fotos...` : 'Subir, Separar y Analizar con IA' }}</span>
                                 </button>
-                            </form>
+                            </div>
+
+                            <div
+                                v-if="uploadSuccessMsg"
+                                class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700"
+                            >
+                                {{ uploadSuccessMsg }}
+                            </div>
                         </div>
 
                         <!-- Filtros de categoría de fotos -->

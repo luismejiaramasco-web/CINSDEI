@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Models\ZenfiReport;
 use App\Services\ZenfiImporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ZenfiObservacionesTest extends TestCase
@@ -25,6 +27,85 @@ class ZenfiObservacionesTest extends TestCase
         $this->assertSame('cuentas_activas', ZenfiImporter::classifyImage('0040 Cuentas activas.jpeg'));
         $this->assertSame('consultas_buro', ZenfiImporter::classifyImage('0027 Consultas de buro.jpeg'));
         $this->assertSame('detalle_otorgante', ZenfiImporter::classifyImage('FINANCIERA/0003.jpeg'));
+
+        // Clasificación automática por contenido OCR de Zenfi
+        $this->assertSame('calificacion', ZenfiImporter::classifyImageByText('Tienes una buena calificación crediticia Tu calificación 670'));
+        $this->assertSame('alertas', ZenfiImporter::classifyImageByText('Alertas 3 pueden indicar un robo de identidad Se registró un nuevo teléfono'));
+        $this->assertSame('puntualidad', ZenfiImporter::classifyImageByText('Puntualidad 94% Es el % de pagos que has realizado a tiempo'));
+        $this->assertSame('uso_creditos', ZenfiImporter::classifyImageByText('Uso de tus créditos 0% Es el % del saldo utilizado en tus tarjetas'));
+    }
+
+    public function test_bulk_upload_auto_classifies_and_analyzes_zenfi_images(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->create(['rol' => User::ROL_ADMIN]);
+        $report = ZenfiReport::create([
+            'clave' => '0099',
+            'nombre_completo' => 'Afiliado Lote Demo',
+            'images' => [],
+        ]);
+
+        config()->set('services.groq.key', 'test-groq-key');
+        Http::fake([
+            'api.groq.com/*' => Http::response([
+                'choices' => [
+                    [
+                        'message' => [
+                            'content' => json_encode([
+                                'nivel' => 'Bueno',
+                                'puntos_resumen' => 'Puntaje detectado de 685 puntos.',
+                                'resumen_general' => 'Perfil crediticio saludable con puntualidad de 98%.',
+                                'metricas_detectadas' => [
+                                    'puntos' => 685,
+                                    'alertas' => 1,
+                                    'puntualidad' => 98,
+                                    'uso_creditos' => 22,
+                                ],
+                                'imagenes_explicadas' => [
+                                    [
+                                        'archivo' => 'IMG_001.jpg',
+                                        'categoria_clave' => 'calificacion',
+                                        'categoria' => 'Calificación General',
+                                        'explicacion' => 'Muestra calificación de 685 puntos.',
+                                    ],
+                                    [
+                                        'archivo' => '0099 Alertas.jpg',
+                                        'categoria_clave' => 'alertas',
+                                        'categoria' => 'Alertas de Buró',
+                                        'explicacion' => 'Muestra 1 alerta registrada.',
+                                    ],
+                                ],
+                                'hallazgos_clave' => ['1 alerta pendiente'],
+                                'recomendaciones' => ['Revisar la alerta en Zenfi'],
+                            ], JSON_UNESCAPED_UNICODE),
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $f1 = UploadedFile::fake()->image('IMG_001.jpg', 400, 700);
+        $f2 = UploadedFile::fake()->image('0099 Alertas.jpg', 400, 700);
+
+        $this->actingAs($user)
+            ->postJson(route('concentrados.observaciones-financieras.upload-image', $report->id), [
+                'images' => [$f1, $f2],
+                'replace_existing' => true,
+                'auto_analyze' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('uploaded_count', 2)
+            ->assertJsonPath('metrics.puntos', 685)
+            ->assertJsonPath('analysis.nivel', 'Bueno');
+
+        $report->refresh();
+        $this->assertCount(2, $report->images);
+        // IMG_001.jpg sin nombre descriptivo debe quedar reclasificada a 'calificacion' gracias a Groq
+        $categories = array_column($report->images, 'category');
+        $this->assertContains('calificacion', $categories);
+        $this->assertContains('alertas', $categories);
     }
 
     public function test_observaciones_financieras_renders_updates_and_analyzes_with_groq(): void

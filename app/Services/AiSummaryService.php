@@ -326,12 +326,12 @@ class AiSummaryService
     }
 
     /**
-     * Analiza un reporte ZENFIS (métricas del concentrado + todas sus capturas) con Groq
-     * y persiste el diagnóstico estructurado en `zenfi_reports.ai_analysis`.
+     * Analiza un reporte ZENFIS (métricas del concentrado + todas sus capturas) con Groq,
+     * reclasifica automáticamente cada imagen (OCR/Vision + IA) y persiste en `zenfi_reports`.
      *
      * @return array<string, mixed>
      */
-    public function analyzeZenfiReport(ZenfiReport $report): array
+    public function analyzeZenfiReport(ZenfiReport $report, bool $updateMetricsFromPhotos = false): array
     {
         $apiKey = config('services.groq.key');
         $model = config('services.groq.model', 'openai/gpt-oss-120b');
@@ -359,6 +359,12 @@ class AiSummaryService
             }
             if (!empty($img['ocr_text'])) {
                 $ocrSource = $visionModel !== '' ? 'vision' : 'ocr';
+                $detectedByOcr = ZenfiImporter::classifyImageByText((string) $img['ocr_text']);
+                if ($detectedByOcr !== null && ($img['category'] ?? 'otra') !== $detectedByOcr) {
+                    $images[$i]['category'] = $detectedByOcr;
+                    $images[$i]['label'] = ZenfiImporter::IMAGE_CATEGORIES[$detectedByOcr] ?? 'Captura';
+                    $imagesChanged = true;
+                }
                 continue;
             }
 
@@ -382,11 +388,17 @@ class AiSummaryService
 
             if ($extracted !== null && $extracted !== '') {
                 $images[$i]['ocr_text'] = $extracted;
+                $detectedByOcr = ZenfiImporter::classifyImageByText($extracted);
+                if ($detectedByOcr !== null) {
+                    $images[$i]['category'] = $detectedByOcr;
+                    $images[$i]['label'] = ZenfiImporter::IMAGE_CATEGORIES[$detectedByOcr] ?? 'Captura';
+                }
                 $imagesChanged = true;
             }
         }
 
         if ($imagesChanged) {
+            $images = ZenfiImporter::sortImages($images);
             $report->images = $images;
         }
 
@@ -427,14 +439,24 @@ class AiSummaryService
             . "  \"nivel\": \"Excelente | Bueno | Regular | Atención prioritaria | Sin calificación\",\n"
             . "  \"puntos_resumen\": \"1 oración clara indicando cuántos puntos tiene y qué significa ese puntaje en Zenfi/Buró.\",\n"
             . "  \"resumen_general\": \"2 o 3 oraciones ejecutivas resumiendo toda su situación crediticia actual.\",\n"
+            . "  \"metricas_detectadas\": {\n"
+            . "    \"puntos\": null,\n"
+            . "    \"cuentas_activas\": null,\n"
+            . "    \"consultas_buro\": null,\n"
+            . "    \"alertas\": null,\n"
+            . "    \"puntualidad\": null,\n"
+            . "    \"uso_creditos\": null,\n"
+            . "    \"anos_experiencia\": null\n"
+            . "  },\n"
             . "  \"imagenes_explicadas\": [\n"
-            . "    {\"archivo\": \"nombre exacto del archivo\", \"categoria\": \"categoría\", \"explicacion\": \"1 o 2 oraciones concretas explicando qué muestra esa captura y qué implica para el afiliado.\"}\n"
+            . "    {\"archivo\": \"nombre exacto del archivo\", \"categoria_clave\": \"calificacion|alertas|puntualidad|uso_creditos|experiencia|cuentas_activas|consultas_buro|detalle_otorgante|otra\", \"categoria\": \"nombre legible de la categoría\", \"explicacion\": \"1 o 2 oraciones concretas explicando qué muestra esa captura y qué implica para el afiliado.\"}\n"
             . "  ],\n"
             . "  \"hallazgos_clave\": [\"Hallazgo concreto 1\", \"Hallazgo concreto 2\", \"Hallazgo concreto 3\"],\n"
             . "  \"recomendaciones\": [\"Acción concreta 1 para mejorar su puntaje o salud financiera\", \"Acción 2\", \"Acción 3\", \"Acción 4\"]\n"
             . "}\n\n"
             . "Reglas:\n"
-            . "- En imagenes_explicadas incluye una entrada por cada captura listada abajo (si hay más de 12, agrupa solo las repetidas de la misma categoría indicando sus archivos).\n"
+            . "- En metricas_detectadas llena solo los números que aparezcan explícitamente en el texto leído de las fotos (deja null los que no aparezcan).\n"
+            . "- En imagenes_explicadas incluye una entrada por cada captura listada abajo con su categoria_clave exacta (si hay más de 15, agrupa solo las repetidas de la misma categoría indicando sus archivos).\n"
             . "- Referencias Zenfi: Puntualidad excelente >= 99%, Regular 97-98%, Mejorable <= 96%; Uso de créditos excelente 0-30%, Regular 31-50%, Malo >= 51%; Alertas > 0 requieren revisión por posibles cambios de domicilio/teléfono o robo de identidad; exceso de consultas a Buró baja el score.\n\n"
             . "Datos del afiliado:\n"
             . "- Clave: {$report->clave}\n"
@@ -482,16 +504,67 @@ class AiSummaryService
             }
 
             $imagenesExplicadas = [];
+            $aiCatByFile = [];
             if (is_array($decoded['imagenes_explicadas'] ?? null)) {
                 foreach ($decoded['imagenes_explicadas'] as $item) {
                     if (!is_array($item)) {
                         continue;
                     }
+                    $arch = $this->stripMarkdown((string) ($item['archivo'] ?? ''));
+                    $catKey = ZenfiImporter::normalizeCategoryKey((string) ($item['categoria_clave'] ?? ($item['categoria'] ?? 'otra')));
+                    $catLabel = ZenfiImporter::IMAGE_CATEGORIES[$catKey] ?? $this->stripMarkdown((string) ($item['categoria'] ?? 'Captura'));
+                    if ($arch !== '' && $catKey !== 'otra') {
+                        $aiCatByFile[mb_strtolower($arch)] = $catKey;
+                    }
                     $imagenesExplicadas[] = [
-                        'archivo' => $this->stripMarkdown((string) ($item['archivo'] ?? '')),
-                        'categoria' => $this->stripMarkdown((string) ($item['categoria'] ?? '')),
+                        'archivo' => $arch,
+                        'categoria_clave' => $catKey,
+                        'categoria' => $catLabel,
                         'explicacion' => $this->stripMarkdown((string) ($item['explicacion'] ?? '')),
                     ];
+                }
+            }
+
+            // Aplicar clasificación sugerida por Groq a cualquier foto que haya quedado en "otra"
+            if (!empty($aiCatByFile) && !empty($images)) {
+                $reclassified = false;
+                foreach ($images as $idx => $img) {
+                    if (($img['category'] ?? 'otra') !== 'otra') {
+                        continue;
+                    }
+                    $fnKey = mb_strtolower((string) ($img['file_name'] ?? ''));
+                    if (isset($aiCatByFile[$fnKey])) {
+                        $k = $aiCatByFile[$fnKey];
+                        $images[$idx]['category'] = $k;
+                        $images[$idx]['label'] = ZenfiImporter::IMAGE_CATEGORIES[$k] ?? 'Captura';
+                        $reclassified = true;
+                    }
+                }
+                if ($reclassified) {
+                    $images = ZenfiImporter::sortImages($images);
+                    $report->images = $images;
+                }
+            }
+
+            // Si se subió un lote nuevo de fotos y Groq detectó métricas explícitas en ellas, actualizarlas
+            if ($updateMetricsFromPhotos && is_array($decoded['metricas_detectadas'] ?? null)) {
+                $m = $decoded['metricas_detectadas'];
+                if (isset($m['puntos']) && is_numeric($m['puntos'])) {
+                    $pts = (int) round((float) $m['puntos']);
+                    if ($pts >= 300 && $pts <= 900) {
+                        $report->puntos = $pts;
+                        $report->estatus_calificacion = ZenfiImporter::scoreLabel($pts);
+                    }
+                }
+                foreach (['cuentas_activas', 'consultas_buro', 'alertas', 'anos_experiencia'] as $intField) {
+                    if (isset($m[$intField]) && is_numeric($m[$intField])) {
+                        $report->{$intField} = max(0, (int) round((float) $m[$intField]));
+                    }
+                }
+                foreach (['puntualidad', 'uso_creditos'] as $pctField) {
+                    if (isset($m[$pctField]) && is_numeric($m[$pctField])) {
+                        $report->{$pctField} = round(max(0, (float) $m[$pctField]), 2);
+                    }
                 }
             }
 
@@ -520,6 +593,16 @@ class AiSummaryService
                 'analysis' => $analysis,
                 'generated_at' => $report->ai_generated_at->toIso8601String(),
                 'images' => $report->images,
+                'metrics' => [
+                    'puntos' => $report->puntos,
+                    'estatus_calificacion' => $report->estatus_calificacion,
+                    'cuentas_activas' => $report->cuentas_activas,
+                    'consultas_buro' => $report->consultas_buro,
+                    'alertas' => $report->alertas,
+                    'puntualidad' => $report->puntualidad,
+                    'uso_creditos' => $report->uso_creditos,
+                    'anos_experiencia' => $report->anos_experiencia,
+                ],
             ];
         } catch (\Throwable $e) {
             Log::error("Error Groq análisis Zenfi {$report->clave}: " . $e->getMessage());

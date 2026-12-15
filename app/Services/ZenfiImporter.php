@@ -343,6 +343,96 @@ class ZenfiImporter
     }
 
     /**
+     * Detecta la sección de Zenfi a partir del texto leído dentro de la captura (OCR / Vision).
+     */
+    public static function classifyImageByText(string $text): ?string
+    {
+        $low = mb_strtolower($text);
+        $low = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $low);
+
+        // Orden específico: pantallas con encabezados propios de Zenfi
+        if (str_contains($low, 'tu calificacion') || str_contains($low, 'calificacion crediticia') || str_contains($low, 'de que se compone tu calificacion') || str_contains($low, 'no tienes calificacion')) {
+            return 'calificacion';
+        }
+        if (str_contains($low, 'robo de identidad') || str_contains($low, 'se registro un nuevo') || str_contains($low, 'se registraron') || str_contains($low, 'marcar como leida')) {
+            return 'alertas';
+        }
+        if (str_contains($low, 'pagos que has realizado a tiempo') || (str_contains($low, 'puntualidad') && str_contains($low, 'impacto en tu calificacion'))) {
+            return 'puntualidad';
+        }
+        if (str_contains($low, 'uso de tus creditos') || str_contains($low, 'saldo utilizado en tus tarjetas')) {
+            return 'uso_creditos';
+        }
+        if (str_contains($low, 'anos de experiencia') || str_contains($low, 'antiguedad de tus creditos') || str_contains($low, 'credito mas antiguo')) {
+            return 'experiencia';
+        }
+        if (str_contains($low, 'consultas a buro') || str_contains($low, 'consultas de buro') || str_contains($low, 'han consultado tu historial') || str_contains($low, 'consultas realizadas')) {
+            return 'consultas_buro';
+        }
+        if (str_contains($low, 'cuentas activas') || str_contains($low, 'reportadas por buro de credito')) {
+            return 'cuentas_activas';
+        }
+        if (str_contains($low, 'otorgante') || str_contains($low, 'financiera') || str_contains($low, 'tienda comercial')) {
+            return 'detalle_otorgante';
+        }
+
+        return null;
+    }
+
+    public static function normalizeCategoryKey(string $raw): string
+    {
+        $low = mb_strtolower(trim($raw));
+        $low = str_replace(['á', 'é', 'í', 'ó', 'ú', 'ñ'], ['a', 'e', 'i', 'o', 'u', 'n'], $low);
+
+        if (isset(self::IMAGE_CATEGORIES[$low])) {
+            return $low;
+        }
+        if (str_contains($low, 'calificacion') || str_contains($low, 'score') || str_contains($low, 'puntaje')) {
+            return 'calificacion';
+        }
+        if (str_contains($low, 'alerta')) {
+            return 'alertas';
+        }
+        if (str_contains($low, 'puntualidad')) {
+            return 'puntualidad';
+        }
+        if (str_contains($low, 'uso')) {
+            return 'uso_creditos';
+        }
+        if (str_contains($low, 'experiencia') || str_contains($low, 'anos')) {
+            return 'experiencia';
+        }
+        if (str_contains($low, 'cuentas activas') || str_contains($low, 'cuenta activa')) {
+            return 'cuentas_activas';
+        }
+        if (str_contains($low, 'buro') || str_contains($low, 'consulta')) {
+            return 'consultas_buro';
+        }
+        if (str_contains($low, 'otorgante') || str_contains($low, 'banco') || str_contains($low, 'financiera') || str_contains($low, 'tienda')) {
+            return 'detalle_otorgante';
+        }
+
+        return 'otra';
+    }
+
+    /**
+     * Ordena una lista de capturas siguiendo el orden estándar de secciones de Zenfi.
+     *
+     * @param list<array<string, mixed>> $images
+     * @return list<array<string, mixed>>
+     */
+    public static function sortImages(array $images): array
+    {
+        $order = array_flip(array_keys(self::IMAGE_CATEGORIES));
+        usort($images, static function (array $a, array $b) use ($order): int {
+            $oa = $order[$a['category'] ?? 'otra'] ?? 99;
+            $ob = $order[$b['category'] ?? 'otra'] ?? 99;
+            return $oa !== $ob ? $oa <=> $ob : strcmp((string) ($a['file_name'] ?? ''), (string) ($b['file_name'] ?? ''));
+        });
+        return array_values($images);
+    }
+
+    /**
      * @param list<string> $parts
      */
     private function findClaveSegmentIndex(array $parts): int

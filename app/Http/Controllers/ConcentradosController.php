@@ -10,6 +10,7 @@ use App\Services\ZenfiImporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -626,6 +627,7 @@ class ConcentradosController extends Controller
 
     public function analyzeZenfi(ZenfiReport $report, AiSummaryService $aiService): JsonResponse
     {
+        @set_time_limit(120);
         $result = $aiService->analyzeZenfiReport($report);
 
         if (empty($result['ok'])) {
@@ -660,30 +662,98 @@ class ConcentradosController extends Controller
         return redirect()->back();
     }
 
-    public function uploadZenfiImage(Request $request, ZenfiReport $report): RedirectResponse
+    /**
+     * Sube una o múltiples capturas de Zenfi en un solo paso, las clasifica automáticamente
+     * y opcionalmente dispara el análisis IA (Groq + OCR/Vision) al instante.
+     */
+    public function uploadZenfiImage(Request $request, ZenfiReport $report, AiSummaryService $aiService): JsonResponse|RedirectResponse
     {
+        @set_time_limit(120);
+
         $validated = $request->validate([
-            'category' => 'required|string|in:' . implode(',', array_keys(ZenfiImporter::IMAGE_CATEGORIES)),
-            'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'images' => 'nullable|array|min:1|max:25',
+            'images.*' => 'image|mimes:jpg,jpeg,png,webp|max:10240',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'replace_existing' => 'nullable|boolean',
+            'auto_analyze' => 'nullable|boolean',
         ]);
 
-        $file = $request->file('image');
-        $path = $file->store("zenfi/{$report->clave}", 'public');
-        $category = $validated['category'];
+        $files = $request->file('images') ?: ($request->file('image') ? [$request->file('image')] : []);
+        if (empty($files)) {
+            if ($request->wantsJson()) {
+                return response()->json(['message' => 'Selecciona al menos una imagen para subir.'], 422);
+            }
+            return redirect()->back();
+        }
 
+        $replaceExisting = (bool) ($validated['replace_existing'] ?? false);
+        $autoAnalyze = array_key_exists('auto_analyze', $validated) ? (bool) $validated['auto_analyze'] : true;
+
+        $disk = Storage::disk('public');
         $images = is_array($report->images) ? $report->images : [];
-        $images[] = [
-            'path' => $path,
-            'file_name' => $file->getClientOriginalName(),
-            'rel_path' => $file->getClientOriginalName(),
-            'category' => $category,
-            'label' => ZenfiImporter::IMAGE_CATEGORIES[$category] ?? 'Captura',
-            'size' => $file->getSize(),
-            'ocr_text' => null,
-            'manual' => true,
-        ];
 
-        $report->update(['images' => $images]);
+        if ($replaceExisting) {
+            foreach ($images as $oldImg) {
+                if (!empty($oldImg['path'])) {
+                    $disk->delete((string) $oldImg['path']);
+                }
+            }
+            $images = [];
+        }
+
+        $uploadedCount = 0;
+        foreach ($files as $file) {
+            $path = $file->store("zenfi/{$report->clave}", 'public');
+            $origName = $file->getClientOriginalName();
+            // Clasificación inicial por nombre; OCR/Vision y Groq la refinan inmediatamente después
+            $category = ZenfiImporter::classifyImage($origName);
+
+            $images[] = [
+                'path' => $path,
+                'file_name' => $origName,
+                'rel_path' => $origName,
+                'category' => $category,
+                'label' => ZenfiImporter::IMAGE_CATEGORIES[$category] ?? 'Captura',
+                'size' => $file->getSize(),
+                'ocr_text' => null,
+                'manual' => true,
+            ];
+            $uploadedCount++;
+        }
+
+        $report->images = ZenfiImporter::sortImages($images);
+        if ($replaceExisting) {
+            $report->fecha_consulta = now()->toDateString();
+        }
+        $report->save();
+
+        $aiResult = null;
+        if ($autoAnalyze) {
+            $aiResult = $aiService->analyzeZenfiReport($report, true);
+        }
+
+        if ($request->wantsJson()) {
+            $report->refresh();
+            return response()->json([
+                'ok' => true,
+                'uploaded_count' => $uploadedCount,
+                'images' => $report->images ?? [],
+                'fecha_consulta' => $report->fecha_consulta ? $report->fecha_consulta->format('Y-m-d') : null,
+                'metrics' => [
+                    'puntos' => $report->puntos,
+                    'estatus_calificacion' => $report->estatus_calificacion,
+                    'cuentas_activas' => $report->cuentas_activas,
+                    'consultas_buro' => $report->consultas_buro,
+                    'alertas' => $report->alertas,
+                    'puntualidad' => $report->puntualidad,
+                    'uso_creditos' => $report->uso_creditos,
+                    'anos_experiencia' => $report->anos_experiencia,
+                ],
+                'analysis' => $report->ai_analysis,
+                'generated_at' => $report->ai_generated_at ? $report->ai_generated_at->toIso8601String() : null,
+                'ai_error' => ($aiResult && empty($aiResult['ok'])) ? ($aiResult['error'] ?? null) : null,
+            ]);
+        }
 
         return redirect()->back();
     }
