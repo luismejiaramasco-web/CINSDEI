@@ -277,10 +277,10 @@ class ChecadorController extends Controller
     {
         $token = $this->resolveKioskToken();
         $provided = (string) ($request->query('k') ?: $request->cookie(self::KIOSK_COOKIE, ''));
-        $isAdmin = Auth::check() && Auth::user()->isAdmin();
+        $isLoggedIn = Auth::check();
 
-        if (!$isAdmin && !hash_equals($token, $provided)) {
-            abort(403, 'Enlace de tablet inválido. Abre el reloj checador desde el enlace autorizado en Administración.');
+        if (!$isLoggedIn && !hash_equals($token, $provided)) {
+            abort(403, 'Enlace de tablet inválido. Abre el reloj checador desde el enlace autorizado en el panel.');
         }
 
         // Persistir autorización en la tablet por 1 año (HttpOnly) para que funcione aunque se instale en inicio
@@ -426,14 +426,14 @@ class ChecadorController extends Controller
 
     private function authorizeAdmin(Request $request): void
     {
-        if (!$request->user() || !$request->user()->isAdmin()) {
-            abort(403, 'Solo administradores pueden gestionar el reloj checador.');
+        if (!$request->user()) {
+            abort(403, 'Debes iniciar sesión para gestionar el reloj checador.');
         }
     }
 
     private function authorizeKiosk(Request $request): void
     {
-        if (Auth::check() && Auth::user()->isAdmin()) {
+        if (Auth::check()) {
             return;
         }
         $expected = $this->resolveKioskToken();

@@ -20,16 +20,14 @@ class ChecadorTest extends TestCase
         return substr(hash_hmac('sha256', 'cinsdei-kiosk-token', (string) config('app.key')), 0, 20);
     }
 
-    public function test_admin_can_manage_employees_and_non_admin_is_forbidden(): void
+    public function test_authenticated_user_can_manage_employees_and_guest_is_redirected(): void
     {
-        $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
-        $seller = User::factory()->create(['rol' => User::ROL_VENDEDOR]);
+        $user = User::factory()->create(['rol' => User::ROL_VENDEDOR]);
 
-        $this->actingAs($seller)
-            ->get(route('asistencias.index'))
-            ->assertForbidden();
+        $this->get(route('asistencias.index'))
+            ->assertRedirect(route('login'));
 
-        $this->actingAs($admin)
+        $this->actingAs($user)
             ->post(route('asistencias.employees.store'), [
                 'nombre' => 'Maria Lopez',
                 'puesto' => 'Recepción',
@@ -43,7 +41,7 @@ class ChecadorTest extends TestCase
         $emp = Employee::where('pin', '4821')->firstOrFail();
         $this->assertSame('Maria Lopez', $emp->nombre);
 
-        $this->actingAs($admin)
+        $this->actingAs($user)
             ->get(route('asistencias.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
