@@ -3,10 +3,27 @@
 @tailwind utilities;
 
 /* === TailAdmin v2 Base Global === */
+html, body {
+    height: 100%;
+    -webkit-tap-highlight-color: transparent;
+}
+
 body {
     margin: 0;
     font-family: 'Outfit', 'Inter', sans-serif;
     @apply bg-gray-50 text-gray-800 antialiased; 
+}
+
+button, a {
+    touch-action: manipulation;
+}
+
+/* Safe-area para iPhone PWA (Notch / Dynamic Island / Home Indicator) */
+.pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+}
+.pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 h1, h2, h3, h4, h5, h6 { 

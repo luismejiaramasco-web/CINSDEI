@@ -9,23 +9,37 @@ const isIOS = ref(false);
 const STORAGE_KEY = 'pwa_banner_dismissed_until';
 
 onMounted(() => {
+    const isStandalone =
+        window.navigator.standalone === true ||
+        window.matchMedia('(display-mode: standalone)').matches;
+
+    if (isStandalone) {
+        return;
+    }
+
+    try {
+        const dismissedUntil = Number(localStorage.getItem(STORAGE_KEY) || 0);
+        if (dismissedUntil > Date.now()) {
+            return;
+        }
+    } catch {
+        // Ignorar
+    }
+
     // Detect iOS
     isIOS.value = 
         (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream) || 
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
     // Initial check for iOS instructions (if not standalone)
-    if (isIOS.value && !window.navigator.standalone) {
+    if (isIOS.value) {
         showBanner.value = true;
     }
 
     // Listen for automatic prompt (Android/Chrome/Edge)
     window.addEventListener('beforeinstallprompt', (e) => {
-        // Prevent default browser prompt
         e.preventDefault();
-        // Save the event
         deferredPrompt.value = e;
-        // Show our custom banner
         showBanner.value = true;
     });
 
@@ -54,11 +68,17 @@ const handleInstall = async () => {
 
 const dismissBanner = () => {
     showBanner.value = false;
+    try {
+        // Recordar descarte por 14 días
+        localStorage.setItem(STORAGE_KEY, String(Date.now() + 14 * 24 * 60 * 60 * 1000));
+    } catch {
+        // Ignorar
+    }
 };
 </script>
 
 <template>
-    <div v-if="showBanner" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] w-[95%] max-w-[500px] animate-slide-up">
+    <div v-if="showBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[100] w-[94%] max-w-[480px] pb-safe animate-slide-up">
         <div class="bg-white rounded-2xl shadow-theme-lg border border-gray-200 overflow-hidden relative border-t-4 border-t-[#465FFF]">
             
             <!-- CONTENIDO -->
@@ -115,11 +135,11 @@ const dismissBanner = () => {
 @keyframes slideUp {
     from {
         opacity: 0;
-        transform: translate(-1/2, 50px);
+        transform: translate(-50%, 50px);
     }
     to {
         opacity: 1;
-        transform: translate(-1/2, 0);
+        transform: translate(-50%, 0);
     }
 }
 </style>

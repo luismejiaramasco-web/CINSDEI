@@ -29,10 +29,10 @@ export default defineConfig({
                 name: 'CINSDEI',
                 short_name: 'CINSDEI',
                 description: 'Sistema de Gestión de Clientes y Bitácora',
-                theme_color: '#0091DA', // Tu azul corporativo (Barra de estado en Android)
+                theme_color: '#465FFF', // Azul corporativo TailAdmin v2
                 background_color: '#ffffff',
                 display: 'standalone',  // Modo App Nativa (sin barra de navegador)
-                orientation: 'portrait', // Bloquear en vertical (opcional)
+                orientation: 'any',     // Permitir vertical y horizontal en tablets/móviles
                 scope: '/',
                 start_url: '/',
                 icons: [
