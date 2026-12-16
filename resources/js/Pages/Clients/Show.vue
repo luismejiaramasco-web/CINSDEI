@@ -644,7 +644,7 @@ const handleDeleteDoc = (doc) => {
                                 <dd class="text-gray-800 font-medium mt-0.5 text-xs whitespace-pre-line bg-gray-50 p-2.5 rounded-lg border border-gray-100">{{ client.especialidades }}</dd>
                             </div>
                             <div v-if="client.actividades_padron">
-                                <dt class="text-xs font-medium text-gray-400">Actividades Padrón de Proveedores</dt>
+                                <dt class="text-xs font-medium text-gray-400">Actividades en Constancia de Situación Fiscal</dt>
                                 <dd class="text-gray-800 font-medium mt-0.5 text-xs whitespace-pre-line bg-gray-50 p-2.5 rounded-lg border border-gray-100">{{ client.actividades_padron }}</dd>
                             </div>
                             <div>

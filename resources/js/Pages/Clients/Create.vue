@@ -178,7 +178,7 @@ const irDashboard = () => router.get(route('dashboard'));
                             <textarea v-model="form.especialidades" rows="2" placeholder="Ej. Venta de alimentos e instrumentos de limpieza en general (jarcería)..." class="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10"></textarea>
                         </div>
                         <div class="md:col-span-12">
-                            <label class="block text-sm font-medium text-gray-700 mb-1.5">Actividades en Padrón de Proveedores</label>
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">Actividades en Constancia de Situación Fiscal</label>
                             <textarea v-model="form.actividades_padron" rows="2" placeholder="Ej. Otros intermediarios de comercio al por mayor, Comercio al por menor en tiendas de abarrotes..." class="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10"></textarea>
                         </div>
                         <div class="md:col-span-12">
