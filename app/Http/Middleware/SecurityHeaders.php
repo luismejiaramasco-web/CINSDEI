@@ -36,6 +36,7 @@ class SecurityHeaders
         $csp .= "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.gstatic.com; ";
         $csp .= "font-src 'self' https://fonts.gstatic.com data:; ";
         $csp .= "img-src 'self' data: https: blob:; ";
+        $csp .= "media-src 'self' blob:; ";
         $csp .= "connect-src $connectSrc; ";
         $csp .= "frame-src 'self' https://www.google.com https://maps.google.com; ";
         $csp .= "frame-ancestors 'none'; ";
@@ -49,7 +50,9 @@ class SecurityHeaders
         $response->headers->set('X-XSS-Protection', '1; mode=block');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        // Permitir cámara únicamente en el modo kiosco del reloj checador (/checador)
+        $cameraPolicy = $request->is('checador', 'checador/*') ? 'camera=(self)' : 'camera=()';
+        $response->headers->set('Permissions-Policy', "{$cameraPolicy}, microphone=(), geolocation=()");
 
         return $response;
     }

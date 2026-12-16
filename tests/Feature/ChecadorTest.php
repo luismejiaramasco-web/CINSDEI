@@ -69,9 +69,10 @@ class ChecadorTest extends TestCase
 
         $token = $this->kioskToken();
 
-        // Con token autorizado abre modo kiosco
+        // Con token autorizado abre modo kiosco y permite cámara solo para el mismo origen
         $this->get(route('checador.kiosk', ['k' => $token]))
             ->assertOk()
+            ->assertHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()')
             ->assertInertia(fn ($page) => $page->component('Checador/Kiosk'));
 
         // Lookup PIN inicial sugiere 'entrada'
