@@ -9,18 +9,30 @@ const props = defineProps({
     tipos: { type: Object, default: () => ({}) },
 });
 
-// Reloj sincronizado con la hora oficial del servidor (independiente del reloj local de la tablet)
+// Reloj sincronizado con la hora oficial del servidor
 const serverOffsetMs = ref(new Date(props.serverTimeIso).getTime() - Date.now());
 const nowTick = ref(Date.now() + serverOffsetMs.value);
 let clockTimer = null;
 
-const formattedTime = computed(() =>
+const nowDateObj = computed(() => new Date(nowTick.value));
+
+const greetingText = computed(() => {
+    const h = nowDateObj.value.getHours();
+    if (h < 12) return 'Buenos días';
+    if (h < 19) return 'Buenas tardes';
+    return 'Buenas noches';
+});
+
+const formattedTimeHM = computed(() =>
     new Intl.DateTimeFormat('es-MX', {
         hour: '2-digit',
         minute: '2-digit',
-        second: '2-digit',
         hour12: false,
-    }).format(new Date(nowTick.value))
+    }).format(nowDateObj.value)
+);
+
+const formattedSeconds = computed(() =>
+    String(nowDateObj.value.getSeconds()).padStart(2, '0')
 );
 
 const formattedDate = computed(() =>
@@ -29,15 +41,111 @@ const formattedDate = computed(() =>
         day: 'numeric',
         month: 'long',
         year: 'numeric',
-    }).format(new Date(nowTick.value))
+    }).format(nowDateObj.value)
 );
 
-// Cámara de la tablet (WebRTC nativo, 0 dependencias)
+// Audio (Web Audio API + Web Speech API en español, 0 archivos externos)
+const SOUND_STORAGE_KEY = 'cinsdei_kiosk_sound';
+const soundEnabled = ref(true);
+let audioCtx = null;
+
+const getAudioCtx = () => {
+    if (typeof window === 'undefined') return null;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+};
+
+const playTone = (freq, durationSec, startOffset = 0, gainPeak = 0.14, type = 'sine') => {
+    if (!soundEnabled.value) return;
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + durationSec + 0.02);
+};
+
+const playTapSound = () => {
+    playTone(640, 0.045, 0, 0.08, 'sine');
+};
+
+const playSuccessChime = () => {
+    // Acorde ascendente limpio de confirmación (Do - Mi - Sol - Do)
+    playTone(523.25, 0.14, 0.0, 0.16, 'triangle');
+    playTone(659.25, 0.16, 0.09, 0.16, 'triangle');
+    playTone(783.99, 0.18, 0.18, 0.18, 'triangle');
+    playTone(1046.5, 0.32, 0.27, 0.16, 'sine');
+};
+
+const playErrorSound = () => {
+    playTone(230, 0.14, 0.0, 0.14, 'sawtooth');
+    playTone(185, 0.22, 0.16, 0.14, 'sawtooth');
+};
+
+const pickSpanishVoice = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    return (
+        voices.find((v) => v.lang && v.lang.toLowerCase() === 'es-mx') ||
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('es-us')) ||
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('es')) ||
+        null
+    );
+};
+
+const speak = (text) => {
+    if (!soundEnabled.value || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'es-MX';
+        utter.rate = 1.0;
+        utter.pitch = 1.0;
+        utter.volume = 1.0;
+        const voice = pickSpanishVoice();
+        if (voice) utter.voice = voice;
+        window.speechSynthesis.speak(utter);
+    } catch {
+        // Silencioso si el dispositivo no tiene motor TTS
+    }
+};
+
+const toggleSound = () => {
+    soundEnabled.value = !soundEnabled.value;
+    try {
+        localStorage.setItem(SOUND_STORAGE_KEY, soundEnabled.value ? '1' : '0');
+    } catch {
+        // Ignorar
+    }
+    if (soundEnabled.value) {
+        playTapSound();
+    }
+};
+
+const firstNameOf = (fullName) => {
+    const clean = String(fullName || '').trim();
+    return clean ? clean.split(/\s+/)[0] : '';
+};
+
+// Cámara de la tablet (WebRTC nativo)
 const videoEl = ref(null);
 const canvasEl = ref(null);
 const cameraReady = ref(false);
 const cameraError = ref('');
-const facingMode = ref('user'); // 'user' (frontal) | 'environment' (trasera)
+const facingMode = ref('user');
 let mediaStream = null;
 
 const stopCamera = () => {
@@ -52,14 +160,14 @@ const startCamera = async () => {
     stopCamera();
     cameraError.value = '';
     if (!navigator?.mediaDevices?.getUserMedia) {
-        cameraError.value = 'Este navegador no soporta cámara directa. Abre el enlace en Chrome o Safari bajo HTTPS.';
+        cameraError.value = 'Navegador sin soporte de cámara directa. Abre en Chrome bajo HTTPS.';
         return;
     }
     try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
             video: {
                 facingMode: { ideal: facingMode.value },
-                width: { ideal: 960 },
+                width: { ideal: 720 },
                 height: { ideal: 720 },
             },
             audio: false,
@@ -70,7 +178,7 @@ const startCamera = async () => {
             cameraReady.value = true;
         }
     } catch {
-        cameraError.value = 'Permite el acceso a la cámara en tu tablet y pulsa "Reintentar cámara".';
+        cameraError.value = 'Permite el acceso a la cámara y pulsa Reintentar.';
     }
 };
 
@@ -103,7 +211,7 @@ const capturePhotoBlob = () =>
         );
     });
 
-// Estado del flujo de checada: 'pin' | 'select_tipo' | 'done'
+// Flujo de checada: 'pin' | 'select_tipo' | 'done'
 const step = ref('pin');
 const pin = ref('');
 const loading = ref(false);
@@ -148,8 +256,12 @@ const lookupEmployee = async (code) => {
             serverOffsetMs.value = new Date(data.server_time_iso).getTime() - Date.now();
         }
         step.value = 'select_tipo';
+        const firstName = firstNameOf(data.employee?.nombre);
+        speak(`Hola ${firstName}, selecciona tu registro.`);
     } catch (err) {
+        playErrorSound();
         errorMsg.value = err?.response?.data?.message || 'PIN no válido. Intenta nuevamente.';
+        speak('Pin incorrecto. Intenta nuevamente.');
         pin.value = '';
     } finally {
         loading.value = false;
@@ -158,6 +270,7 @@ const lookupEmployee = async (code) => {
 
 const pressDigit = (d) => {
     if (loading.value || step.value !== 'pin') return;
+    playTapSound();
     errorMsg.value = '';
     if (pin.value.length >= 4) return;
     pin.value += String(d);
@@ -168,19 +281,41 @@ const pressDigit = (d) => {
 
 const backspacePin = () => {
     if (loading.value || step.value !== 'pin') return;
+    playTapSound();
     pin.value = pin.value.slice(0, -1);
     errorMsg.value = '';
 };
 
 const clearPin = () => {
     if (loading.value) return;
+    playTapSound();
     pin.value = '';
     errorMsg.value = '';
+};
+
+const voiceForConfirmation = (att) => {
+    const name = firstNameOf(att.empleado);
+    if (att.tipo === 'entrada') {
+        return att.es_retardo
+            ? `Bienvenido ${name}. Entrada registrada con retardo.`
+            : `Bienvenido ${name}. Entrada registrada correctamente.`;
+    }
+    if (att.tipo === 'comida_inicio') {
+        return `Buen provecho ${name}. Salida a comida registrada.`;
+    }
+    if (att.tipo === 'comida_fin') {
+        return `Bienvenido de regreso ${name}. Regreso de comida registrado.`;
+    }
+    if (att.tipo === 'salida') {
+        return `Hasta pronto ${name}. Salida registrada. Buen descanso.`;
+    }
+    return `Registro guardado para ${name}.`;
 };
 
 const submitPunch = async (tipo) => {
     if (loading.value || !employee.value) return;
     if (!cameraReady.value) {
+        playErrorSound();
         errorMsg.value = 'La cámara debe estar activa para tomar la foto de asistencia.';
         return;
     }
@@ -205,11 +340,20 @@ const submitPunch = async (tipo) => {
 
         lastConfirmation.value = data.attendance;
         step.value = 'done';
+        playSuccessChime();
+        // Dejar sonar el timbre 350ms antes de la voz de confirmación
+        setTimeout(() => {
+            if (lastConfirmation.value) {
+                speak(voiceForConfirmation(lastConfirmation.value));
+            }
+        }, 350);
+
         clearResetTimer();
         resetTimer = setTimeout(() => {
             resetFlow();
-        }, 4500);
+        }, 5000);
     } catch (err) {
+        playErrorSound();
         errorMsg.value = err?.response?.data?.message || err?.message || 'No se pudo registrar la asistencia.';
     } finally {
         loading.value = false;
@@ -234,6 +378,16 @@ const handleKeydown = (e) => {
 };
 
 onMounted(() => {
+    try {
+        const saved = localStorage.getItem(SOUND_STORAGE_KEY);
+        if (saved === '0') soundEnabled.value = false;
+    } catch {
+        // Ignorar
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        // Precargar voces de Android/Chrome
+        window.speechSynthesis.getVoices();
+    }
     startCamera();
     clockTimer = setInterval(() => {
         nowTick.value = Date.now() + serverOffsetMs.value;
@@ -246,40 +400,73 @@ onBeforeUnmount(() => {
     clearResetTimer();
     if (clockTimer) clearInterval(clockTimer);
     window.removeEventListener('keydown', handleKeydown);
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+    }
 });
 </script>
 
 <template>
     <Head title="Reloj Checador - CINSDEI" />
 
-    <div class="min-h-[100dvh] w-full bg-gray-950 text-white flex flex-col pt-safe pb-safe select-none">
-        <!-- Barra superior del Kiosco -->
-        <header class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-gray-800 bg-gray-900/90">
+    <!-- Diseño optimizado para Tablet Vertical (Samsung Galaxy Tab SM-X133 8.7" 800x1340) en Modo Claro -->
+    <div class="h-[100dvh] w-full bg-gradient-to-b from-[#F4F7FF] via-gray-50 to-white text-gray-900 flex flex-col overflow-hidden pt-safe pb-safe select-none">
+        <!-- Barra superior compacta -->
+        <header class="flex items-center justify-between px-4 py-2.5 bg-white/95 border-b border-gray-200 shrink-0">
             <div class="flex items-center gap-2.5">
-                <ApplicationLogo class="h-8 w-auto" />
-                <div>
-                    <span class="font-extrabold text-base sm:text-lg tracking-tight block leading-none">
-                        CINS<span class="text-[#7592FF]">DEI</span>
+                <ApplicationLogo class="h-7 w-auto" />
+                <div class="leading-tight">
+                    <span class="font-extrabold text-base tracking-tight text-gray-900">
+                        CINS<span class="text-[#465FFF]">DEI</span>
                     </span>
-                    <span class="text-[11px] text-gray-400">Reloj Checador</span>
+                    <span class="text-[11px] font-medium text-gray-400 ml-1.5">Reloj Checador</span>
                 </div>
             </div>
 
-            <div class="text-right">
-                <div class="text-xl sm:text-3xl font-mono font-extrabold tracking-wider text-white leading-none">
-                    {{ formattedTime }}
-                </div>
-                <div class="text-[11px] sm:text-xs text-gray-400 capitalize mt-0.5">
-                    {{ formattedDate }}
-                </div>
+            <div class="flex items-center gap-2">
+                <button
+                    type="button"
+                    @click="toggleSound"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors"
+                    :class="soundEnabled ? 'border-blue-200 bg-[#ECF3FF] text-[#465FFF]' : 'border-gray-200 bg-gray-100 text-gray-500'"
+                >
+                    <span>{{ soundEnabled ? 'Voz y sonido: ON' : 'Silencio' }}</span>
+                </button>
+                <button
+                    type="button"
+                    @click="toggleFacingMode"
+                    class="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-600 hover:bg-gray-50"
+                >
+                    Cámara
+                </button>
             </div>
         </header>
 
-        <!-- Cuerpo principal: 2 columnas en tablet horizontal / vertical en retrato -->
-        <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 p-4 sm:p-6 max-w-6xl w-full mx-auto items-center">
-            <!-- Columna Cámara -->
-            <section class="lg:col-span-6 flex flex-col gap-3">
-                <div class="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-gray-900 border-2 border-gray-800 shadow-2xl">
+        <!-- Contenedor vertical centrado (sin scroll en SM-X133 vertical) -->
+        <main class="flex-1 flex flex-col justify-between gap-3 p-3.5 sm:p-5 max-w-xl w-full mx-auto min-h-0">
+            <!-- BLOQUE PRIORITARIO 1: BIENVENIDA + RELOJ GRANDE + CÁMARA COMPACTA EN VIVO -->
+            <section class="rounded-2xl bg-white border border-gray-200 shadow-theme-sm p-3.5 sm:p-4 flex items-center justify-between gap-3 shrink-0">
+                <div class="min-w-0 flex-1">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ECF3FF] text-[#465FFF] text-[11px] font-bold uppercase tracking-wider">
+                        {{ greetingText }} — Bienvenido
+                    </span>
+                    <div class="mt-1.5 flex items-baseline gap-1 font-mono leading-none">
+                        <span class="text-5xl sm:text-6xl font-black tracking-tight text-gray-900">
+                            {{ formattedTimeHM }}
+                        </span>
+                        <span class="text-xl sm:text-2xl font-bold text-[#465FFF]">
+                            :{{ formattedSeconds }}
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-medium text-gray-500 capitalize mt-1 truncate">
+                        {{ formattedDate }}
+                    </p>
+                </div>
+
+                <!-- Vista previa compacta de la cámara -->
+                <div class="relative h-24 w-24 sm:h-28 sm:w-28 rounded-2xl overflow-hidden bg-gray-100 border-2 shrink-0 shadow-sm"
+                    :class="cameraReady ? 'border-emerald-400' : 'border-red-300'"
+                >
                     <video
                         ref="videoEl"
                         autoplay
@@ -290,102 +477,71 @@ onBeforeUnmount(() => {
                     ></video>
                     <canvas ref="canvasEl" class="hidden"></canvas>
 
-                    <!-- Guía visual de rostro -->
-                    <div
-                        v-if="cameraReady"
-                        class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                    <span
+                        class="absolute bottom-1 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full text-[9px] font-bold whitespace-nowrap"
+                        :class="cameraReady ? 'bg-emerald-600/90 text-white' : 'bg-red-600/90 text-white'"
                     >
-                        <div class="w-44 h-56 sm:w-52 sm:h-64 rounded-full border-2 border-dashed border-white/45"></div>
-                    </div>
+                        {{ cameraReady ? 'Cámara lista' : 'Sin cámara' }}
+                    </span>
 
-                    <!-- Estado de cámara -->
-                    <div class="absolute top-3 left-3 flex items-center gap-2">
-                        <span
-                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold backdrop-blur-sm"
-                            :class="cameraReady ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-red-500/20 text-red-300 border border-red-400/30'"
-                        >
-                            <span class="h-2 w-2 rounded-full" :class="cameraReady ? 'bg-emerald-400' : 'bg-red-400'"></span>
-                            {{ cameraReady ? 'Cámara lista' : 'Sin cámara' }}
-                        </span>
-                    </div>
-
-                    <div class="absolute top-3 right-3 flex items-center gap-2">
-                        <button
-                            type="button"
-                            @click="toggleFacingMode"
-                            class="px-3 py-1.5 rounded-lg bg-black/60 hover:bg-black/80 border border-white/15 text-[11px] font-semibold text-white"
-                        >
-                            Cambiar cámara
-                        </button>
-                    </div>
-
-                    <!-- Error cámara -->
-                    <div
+                    <button
                         v-if="cameraError"
-                        class="absolute inset-0 bg-gray-950/90 flex flex-col items-center justify-center p-6 text-center gap-3"
+                        type="button"
+                        @click="startCamera"
+                        class="absolute inset-0 bg-white/90 flex items-center justify-center p-1 text-center text-[10px] font-bold text-[#465FFF]"
                     >
-                        <p class="text-sm font-semibold text-red-300">{{ cameraError }}</p>
-                        <button
-                            type="button"
-                            @click="startCamera"
-                            class="px-4 py-2 rounded-xl bg-[#465FFF] text-white text-xs font-bold"
-                        >
-                            Reintentar cámara
-                        </button>
-                    </div>
+                        Reintentar cámara
+                    </button>
                 </div>
-
-                <p class="text-center text-xs text-gray-400">
-                    Mira de frente a la cámara al confirmar tu checada; la foto se tomará automáticamente.
-                </p>
             </section>
 
-            <!-- Columna Interactiva: PIN / Selección de Tipo / Confirmación -->
-            <section class="lg:col-span-6 rounded-2xl bg-white text-gray-900 p-5 sm:p-7 shadow-2xl border border-gray-200">
-                <!-- Error general -->
+            <!-- BLOQUE PRIORITARIO 2: TECLADO NUMÉRICO GRANDE / CHECADA / CONFIRMACIÓN -->
+            <section class="flex-1 rounded-2xl bg-white border border-gray-200 shadow-theme-sm p-4 sm:p-5 flex flex-col justify-center min-h-0">
+                <div
+                    v-if="cameraError"
+                    class="mb-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 text-center"
+                >
+                    {{ cameraError }}
+                </div>
+
                 <div
                     v-if="errorMsg"
-                    class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm font-semibold text-red-700"
+                    class="mb-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs sm:text-sm font-semibold text-red-700 text-center"
                 >
                     {{ errorMsg }}
                 </div>
 
-                <!-- PASO 1: TECLADO PIN 4 DÍGITOS -->
-                <div v-if="step === 'pin'" class="space-y-5">
-                    <div class="text-center">
-                        <h1 class="text-lg sm:text-xl font-extrabold text-gray-900">
+                <!-- PASO 1: PIN DE 4 DÍGITOS + TECLADO GRANDE -->
+                <div v-if="step === 'pin'" class="flex-1 flex flex-col justify-between gap-3">
+                    <div class="text-center space-y-2">
+                        <h1 class="text-base sm:text-lg font-extrabold text-gray-800">
                             Ingresa tu PIN de 4 dígitos
                         </h1>
-                        <p class="text-xs text-gray-500 mt-0.5">
-                            Colócate frente a la cámara y digita tu clave personal
+                        <!-- 4 casillas de PIN -->
+                        <div class="flex items-center justify-center gap-3">
+                            <div
+                                v-for="i in 4"
+                                :key="i"
+                                class="h-12 w-12 sm:h-14 sm:w-14 rounded-xl border-2 flex items-center justify-center text-3xl font-black transition-all"
+                                :class="pin.length >= i ? 'border-[#465FFF] bg-[#ECF3FF] text-[#465FFF] scale-105' : 'border-gray-200 bg-gray-50 text-gray-300'"
+                            >
+                                {{ pin.length >= i ? '•' : '' }}
+                            </div>
+                        </div>
+                        <p v-if="loading" class="text-xs font-bold text-[#465FFF]">
+                            Verificando PIN...
                         </p>
                     </div>
 
-                    <!-- 4 Puntos visuales del PIN -->
-                    <div class="flex items-center justify-center gap-3.5 py-1">
-                        <div
-                            v-for="i in 4"
-                            :key="i"
-                            class="h-12 w-12 sm:h-14 sm:w-14 rounded-xl border-2 flex items-center justify-center text-2xl font-extrabold transition-all"
-                            :class="pin.length >= i ? 'border-[#465FFF] bg-[#ECF3FF] text-[#465FFF]' : 'border-gray-200 bg-gray-50 text-gray-300'"
-                        >
-                            {{ pin.length >= i ? '•' : '' }}
-                        </div>
-                    </div>
-
-                    <div v-if="loading" class="text-center text-xs font-semibold text-[#465FFF]">
-                        Verificando PIN...
-                    </div>
-
-                    <!-- Teclado numérico grande táctil -->
-                    <div class="grid grid-cols-3 gap-2.5 sm:gap-3 max-w-xs mx-auto">
+                    <!-- Teclado numérico grande optimizado para dedo en vertical -->
+                    <div class="grid grid-cols-3 gap-2.5 sm:gap-3 flex-1 max-h-[380px]">
                         <button
                             v-for="n in [1, 2, 3, 4, 5, 6, 7, 8, 9]"
                             :key="n"
                             type="button"
                             @click="pressDigit(n)"
                             :disabled="loading"
-                            class="h-14 sm:h-16 rounded-2xl bg-gray-100 hover:bg-gray-200 active:bg-[#465FFF] active:text-white text-2xl font-bold text-gray-900 transition-colors"
+                            class="min-h-[60px] rounded-2xl border border-gray-200 bg-gray-50 hover:bg-[#ECF3FF] hover:border-[#465FFF]/40 active:bg-[#465FFF] active:text-white text-3xl font-extrabold text-gray-900 shadow-theme-xs transition-all"
                         >
                             {{ n }}
                         </button>
@@ -393,7 +549,7 @@ onBeforeUnmount(() => {
                             type="button"
                             @click="clearPin"
                             :disabled="loading"
-                            class="h-14 sm:h-16 rounded-2xl bg-gray-50 hover:bg-gray-200 border border-gray-200 text-xs font-bold text-gray-600"
+                            class="min-h-[60px] rounded-2xl border border-gray-200 bg-white hover:bg-gray-100 active:bg-gray-200 text-sm font-bold text-gray-600"
                         >
                             Limpiar
                         </button>
@@ -401,7 +557,7 @@ onBeforeUnmount(() => {
                             type="button"
                             @click="pressDigit(0)"
                             :disabled="loading"
-                            class="h-14 sm:h-16 rounded-2xl bg-gray-100 hover:bg-gray-200 active:bg-[#465FFF] active:text-white text-2xl font-bold text-gray-900 transition-colors"
+                            class="min-h-[60px] rounded-2xl border border-gray-200 bg-gray-50 hover:bg-[#ECF3FF] hover:border-[#465FFF]/40 active:bg-[#465FFF] active:text-white text-3xl font-extrabold text-gray-900 shadow-theme-xs transition-all"
                         >
                             0
                         </button>
@@ -409,95 +565,88 @@ onBeforeUnmount(() => {
                             type="button"
                             @click="backspacePin"
                             :disabled="loading"
-                            class="h-14 sm:h-16 rounded-2xl bg-gray-50 hover:bg-gray-200 border border-gray-200 text-xs font-bold text-gray-600"
+                            class="min-h-[60px] rounded-2xl border border-gray-200 bg-white hover:bg-gray-100 active:bg-gray-200 text-sm font-bold text-gray-600"
                         >
                             Borrar
                         </button>
                     </div>
                 </div>
 
-                <!-- PASO 2: EMPLEADO IDENTIFICADO -> ELEGIR CHECADA Y TOMAR FOTO -->
-                <div v-else-if="step === 'select_tipo' && employee" class="space-y-5">
-                    <div class="flex items-start justify-between gap-2 border-b border-gray-100 pb-4">
-                        <div>
+                <!-- PASO 2: EMPLEADO IDENTIFICADO -> 4 BOTONES GRANDES -->
+                <div v-else-if="step === 'select_tipo' && employee" class="flex-1 flex flex-col justify-between gap-4">
+                    <div class="flex items-start justify-between gap-2 border-b border-gray-100 pb-3">
+                        <div class="min-w-0">
                             <span class="text-xs font-bold uppercase tracking-wider text-[#465FFF] block">
-                                Hola
+                                {{ greetingText }}
                             </span>
-                            <h2 class="text-xl sm:text-2xl font-extrabold text-gray-900 leading-tight">
+                            <h2 class="text-xl sm:text-2xl font-extrabold text-gray-900 truncate">
                                 {{ employee.nombre }}
                             </h2>
-                            <p v-if="employee.puesto" class="text-xs text-gray-500 mt-0.5">
+                            <p v-if="employee.puesto" class="text-xs text-gray-500">
                                 {{ employee.puesto }}
                             </p>
                         </div>
                         <button
                             type="button"
                             @click="resetFlow"
-                            class="px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-600 hover:bg-gray-50 shrink-0"
+                            class="px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-xs font-bold text-gray-600 hover:bg-gray-50 shrink-0"
                         >
                             Cancelar
                         </button>
                     </div>
 
-                    <!-- Checadas previas de hoy -->
-                    <div v-if="todayPunches.length > 0" class="rounded-xl bg-gray-50 border border-gray-200 p-3 space-y-1.5">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
-                            Registros de hoy
+                    <div v-if="todayPunches.length > 0" class="rounded-xl bg-gray-50 border border-gray-200 p-2.5 space-y-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                            Checadas de hoy
                         </span>
                         <div class="flex flex-wrap gap-1.5">
                             <span
                                 v-for="(p, i) in todayPunches"
                                 :key="i"
-                                class="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700"
+                                class="px-2 py-0.5 rounded-md bg-white border border-gray-200 text-xs font-semibold text-gray-700"
                             >
                                 {{ p.tipo_label }}: <strong class="font-mono text-gray-900">{{ p.hora }}</strong>
                             </span>
                         </div>
                     </div>
 
-                    <!-- 4 Botones grandes táctiles -->
-                    <div class="space-y-2">
-                        <p class="text-xs font-semibold text-gray-600">
-                            Toca el movimiento que vas a registrar (se tomará la foto al instante):
-                        </p>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <button
-                                v-for="btn in punchButtons"
-                                :key="btn.key"
-                                type="button"
-                                @click="submitPunch(btn.key)"
-                                :disabled="loading || !cameraReady"
-                                class="relative h-20 rounded-2xl border-2 px-4 font-extrabold text-base transition-all disabled:opacity-50 flex flex-col items-center justify-center"
-                                :class="suggestedTipo === btn.key ? btn.activeClass + ' shadow-lg ring-4 ring-[#465FFF]/20' : btn.idleClass"
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+                        <button
+                            v-for="btn in punchButtons"
+                            :key="btn.key"
+                            type="button"
+                            @click="submitPunch(btn.key)"
+                            :disabled="loading || !cameraReady"
+                            class="min-h-[76px] rounded-2xl border-2 px-4 font-extrabold text-lg transition-all disabled:opacity-50 flex flex-col items-center justify-center"
+                            :class="suggestedTipo === btn.key ? btn.activeClass + ' shadow-md ring-4 ring-[#465FFF]/20' : btn.idleClass"
+                        >
+                            <span>{{ loading ? 'Registrando...' : btn.label }}</span>
+                            <span
+                                v-if="suggestedTipo === btn.key"
+                                class="text-[11px] font-bold uppercase tracking-wider mt-0.5 opacity-90"
                             >
-                                <span>{{ loading ? 'Registrando...' : btn.label }}</span>
-                                <span
-                                    v-if="suggestedTipo === btn.key"
-                                    class="text-[10px] font-bold uppercase tracking-wider mt-0.5 opacity-90"
-                                >
-                                    Sugerido
-                                </span>
-                            </button>
-                        </div>
+                                Siguiente sugerido
+                            </span>
+                        </button>
                     </div>
                 </div>
 
-                <!-- PASO 3: CONFIRMACIÓN EXITOSA -->
-                <div v-else-if="step === 'done' && lastConfirmation" class="text-center space-y-4 py-2">
-                    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                        <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <!-- PASO 3: CONFIRMACIÓN VISUAL + FOTO + SONIDO Y VOZ -->
+                <div v-else-if="step === 'done' && lastConfirmation" class="flex-1 flex flex-col items-center justify-center text-center gap-3.5">
+                    <div class="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 border-4 border-emerald-50">
+                        <svg class="h-9 w-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
                     </div>
 
                     <div>
                         <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 block">
-                            Registro guardado
+                            Asistencia registrada
                         </span>
-                        <h2 class="text-2xl font-extrabold text-gray-900 mt-0.5">
+                        <h2 class="text-2xl font-black text-gray-900 mt-0.5">
                             {{ lastConfirmation.empleado }}
                         </h2>
-                        <p class="text-sm font-bold text-[#465FFF] mt-1">
+                        <p class="text-base font-extrabold text-[#465FFF] mt-1">
                             {{ lastConfirmation.tipo_label }} — {{ lastConfirmation.hora }}
                         </p>
                         <span
@@ -510,22 +659,21 @@ onBeforeUnmount(() => {
                             v-else-if="lastConfirmation.tipo === 'entrada'"
                             class="inline-block mt-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold"
                         >
-                            Entrada a tiempo
+                            Entrada puntual
                         </span>
                     </div>
 
-                    <div v-if="lastConfirmation.foto_url" class="flex justify-center">
-                        <img
-                            :src="lastConfirmation.foto_url"
-                            alt="Foto registrada"
-                            class="h-28 w-36 rounded-xl object-cover border-2 border-emerald-200 shadow-sm"
-                        />
-                    </div>
+                    <img
+                        v-if="lastConfirmation.foto_url"
+                        :src="lastConfirmation.foto_url"
+                        alt="Foto registrada"
+                        class="h-28 w-28 rounded-2xl object-cover border-2 border-emerald-300 shadow-sm"
+                    />
 
                     <button
                         type="button"
                         @click="resetFlow"
-                        class="w-full py-3 rounded-xl bg-gray-900 text-white text-sm font-bold hover:bg-black"
+                        class="w-full max-w-xs py-3.5 rounded-2xl bg-[#465FFF] text-white text-sm font-extrabold hover:bg-[#3641F5] shadow-theme-xs"
                     >
                         Listo (Siguiente empleado)
                     </button>
