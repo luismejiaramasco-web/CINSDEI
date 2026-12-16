@@ -1,7 +1,6 @@
 <script setup>
 import { Head } from '@inertiajs/vue3';
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 
 const props = defineProps({
     serverTimeIso: { type: String, required: true },
@@ -439,63 +438,32 @@ onBeforeUnmount(() => {
 <template>
     <Head title="Reloj Checador - CINSDEI" />
 
-    <!-- Diseño optimizado para Tablet Vertical (Samsung Galaxy Tab SM-X133 8.7" 800x1340) en Modo Claro -->
-    <div class="h-[100dvh] w-full bg-gradient-to-b from-[#F4F7FF] via-gray-50 to-white text-gray-900 flex flex-col overflow-hidden pt-safe pb-safe select-none">
-        <!-- Barra superior compacta -->
-        <header class="flex items-center justify-between px-4 py-2.5 bg-white/95 border-b border-gray-200 shrink-0">
-            <div class="flex items-center gap-2.5">
-                <ApplicationLogo class="h-7 w-auto" />
-                <div class="leading-tight">
-                    <span class="font-extrabold text-base tracking-tight text-gray-900">
-                        CINS<span class="text-[#465FFF]">DEI</span>
-                    </span>
-                    <span class="text-[11px] font-medium text-gray-400 ml-1.5">Reloj Checador</span>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-2">
-                <button
-                    type="button"
-                    @click="toggleSound"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors"
-                    :class="soundEnabled ? 'border-blue-200 bg-[#ECF3FF] text-[#465FFF]' : 'border-gray-200 bg-gray-100 text-gray-500'"
-                >
-                    <span>{{ soundEnabled ? 'Voz y sonido: ON' : 'Silencio' }}</span>
-                </button>
-                <button
-                    type="button"
-                    @click="toggleFacingMode"
-                    class="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-600 hover:bg-gray-50"
-                >
-                    Cámara
-                </button>
-            </div>
-        </header>
+    <!-- Diseño vertical centrado para Samsung Galaxy Tab SM-X133 (sin encabezado, modo claro alto contraste) -->
+    <div class="relative h-[100dvh] w-full bg-gradient-to-b from-[#EEF2FF] via-slate-50 to-slate-100 text-gray-900 flex flex-col overflow-hidden pt-safe pb-safe select-none">
+        <!-- Controles discretos en esquinas superiores (sin barra de encabezado) -->
+        <button
+            type="button"
+            @click="toggleSound"
+            class="absolute top-3 left-3 z-20 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold shadow-sm transition-colors"
+            :class="soundEnabled ? 'border-blue-200 bg-white/90 text-[#465FFF]' : 'border-gray-300 bg-white/80 text-gray-500'"
+        >
+            {{ soundEnabled ? 'Voz: ON' : 'Silencio' }}
+        </button>
+        <button
+            type="button"
+            @click="toggleFacingMode"
+            class="absolute top-3 right-3 z-20 px-2.5 py-1.5 rounded-xl border border-gray-300 bg-white/90 text-[11px] font-bold text-gray-700 shadow-sm hover:bg-white"
+        >
+            Cambiar cámara
+        </button>
 
         <!-- Contenedor vertical centrado (sin scroll en SM-X133 vertical) -->
-        <main class="flex-1 flex flex-col justify-between gap-3 p-3.5 sm:p-5 max-w-xl w-full mx-auto min-h-0">
-            <!-- BLOQUE PRIORITARIO 1: BIENVENIDA + RELOJ GRANDE + CÁMARA COMPACTA EN VIVO -->
-            <section class="rounded-2xl bg-white border border-gray-200 shadow-theme-sm p-3.5 sm:p-4 flex items-center justify-between gap-3 shrink-0">
-                <div class="min-w-0 flex-1">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ECF3FF] text-[#465FFF] text-[11px] font-bold uppercase tracking-wider">
-                        {{ greetingText }} — Bienvenido
-                    </span>
-                    <div class="mt-1.5 flex items-baseline gap-1 font-mono leading-none">
-                        <span class="text-5xl sm:text-6xl font-black tracking-tight text-gray-900">
-                            {{ formattedTimeHM }}
-                        </span>
-                        <span class="text-xl sm:text-2xl font-bold text-[#465FFF]">
-                            :{{ formattedSeconds }}
-                        </span>
-                    </div>
-                    <p class="text-xs sm:text-sm font-medium text-gray-500 capitalize mt-1 truncate">
-                        {{ formattedDate }}
-                    </p>
-                </div>
-
-                <!-- Vista previa compacta de la cámara -->
-                <div class="relative h-24 w-24 sm:h-28 sm:w-28 rounded-2xl overflow-hidden bg-gray-100 border-2 shrink-0 shadow-sm"
-                    :class="cameraReady ? 'border-emerald-400' : 'border-red-300'"
+        <main class="flex-1 flex flex-col items-center justify-between gap-2.5 px-4 py-3 max-w-lg w-full mx-auto min-h-0">
+            <!-- 1. CÁMARA CENTRADA ARRIBA DEL RELOJ -->
+            <section class="w-full flex flex-col items-center shrink-0 pt-1">
+                <div
+                    class="relative h-32 w-32 sm:h-36 sm:w-36 rounded-3xl overflow-hidden bg-slate-200 border-4 shadow-md"
+                    :class="cameraReady ? 'border-emerald-500' : 'border-red-400'"
                 >
                     <video
                         ref="videoEl"
@@ -508,8 +476,8 @@ onBeforeUnmount(() => {
                     <canvas ref="canvasEl" class="hidden"></canvas>
 
                     <span
-                        class="absolute bottom-1 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full text-[9px] font-bold whitespace-nowrap"
-                        :class="cameraReady ? 'bg-emerald-600/90 text-white' : 'bg-red-600/90 text-white'"
+                        class="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap shadow-sm"
+                        :class="cameraReady ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'"
                     >
                         {{ cameraReady ? 'Cámara lista' : 'Sin cámara' }}
                     </span>
@@ -518,67 +486,85 @@ onBeforeUnmount(() => {
                         v-if="cameraError"
                         type="button"
                         @click="startCamera"
-                        class="absolute inset-0 bg-white/90 flex items-center justify-center p-1 text-center text-[10px] font-bold text-[#465FFF]"
+                        class="absolute inset-0 bg-white/95 flex items-center justify-center p-2 text-center text-xs font-bold text-[#465FFF]"
                     >
                         Reintentar cámara
                     </button>
                 </div>
+
+                <!-- 2. RELOJ GRANDE, VISUAL Y CENTRADO -->
+                <div class="mt-2.5 text-center">
+                    <span class="inline-flex items-center px-3 py-0.5 rounded-full bg-[#465FFF] text-white text-[11px] font-extrabold uppercase tracking-wider shadow-sm">
+                        {{ greetingText }} — Bienvenido
+                    </span>
+                    <div class="mt-1.5 flex items-baseline justify-center gap-1 font-mono leading-none">
+                        <span class="text-6xl sm:text-7xl font-black tracking-tight text-slate-900">
+                            {{ formattedTimeHM }}
+                        </span>
+                        <span class="text-2xl sm:text-3xl font-extrabold text-[#465FFF]">
+                            :{{ formattedSeconds }}
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-semibold text-slate-600 capitalize mt-1">
+                        {{ formattedDate }}
+                    </p>
+                </div>
             </section>
 
-            <!-- BLOQUE PRIORITARIO 2: TECLADO NUMÉRICO GRANDE / CHECADA / CONFIRMACIÓN -->
-            <section class="flex-1 rounded-2xl bg-white border border-gray-200 shadow-theme-sm p-4 sm:p-5 flex flex-col justify-center min-h-0">
+            <!-- 3. PANEL PRINCIPAL: LOGO GRANDE + TECLADO DE ALTO CONTRASTE / BOTONES / CONFIRMACIÓN -->
+            <section class="flex-1 w-full rounded-3xl bg-white border-2 border-slate-200 shadow-lg p-4 flex flex-col justify-between min-h-0">
                 <div
                     v-if="cameraError"
-                    class="mb-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 text-center"
+                    class="mb-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 text-center"
                 >
                     {{ cameraError }}
                 </div>
 
                 <div
                     v-if="errorMsg"
-                    class="mb-2.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs sm:text-sm font-semibold text-red-700 text-center"
+                    class="mb-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs sm:text-sm font-bold text-red-700 text-center"
                 >
                     {{ errorMsg }}
                 </div>
 
-                <!-- PASO 1: LOGO EMPRESA + PIN DE 4 DÍGITOS + TECLADO GRANDE -->
-                <div v-if="step === 'pin'" class="flex-1 flex flex-col justify-between gap-2.5">
-                    <div class="text-center space-y-2">
-                        <div class="flex items-center justify-center">
+                <!-- PASO 1: LOGO GRANDE + PIN + TECLADO NUMÉRICO DE ALTO CONTRASTE -->
+                <div v-if="step === 'pin'" class="flex-1 flex flex-col justify-between gap-3 min-h-0">
+                    <div class="text-center space-y-2 shrink-0">
+                        <div class="flex items-center justify-center py-0.5">
                             <img
                                 :src="companyLogo"
                                 :alt="companyName"
-                                class="h-12 sm:h-14 w-auto max-w-[200px] object-contain"
+                                class="h-20 sm:h-24 w-auto max-w-[260px] object-contain"
                             />
                         </div>
-                        <h1 class="text-sm sm:text-base font-extrabold text-gray-800">
+                        <h1 class="text-sm sm:text-base font-extrabold text-slate-800 uppercase tracking-wide">
                             Ingresa tu PIN de 4 dígitos
                         </h1>
-                        <!-- 4 casillas de PIN -->
+                        <!-- 4 casillas de PIN con bordes bien marcados -->
                         <div class="flex items-center justify-center gap-3">
                             <div
                                 v-for="i in 4"
                                 :key="i"
-                                class="h-11 w-11 sm:h-14 sm:w-14 rounded-xl border-2 flex items-center justify-center text-3xl font-black transition-all"
-                                :class="pin.length >= i ? 'border-[#465FFF] bg-[#ECF3FF] text-[#465FFF] scale-105' : 'border-gray-200 bg-gray-50 text-gray-300'"
+                                class="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl border-2 flex items-center justify-center text-3xl font-black transition-all shadow-inner"
+                                :class="pin.length >= i ? 'border-[#465FFF] bg-[#ECF3FF] text-[#465FFF] scale-105' : 'border-slate-300 bg-slate-100 text-slate-300'"
                             >
                                 {{ pin.length >= i ? '•' : '' }}
                             </div>
                         </div>
-                        <p v-if="loading" class="text-xs font-bold text-[#465FFF]">
+                        <p v-if="loading" class="text-xs font-extrabold text-[#465FFF]">
                             Verificando PIN...
                         </p>
                     </div>
 
-                    <!-- Teclado numérico grande optimizado para dedo en vertical -->
-                    <div class="grid grid-cols-3 gap-2.5 sm:gap-3 flex-1 max-h-[360px]">
+                    <!-- Teclado numérico de alto contraste sobre bandeja gris-azulada -->
+                    <div class="flex-1 rounded-2xl bg-slate-100 border border-slate-200 p-2.5 grid grid-cols-3 gap-2.5">
                         <button
                             v-for="n in [1, 2, 3, 4, 5, 6, 7, 8, 9]"
                             :key="n"
                             type="button"
                             @click="pressDigit(n)"
                             :disabled="loading"
-                            class="min-h-[56px] rounded-2xl border border-gray-200 bg-gray-50 hover:bg-[#ECF3FF] hover:border-[#465FFF]/40 active:bg-[#465FFF] active:text-white text-3xl font-extrabold text-gray-900 shadow-theme-xs transition-all"
+                            class="min-h-[58px] rounded-2xl border-2 border-slate-300 bg-white hover:border-[#465FFF] hover:bg-[#ECF3FF] active:bg-[#465FFF] active:text-white active:border-[#465FFF] text-3xl sm:text-4xl font-black text-slate-900 shadow-sm transition-all"
                         >
                             {{ n }}
                         </button>
@@ -586,7 +572,7 @@ onBeforeUnmount(() => {
                             type="button"
                             @click="clearPin"
                             :disabled="loading"
-                            class="min-h-[56px] rounded-2xl border border-gray-200 bg-white hover:bg-gray-100 active:bg-gray-200 text-sm font-bold text-gray-600"
+                            class="min-h-[58px] rounded-2xl border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 active:bg-amber-500 active:text-white text-sm font-black uppercase tracking-wide text-amber-900 shadow-sm transition-all"
                         >
                             Limpiar
                         </button>
@@ -594,7 +580,7 @@ onBeforeUnmount(() => {
                             type="button"
                             @click="pressDigit(0)"
                             :disabled="loading"
-                            class="min-h-[56px] rounded-2xl border border-gray-200 bg-gray-50 hover:bg-[#ECF3FF] hover:border-[#465FFF]/40 active:bg-[#465FFF] active:text-white text-3xl font-extrabold text-gray-900 shadow-theme-xs transition-all"
+                            class="min-h-[58px] rounded-2xl border-2 border-slate-300 bg-white hover:border-[#465FFF] hover:bg-[#ECF3FF] active:bg-[#465FFF] active:text-white active:border-[#465FFF] text-3xl sm:text-4xl font-black text-slate-900 shadow-sm transition-all"
                         >
                             0
                         </button>
@@ -602,7 +588,7 @@ onBeforeUnmount(() => {
                             type="button"
                             @click="backspacePin"
                             :disabled="loading"
-                            class="min-h-[56px] rounded-2xl border border-gray-200 bg-white hover:bg-gray-100 active:bg-gray-200 text-sm font-bold text-gray-600"
+                            class="min-h-[58px] rounded-2xl border-2 border-red-300 bg-red-50 hover:bg-red-100 active:bg-red-600 active:text-white text-sm font-black uppercase tracking-wide text-red-700 shadow-sm transition-all"
                         >
                             Borrar
                         </button>
