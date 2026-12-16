@@ -112,8 +112,8 @@ const speak = (text) => {
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = 'es-MX';
-        utter.rate = 1.0;
-        utter.pitch = 1.0;
+        utter.rate = 1.25;
+        utter.pitch = 1.03;
         utter.volume = 1.0;
         const voice = pickSpanishVoice();
         if (voice) utter.voice = voice;
@@ -257,7 +257,7 @@ const lookupEmployee = async (code) => {
         }
         step.value = 'select_tipo';
         const firstName = firstNameOf(data.employee?.nombre);
-        speak(`Hola ${firstName}, selecciona tu registro.`);
+        speak(`Hola ${firstName}`);
     } catch (err) {
         playErrorSound();
         errorMsg.value = err?.response?.data?.message || 'PIN no válido. Intenta nuevamente.';
@@ -341,12 +341,12 @@ const submitPunch = async (tipo) => {
         lastConfirmation.value = data.attendance;
         step.value = 'done';
         playSuccessChime();
-        // Dejar sonar el timbre 350ms antes de la voz de confirmación
+        // Dejar sonar el inicio del timbre 150ms antes de la voz de confirmación
         setTimeout(() => {
             if (lastConfirmation.value) {
                 speak(voiceForConfirmation(lastConfirmation.value));
             }
-        }, 350);
+        }, 150);
 
         clearResetTimer();
         resetTimer = setTimeout(() => {
