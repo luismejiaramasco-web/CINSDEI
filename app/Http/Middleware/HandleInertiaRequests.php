@@ -38,7 +38,28 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
-            'facturacion_url' => config('services.facturacion.url', 'https://facturacion.cinsdei.com'),
+            'facturacion_url' => $this->resolveFacturacionUrl($request),
         ];
+    }
+
+    private function resolveFacturacionUrl(Request $request): string
+    {
+        if (! \App\Providers\AppServiceProvider::isLocalHost($request->getHost())) {
+            return (string) config('services.facturacion.url', 'https://facturacion.cinsdei.com');
+        }
+
+        $explicitLocal = config('services.facturacion.local_url');
+        if (is_string($explicitLocal) && $explicitLocal !== '') {
+            return $explicitLocal;
+        }
+
+        $scheme = \App\Providers\AppServiceProvider::isHttpsRequest($request) ? 'https' : 'http';
+        $host = $request->getHost();
+        if (str_contains($host, ':')) {
+            $host = "[{$host}]";
+        }
+        $port = (int) config('services.facturacion.local_port', 8081);
+
+        return "{$scheme}://{$host}:{$port}";
     }
 }

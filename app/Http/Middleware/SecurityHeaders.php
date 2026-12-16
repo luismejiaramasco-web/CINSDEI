@@ -28,8 +28,10 @@ class SecurityHeaders
             $connectSrc .= " ws://*:5173 http://*:5173";
         }
 
+        $isHttps = \App\Providers\AppServiceProvider::isHttpsRequest($request);
+
         $csp = "default-src 'self'; ";
-        if (config('app.env') !== 'local') {
+        if (config('app.env') !== 'local' && $isHttps) {
             $csp .= "upgrade-insecure-requests; ";
         }
         $csp .= "script-src $scriptSrc; ";
@@ -49,7 +51,9 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-XSS-Protection', '1; mode=block');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        if ($isHttps) {
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
         // Permitir cámara únicamente en el modo kiosco del reloj checador (/checador)
         $cameraPolicy = $request->is('checador', 'checador/*') ? 'camera=(self)' : 'camera=()';
         $response->headers->set('Permissions-Policy', "{$cameraPolicy}, microphone=(), geolocation=()");

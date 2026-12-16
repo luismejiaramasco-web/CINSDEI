@@ -22,6 +22,8 @@ return [
 
     'facturacion' => [
         'url' => env('FACTURACION_URL', 'https://facturacion.cinsdei.com'),
+        'local_url' => env('FACTURACION_LOCAL_URL'),
+        'local_port' => (int) env('FACTURACION_LOCAL_PORT', 8081),
     ],
 
     'finkok' => [
