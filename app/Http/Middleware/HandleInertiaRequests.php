@@ -38,6 +38,7 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+            'facturacion_url' => config('services.facturacion.url', 'https://facturacion.cinsdei.com'),
         ];
     }
 }

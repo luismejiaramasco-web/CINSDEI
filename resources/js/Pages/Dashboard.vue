@@ -334,6 +334,12 @@ const quickModules = [
                     >
                         {{ mod.label }}
                     </Link>
+                    <a
+                        :href="$page.props.facturacion_url || 'https://facturacion.cinsdei.com'"
+                        class="inline-flex items-center px-3 py-1.5 rounded-lg border border-[#465FFF]/30 bg-[#ECF3FF] text-xs font-bold text-[#465FFF] hover:bg-[#DDE9FF] transition-colors shadow-theme-xs"
+                    >
+                        Facturación CINSDEI
+                    </a>
                 </div>
             </div>
 

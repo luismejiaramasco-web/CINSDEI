@@ -20,6 +20,10 @@ return [
         'vision_model' => env('GROQ_VISION_MODEL'),
     ],
 
+    'facturacion' => [
+        'url' => env('FACTURACION_URL', 'https://facturacion.cinsdei.com'),
+    ],
+
     'finkok' => [
         'username' => env('FINKOK_USERNAME'),
         'password' => env('FINKOK_PASSWORD'),

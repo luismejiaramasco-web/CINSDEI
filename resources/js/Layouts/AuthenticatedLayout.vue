@@ -71,6 +71,7 @@ onBeforeUnmount(() => {
 
 const page = usePage();
 const userRole = computed(() => page.props.auth?.user?.rol || '');
+const facturacionUrl = computed(() => page.props.facturacion_url || 'https://facturacion.cinsdei.com');
 
 // Íconos SVG oficiales de TailAdmin v2 (reactivos al cambiar de ruta)
 const navigation = computed(() => {
@@ -286,6 +287,32 @@ const subscribeToPush = async () => {
                                     {{ item.name }}
                                 </span>
                             </Link>
+                        </li>
+                        <li>
+                            <a
+                                :href="facturacionUrl"
+                                @click="closeMobileSidebar"
+                                class="menu-item group menu-item-inactive"
+                                :class="!isSidebarOpen && !isMobileSidebarOpen ? 'justify-center px-2' : ''"
+                                :title="!isSidebarOpen ? 'Facturación CINSDEI' : ''"
+                            >
+                                <svg
+                                    class="size-5 shrink-0 menu-item-icon-inactive"
+                                    width="20"
+                                    height="20"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="1.6"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                >
+                                    <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                <span v-if="isSidebarOpen || isMobileSidebarOpen" class="text-sm font-medium truncate flex-1">
+                                    Facturación CINSDEI
+                                </span>
+                            </a>
                         </li>
                     </ul>
                 </div>
