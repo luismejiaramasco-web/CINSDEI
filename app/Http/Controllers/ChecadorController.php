@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\Company;
 use App\Models\Employee;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -286,10 +287,15 @@ class ChecadorController extends Controller
         // Persistir autorización en la tablet por 1 año (HttpOnly) para que funcione aunque se instale en inicio
         Cookie::queue(cookie(self::KIOSK_COOKIE, $token, 60 * 24 * 365, '/checador', null, $request->isSecure(), true, false, 'Lax'));
 
+        $company = Company::whereNotNull('logo_path')->latest()->first() ?? Company::first();
+        $companyLogo = ($company && $company->logo_path) ? '/storage/' . $company->logo_path : '/logo.png';
+
         return Inertia::render('Checador/Kiosk', [
             'serverTimeIso' => now()->toIso8601String(),
             'kioskToken' => $token,
             'tipos' => Attendance::TIPOS,
+            'companyLogo' => $companyLogo,
+            'companyName' => $company?->nombre ?: 'CINSDEI',
         ]);
     }
 
