@@ -97,6 +97,16 @@ class ConcentradosTest extends TestCase
                 ->component('Concentrados/Terminales')
                 ->has('terminals', 1)
             );
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard')
+                ->where('financial.debitos_cuentas', 1500.5)
+                ->where('financial.adeudo_total', 7500)
+                ->where('terminals.total', 1)
+                ->where('stats.total_clients', 1)
+            );
     }
 
     public function test_terminal_crud_and_verificacion_math(): void
