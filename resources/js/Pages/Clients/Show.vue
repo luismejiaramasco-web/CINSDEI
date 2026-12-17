@@ -410,7 +410,7 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                     <Link :href="route('clients.index')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 w-full sm:w-auto">
                         Volver
                     </Link>
-                    <Link :href="route('clients.edit', client.id)" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] w-full sm:w-auto">
+                    <Link v-if="$page.props.auth.permissions?.includes('clients.edit')" :href="route('clients.edit', client.id)" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] w-full sm:w-auto">
                         Editar Afiliado
                     </Link>
                 </div>
@@ -698,6 +698,7 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
 
                     <!-- FIEL y CSD (Credenciales SAT Privadas) -->
                     <ClientSatCredentialsCard
+                        v-if="$page.props.auth.permissions?.includes('clients.sat_credentials') && sat_credentials"
                         :client-id="client.id"
                         :credentials="sat_credentials"
                         :compact="true"

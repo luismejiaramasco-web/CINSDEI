@@ -1,6 +1,6 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ref, computed, onMounted } from 'vue';
 import AppButton from '@/Components/AppButton.vue';
 import AppSearchableSelect from '@/Components/AppSearchableSelect.vue';
@@ -212,14 +212,17 @@ const searchResults = computed(() => {
     };
 });
 
-const quickModules = [
-    { label: 'Saldos', href: route('concentrados.saldos') },
-    { label: 'Matriz de Bancos', href: route('concentrados.bancos') },
-    { label: 'Cortes y Pagos', href: route('concentrados.cortes-pagos') },
-    { label: 'Terminales MP', href: route('concentrados.terminales') },
-    { label: 'Observaciones Financieras', href: route('concentrados.observaciones-financieras') },
-    { label: 'Reloj Checador', href: route('asistencias.index') },
-];
+const page = usePage();
+const can = (perm) => (page.props.auth?.permissions || []).includes(perm);
+
+const quickModules = computed(() => [
+    { label: 'Saldos', href: route('concentrados.saldos'), perm: 'concentrados.saldos' },
+    { label: 'Matriz de Bancos', href: route('concentrados.bancos'), perm: 'concentrados.bancos' },
+    { label: 'Cortes y Pagos', href: route('concentrados.cortes-pagos'), perm: 'concentrados.cortes_pagos' },
+    { label: 'Terminales MP', href: route('concentrados.terminales'), perm: 'concentrados.terminales' },
+    { label: 'Observaciones Financieras', href: route('concentrados.observaciones-financieras'), perm: 'concentrados.observaciones' },
+    { label: 'Reloj Checador', href: route('asistencias.index'), perm: 'checador.view' },
+].filter((m) => can(m.perm)));
 </script>
 
 <template>
@@ -247,13 +250,13 @@ const quickModules = [
                     >
                         Ruta de Hoy
                     </a>
-                    <AppButton :href="route('asistencias.index')" variant="secondary" class="text-xs">
+                    <AppButton v-if="can('checador.view')" :href="route('asistencias.index')" variant="secondary" class="text-xs">
                         Reloj Checador
                     </AppButton>
-                    <AppButton :href="route('agenda.index')" variant="secondary" class="text-xs">
+                    <AppButton v-if="can('agenda.view')" :href="route('agenda.index')" variant="secondary" class="text-xs">
                         Agendar Cita
                     </AppButton>
-                    <AppButton :href="route('clients.create')" variant="primary" class="text-xs">
+                    <AppButton v-if="can('clients.create')" :href="route('clients.create')" variant="primary" class="text-xs">
                         + Nuevo Afiliado
                     </AppButton>
                 </div>
@@ -304,7 +307,7 @@ const quickModules = [
                                 </div>
                                 <div class="flex items-center gap-1.5 shrink-0">
                                     <button
-                                        v-if="c.clave"
+                                        v-if="c.clave && can('dashboard.ai_summary')"
                                         type="button"
                                         @click="searchQuery = ''; requestAffiliateSummary(c.clave)"
                                         class="px-2.5 py-1 rounded-lg bg-purple-50 text-[11px] font-semibold text-purple-700 hover:bg-purple-100"
@@ -312,6 +315,7 @@ const quickModules = [
                                         Resumen IA
                                     </button>
                                     <Link
+                                        v-if="can('clients.view')"
                                         :href="route('clients.show', c.id)"
                                         @click="searchQuery = ''"
                                         class="px-2.5 py-1 rounded-lg bg-[#ECF3FF] text-[11px] font-semibold text-[#465FFF] hover:bg-[#d8e6ff]"
@@ -335,6 +339,7 @@ const quickModules = [
                         {{ mod.label }}
                     </Link>
                     <a
+                        v-if="can('facturacion.access')"
                         :href="$page.props.facturacion_url || 'https://facturacion.cinsdei.com'"
                         class="inline-flex items-center px-3 py-1.5 rounded-lg border border-[#465FFF]/30 bg-[#ECF3FF] text-xs font-bold text-[#465FFF] hover:bg-[#DDE9FF] transition-colors shadow-theme-xs"
                     >

@@ -341,7 +341,7 @@ const irDashboard = () => router.get(route('dashboard'));
                 </div>
 
                 <!-- Tarjeta 3.5: FIEL y CSD (almacenamiento privado) -->
-                <ClientSatCredentialsCard :client-id="client.id" :credentials="sat_credentials" />
+                <ClientSatCredentialsCard v-if="$page.props.auth.permissions?.includes('clients.sat_credentials') && sat_credentials" :client-id="client.id" :credentials="sat_credentials" />
 
                 <!-- Tarjeta 4: Cuentas Bancarias -->
                 <ClientBancosForm

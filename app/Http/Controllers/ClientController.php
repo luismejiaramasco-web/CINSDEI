@@ -116,7 +116,9 @@ class ClientController extends Controller
         
         return Inertia::render('Clients/Show', [
             'client' => $client,
-            'sat_credentials' => $this->formatSatCredentials($client),
+            'sat_credentials' => Auth::user()->hasPermission('clients.sat_credentials')
+                ? $this->formatSatCredentials($client)
+                : null,
         ]);
     }
 
@@ -124,7 +126,9 @@ class ClientController extends Controller
     { 
         return Inertia::render('Clients/Edit', [
             'client' => $client,
-            'sat_credentials' => $this->formatSatCredentials($client),
+            'sat_credentials' => Auth::user()->hasPermission('clients.sat_credentials')
+                ? $this->formatSatCredentials($client)
+                : null,
             'regimenes' => SatRegimenes::all(),
             'sat_bancos' => SatBancos::all(),
         ]); 
@@ -327,7 +331,6 @@ class ClientController extends Controller
      */
     public function storeBankContract(Request $request, Client $client, int $bankIndex)
     {
-        $this->authorize('update', $client);
         @set_time_limit(300);
 
         $request->validate([
@@ -374,8 +377,6 @@ class ClientController extends Controller
      */
     public function viewBankContract(Request $request, Client $client, int $bankIndex, int $contractIndex)
     {
-        $this->authorize('view', $client);
-
         $bancos = is_array($client->bancos) ? array_values($client->bancos) : [];
         $contract = $bancos[$bankIndex]['contratos'][$contractIndex] ?? null;
 
@@ -432,8 +433,6 @@ class ClientController extends Controller
      */
     public function destroyBankContract(Request $request, Client $client, int $bankIndex, int $contractIndex)
     {
-        $this->authorize('update', $client);
-
         $bancos = is_array($client->bancos) ? array_values($client->bancos) : [];
         $contract = $bancos[$bankIndex]['contratos'][$contractIndex] ?? null;
 
@@ -606,8 +605,6 @@ class ClientController extends Controller
      */
     public function storeSatCredential(Request $request, Client $client, string $type)
     {
-        $this->authorize('update', $client);
-
         $request->validate([
             'cer_file' => [
                 'nullable',
@@ -679,8 +676,6 @@ class ClientController extends Controller
      */
     public function downloadSatCredential(Client $client, string $type, string $fileKind)
     {
-        $this->authorize('view', $client);
-
         $prefix = $type === 'fiel' ? 'fiel' : 'csd';
         $path = $client->{"{$prefix}_{$fileKind}_path"};
         $name = $client->{"{$prefix}_{$fileKind}_name"} ?: "{$client->rfc}_{$prefix}.{$fileKind}";
@@ -697,8 +692,6 @@ class ClientController extends Controller
      */
     public function destroySatCredential(Client $client, string $type)
     {
-        $this->authorize('update', $client);
-
         $prefix = $type === 'fiel' ? 'fiel' : 'csd';
         foreach (["{$prefix}_cer_path", "{$prefix}_key_path"] as $col) {
             if (!empty($client->{$col})) {

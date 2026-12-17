@@ -13,7 +13,7 @@ class ClientPolicy
      */
     public function viewAny(User $user): bool
     {
-        return true; // Todos pueden ver la lista
+        return $user->hasPermission('clients.view');
     }
 
     /**
@@ -21,7 +21,7 @@ class ClientPolicy
      */
     public function view(User $user, Client $client): bool
     {
-        return true; // Todos pueden ver detalles
+        return $user->hasPermission('clients.view');
     }
 
     /**
@@ -29,7 +29,7 @@ class ClientPolicy
      */
     public function create(User $user): bool
     {
-        return true; // Todos pueden crear clientes
+        return $user->hasPermission('clients.create');
     }
 
     /**
@@ -37,7 +37,7 @@ class ClientPolicy
      */
     public function update(User $user, Client $client): bool
     {
-        return true; // Según instrucciones, atención al cliente puede crear/comentar. Asumimos editar info básica también.
+        return $user->hasPermission('clients.edit');
     }
 
     /**
@@ -45,7 +45,6 @@ class ClientPolicy
      */
     public function delete(User $user, Client $client): bool
     {
-        // Solo administradores y vendedores pueden borrar clientes
-        return $user->canManageQuotations();
+        return $user->hasPermission('clients.delete');
     }
 }

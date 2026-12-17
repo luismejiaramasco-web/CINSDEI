@@ -1,8 +1,16 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import PermissionsMatrix from '@/Pages/Users/PermissionsMatrix.vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import InputError from '@/Components/InputError.vue';
 import TextInput from '@/Components/TextInput.vue';
+import { watch } from 'vue';
+
+const props = defineProps({
+    permissionModules: { type: Array, default: () => [] },
+    roleDefaults: { type: Object, default: () => ({}) },
+    canAssignAdmin: { type: Boolean, default: false },
+});
 
 const form = useForm({
     name: '',
@@ -11,7 +19,16 @@ const form = useForm({
     password_confirmation: '',
     rol: 'vendedor',
     apodo: '',
+    activo: true,
+    permissions: [...(props.roleDefaults?.vendedor || [])],
 });
+
+watch(
+    () => form.rol,
+    (newRole) => {
+        form.permissions = [...(props.roleDefaults?.[newRole] || [])];
+    }
+);
 
 const submit = () => {
     form.post(route('users.store'), {
@@ -21,11 +38,10 @@ const submit = () => {
 </script>
 
 <template>
-    <Head title="Nuevo Colaborador" />
+    <Head title="Nuevo Usuario" />
 
     <AuthenticatedLayout>
-        <div class="space-y-6 max-w-3xl mx-auto">
-            <!-- Header TailAdmin -->
+        <div class="space-y-6 max-w-4xl mx-auto">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div class="flex items-center gap-3">
                     <Link :href="route('users.index')" class="p-2 hover:bg-gray-100 rounded-lg transition-colors border border-gray-200 bg-white shadow-theme-xs">
@@ -34,8 +50,8 @@ const submit = () => {
                         </svg>
                     </Link>
                     <div>
-                        <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Nuevo Colaborador</h1>
-                        <p class="text-sm text-gray-500 mt-0.5">Módulo de administración y acceso de equipo.</p>
+                        <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Nuevo Usuario</h1>
+                        <p class="text-sm text-gray-500 mt-0.5">Define datos de acceso, rol y permisos por módulo.</p>
                     </div>
                 </div>
                 <Link :href="route('users.index')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
@@ -43,21 +59,14 @@ const submit = () => {
                 </Link>
             </div>
 
-            <!-- Card TailAdmin -->
             <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
                 <form @submit.prevent="submit" class="space-y-6">
-                    
-                    <!-- Ficha de Identidad -->
+                    <!-- Información del Usuario -->
                     <div>
                         <div class="border-b border-gray-100 pb-3 mb-4">
-                            <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
-                                <svg class="w-5 h-5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                </svg>
-                                Información del Usuario
-                            </h3>
+                            <h3 class="text-base font-semibold text-gray-800">Información del Usuario</h3>
                         </div>
-                        
+
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1.5">Nombre Completo *</label>
@@ -80,22 +89,31 @@ const submit = () => {
                     <!-- Seguridad y Rol -->
                     <div class="pt-2">
                         <div class="border-b border-gray-100 pb-3 mb-4">
-                            <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
-                                <svg class="w-5 h-5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                                </svg>
-                                Acceso y Privilegios
-                            </h3>
+                            <h3 class="text-base font-semibold text-gray-800">Acceso, Rol y Estado</h3>
                         </div>
-                        
+
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div class="md:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Rol de Usuario *</label>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Rol Base *</label>
                                 <select id="role" v-model="form.rol" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required>
                                     <option value="vendedor">Vendedor / Consultor</option>
-                                    <option value="atencion_al_cliente">Atención al Afiliado (Solo Lectura)</option>
-                                    <option value="administrador">Administrador de Sistema</option>
+                                    <option value="atencion_al_cliente">Atención al Afiliado</option>
+                                    <option v-if="canAssignAdmin" value="administrador">Administrador de Sistema</option>
                                 </select>
+                                <InputError class="mt-1" :message="form.errors.rol" />
+                            </div>
+
+                            <div class="flex items-end">
+                                <label class="flex items-center gap-3 h-11 w-full rounded-lg border border-gray-200 bg-gray-50/70 px-4 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        v-model="form.activo"
+                                        class="h-4 w-4 rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]"
+                                    />
+                                    <span class="text-sm font-medium text-gray-800">
+                                        Cuenta activa (permitir inicio de sesión)
+                                    </span>
+                                </label>
                             </div>
 
                             <div>
@@ -111,13 +129,21 @@ const submit = () => {
                         </div>
                     </div>
 
-                    <!-- Footer -->
+                    <!-- Permisos por Módulo y Función -->
+                    <PermissionsMatrix
+                        v-model="form.permissions"
+                        :modules="permissionModules"
+                        :role="form.rol"
+                        :role-defaults="roleDefaults"
+                    />
+                    <InputError class="mt-1" :message="form.errors.permissions" />
+
                     <div class="flex justify-end gap-3 pt-6 border-t border-gray-100">
                         <Link :href="route('users.index')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
                             Cancelar
                         </Link>
                         <button type="submit" :disabled="form.processing" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-6 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50">
-                            {{ form.processing ? 'Registrando...' : 'Registrar Colaborador' }}
+                            {{ form.processing ? 'Registrando...' : 'Registrar Usuario' }}
                         </button>
                     </div>
                 </form>

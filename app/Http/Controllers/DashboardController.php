@@ -21,6 +21,11 @@ class DashboardController extends Controller
     public function index()
     {
         $user = Auth::user();
+        if (!$user->hasPermission('dashboard.view')) {
+            $fallback = $user->firstAllowedRoute();
+            return redirect()->route($fallback === 'dashboard' ? 'profile.edit' : $fallback);
+        }
+
         $userId = $user->id;
         $now = now();
 
