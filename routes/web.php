@@ -73,6 +73,18 @@ Route::middleware('auth')->group(function () {
     Route::delete('/clients/{client}/bancos/{bankIndex}/contratos/{contractIndex}', [ClientController::class, 'destroyBankContract'])
         ->name('clients.bancos.contratos.destroy');
 
+    // === CREDENCIALES SAT POR AFILIADO (FIEL Y CSD EN ALMACENAMIENTO PRIVADO) ===
+    Route::post('/clients/{client}/sat-credentials/{type}', [ClientController::class, 'storeSatCredential'])
+        ->whereIn('type', ['fiel', 'csd'])
+        ->name('clients.sat-credentials.store');
+    Route::get('/clients/{client}/sat-credentials/{type}/{fileKind}', [ClientController::class, 'downloadSatCredential'])
+        ->whereIn('type', ['fiel', 'csd'])
+        ->whereIn('fileKind', ['cer', 'key'])
+        ->name('clients.sat-credentials.download');
+    Route::delete('/clients/{client}/sat-credentials/{type}', [ClientController::class, 'destroySatCredential'])
+        ->whereIn('type', ['fiel', 'csd'])
+        ->name('clients.sat-credentials.destroy');
+
     // === CONCENTRADOS FINANCIEROS Y TERMINALES ===
     Route::get('/concentrados/saldos', [ConcentradosController::class, 'saldos'])->name('concentrados.saldos');
     Route::get('/concentrados/bancos', [ConcentradosController::class, 'bancos'])->name('concentrados.bancos');

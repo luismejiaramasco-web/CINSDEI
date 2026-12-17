@@ -114,13 +114,17 @@ class ClientController extends Controller
             'documents' => fn($q) => $q->with('user')->orderBy('year', 'desc')->orderBy('month', 'desc')->latest()
         ]);
         
-        return Inertia::render('Clients/Show', ['client' => $client]);
+        return Inertia::render('Clients/Show', [
+            'client' => $client,
+            'sat_credentials' => $this->formatSatCredentials($client),
+        ]);
     }
 
     public function edit(Client $client) 
     { 
         return Inertia::render('Clients/Edit', [
             'client' => $client,
+            'sat_credentials' => $this->formatSatCredentials($client),
             'regimenes' => SatRegimenes::all(),
             'sat_bancos' => SatBancos::all(),
         ]); 
@@ -595,6 +599,174 @@ class ClientController extends Controller
             . 'p{margin:0 0 12px;white-space:pre-wrap}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}td{border:1px solid #cbd5e1;padding:6px 10px;vertical-align:top}</style></head>'
             . "<body><div class=\"bar\"><strong>{$safeTitle}</strong><a class=\"btn\" href=\"{$safeDownload}\">Descargar Word original</a></div>"
             . "<div class=\"page\">{$bodyHtml}</div></body></html>";
+    }
+
+    /**
+     * Guarda archivos .cer, .key y contraseña cifrada para FIEL o CSD del afiliado en disco privado.
+     */
+    public function storeSatCredential(Request $request, Client $client, string $type)
+    {
+        $this->authorize('update', $client);
+
+        $request->validate([
+            'cer_file' => [
+                'nullable',
+                'file',
+                'max:10240',
+                function (string $attribute, $value, \Closure $fail) {
+                    if ($value && strtolower((string) $value->getClientOriginalExtension()) !== 'cer') {
+                        $fail('El archivo de certificado debe tener extensión .cer.');
+                    }
+                },
+            ],
+            'key_file' => [
+                'nullable',
+                'file',
+                'max:10240',
+                function (string $attribute, $value, \Closure $fail) {
+                    if ($value && strtolower((string) $value->getClientOriginalExtension()) !== 'key') {
+                        $fail('El archivo de llave privada debe tener extensión .key.');
+                    }
+                },
+            ],
+            'password' => 'nullable|string|max:255',
+        ]);
+
+        if (!$request->hasFile('cer_file') && !$request->hasFile('key_file') && !$request->filled('password')) {
+            return back()->withErrors([
+                $type => 'Selecciona al menos el archivo .cer, .key o escribe la contraseña.',
+            ]);
+        }
+
+        $prefix = $type === 'fiel' ? 'fiel' : 'csd';
+        $updates = [];
+
+        if ($request->hasFile('cer_file')) {
+            $cerFile = $request->file('cer_file');
+            $oldCer = $client->{"{$prefix}_cer_path"};
+            $cerPath = $cerFile->store("sat-credentials/{$client->id}/{$prefix}", 'local');
+            if ($oldCer && $oldCer !== $cerPath) {
+                Storage::disk('local')->delete($oldCer);
+            }
+            $updates["{$prefix}_cer_path"] = $cerPath;
+            $updates["{$prefix}_cer_name"] = $cerFile->getClientOriginalName();
+            $updates["{$prefix}_valid_to"] = $this->extractCerValidTo(Storage::disk('local')->path($cerPath));
+        }
+
+        if ($request->hasFile('key_file')) {
+            $keyFile = $request->file('key_file');
+            $oldKey = $client->{"{$prefix}_key_path"};
+            $keyPath = $keyFile->store("sat-credentials/{$client->id}/{$prefix}", 'local');
+            if ($oldKey && $oldKey !== $keyPath) {
+                Storage::disk('local')->delete($oldKey);
+            }
+            $updates["{$prefix}_key_path"] = $keyPath;
+            $updates["{$prefix}_key_name"] = $keyFile->getClientOriginalName();
+        }
+
+        if ($request->filled('password')) {
+            $updates["{$prefix}_password"] = (string) $request->input('password');
+        }
+
+        $client->update($updates);
+
+        $label = $prefix === 'fiel' ? 'FIEL (e.firma)' : 'CSD (Sellos Digitales)';
+        return back()->with('success', "{$label} guardada correctamente.");
+    }
+
+    /**
+     * Descarga el archivo .cer o .key de FIEL o CSD desde almacenamiento privado.
+     */
+    public function downloadSatCredential(Client $client, string $type, string $fileKind)
+    {
+        $this->authorize('view', $client);
+
+        $prefix = $type === 'fiel' ? 'fiel' : 'csd';
+        $path = $client->{"{$prefix}_{$fileKind}_path"};
+        $name = $client->{"{$prefix}_{$fileKind}_name"} ?: "{$client->rfc}_{$prefix}.{$fileKind}";
+
+        if (!$path || !Storage::disk('local')->exists($path)) {
+            abort(404, 'Archivo no encontrado.');
+        }
+
+        return Storage::disk('local')->download($path, $name);
+    }
+
+    /**
+     * Elimina los archivos .cer, .key y contraseña de FIEL o CSD del afiliado.
+     */
+    public function destroySatCredential(Client $client, string $type)
+    {
+        $this->authorize('update', $client);
+
+        $prefix = $type === 'fiel' ? 'fiel' : 'csd';
+        foreach (["{$prefix}_cer_path", "{$prefix}_key_path"] as $col) {
+            if (!empty($client->{$col})) {
+                Storage::disk('local')->delete($client->{$col});
+            }
+        }
+
+        $client->update([
+            "{$prefix}_cer_path" => null,
+            "{$prefix}_cer_name" => null,
+            "{$prefix}_key_path" => null,
+            "{$prefix}_key_name" => null,
+            "{$prefix}_password" => null,
+            "{$prefix}_valid_to" => null,
+        ]);
+
+        $label = $prefix === 'fiel' ? 'FIEL (e.firma)' : 'CSD (Sellos Digitales)';
+        return back()->with('success', "{$label} eliminada correctamente.");
+    }
+
+    private function formatSatCredentials(Client $client): array
+    {
+        $build = function (string $prefix) use ($client): array {
+            $password = null;
+            try {
+                $password = $client->{"{$prefix}_password"};
+            } catch (\Throwable) {
+                $password = null;
+            }
+
+            return [
+                'has_cer' => !empty($client->{"{$prefix}_cer_path"}),
+                'cer_name' => $client->{"{$prefix}_cer_name"},
+                'has_key' => !empty($client->{"{$prefix}_key_path"}),
+                'key_name' => $client->{"{$prefix}_key_name"},
+                'has_password' => $password !== null && $password !== '',
+                'password' => $password,
+                'valid_to' => $client->{"{$prefix}_valid_to"}?->format('Y-m-d'),
+            ];
+        };
+
+        return [
+            'fiel' => $build('fiel'),
+            'csd' => $build('csd'),
+        ];
+    }
+
+    private function extractCerValidTo(string $absPath): ?string
+    {
+        if (!function_exists('openssl_x509_parse') || !is_file($absPath)) {
+            return null;
+        }
+        try {
+            $raw = @file_get_contents($absPath);
+            if ($raw === false || $raw === '') {
+                return null;
+            }
+            $pem = str_contains($raw, 'BEGIN CERTIFICATE')
+                ? $raw
+                : "-----BEGIN CERTIFICATE-----\n" . chunk_split(base64_encode($raw), 64, "\n") . "-----END CERTIFICATE-----\n";
+            $parsed = @openssl_x509_parse($pem);
+            if (!is_array($parsed) || empty($parsed['validTo_time_t'])) {
+                return null;
+            }
+            return date('Y-m-d', (int) $parsed['validTo_time_t']);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     // Helper privado para seguridad (DRY - Don't Repeat Yourself)

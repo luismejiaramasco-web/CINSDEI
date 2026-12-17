@@ -1,10 +1,12 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
+import ClientSatCredentialsCard from '@/Components/ClientSatCredentialsCard.vue';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
 
 const props = defineProps({
-    client: Object
+    client: Object,
+    sat_credentials: Object,
 });
 
 const form = useForm({ 
@@ -693,6 +695,13 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                             </div>
                         </div>
                     </div>
+
+                    <!-- FIEL y CSD (Credenciales SAT Privadas) -->
+                    <ClientSatCredentialsCard
+                        :client-id="client.id"
+                        :credentials="sat_credentials"
+                        :compact="true"
+                    />
 
                     <!-- Datos Fiscales Card -->
                     <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">

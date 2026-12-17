@@ -4,11 +4,13 @@ import AppButton from '@/Components/AppButton.vue';
 import AppInput from '@/Components/AppInput.vue';
 import AppModal from '@/Components/AppModal.vue';
 import ClientBancosForm from '@/Components/ClientBancosForm.vue';
+import ClientSatCredentialsCard from '@/Components/ClientSatCredentialsCard.vue';
 import { Head, useForm, router, Link } from '@inertiajs/vue3';
 import { ref, computed, onMounted, watch } from 'vue';
 
 const props = defineProps({
     client: Object,
+    sat_credentials: Object,
     regimenes: Array,
     sat_bancos: Array,
 });
@@ -337,6 +339,9 @@ const irDashboard = () => router.get(route('dashboard'));
                         </div>
                     </div>
                 </div>
+
+                <!-- Tarjeta 3.5: FIEL y CSD (almacenamiento privado) -->
+                <ClientSatCredentialsCard :client-id="client.id" :credentials="sat_credentials" />
 
                 <!-- Tarjeta 4: Cuentas Bancarias -->
                 <ClientBancosForm

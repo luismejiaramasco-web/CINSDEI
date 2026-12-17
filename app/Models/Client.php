@@ -16,6 +16,15 @@ class Client extends Model
         'contactos' => 'array',
         'bancos' => 'array',
         'last_summary_at' => 'datetime', // Para manejar la fecha como objeto Carbon
+        'fiel_password' => 'encrypted',
+        'csd_password' => 'encrypted',
+        'fiel_valid_to' => 'date:Y-m-d',
+        'csd_valid_to' => 'date:Y-m-d',
+    ];
+
+    protected $hidden = [
+        'fiel_password',
+        'csd_password',
     ];
 
     /**
@@ -47,6 +56,18 @@ class Client extends Model
         'last_summary_at',
         'sat_regimen_fiscal',
         'constancia_path',
+        'fiel_cer_path',
+        'fiel_cer_name',
+        'fiel_key_path',
+        'fiel_key_name',
+        'fiel_password',
+        'fiel_valid_to',
+        'csd_cer_path',
+        'csd_cer_name',
+        'csd_key_path',
+        'csd_key_name',
+        'csd_password',
+        'csd_valid_to',
     ];
 
     /**
