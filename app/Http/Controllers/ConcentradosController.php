@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AutomotiveCredit;
 use App\Models\Client;
 use App\Models\MpTerminal;
 use App\Models\ZenfiReport;
@@ -757,5 +758,126 @@ class ConcentradosController extends Controller
         }
 
         return redirect()->back();
+    }
+
+    /**
+     * Reporte de Relación de Créditos Automotrices (anexados a afiliados y visibles en Agenda).
+     */
+    public function creditosAutomotrices(): Response
+    {
+        $credits = AutomotiveCredit::with('client:id,clave,razon_social,rfc')
+            ->orderByRaw('CASE WHEN secuencia IS NULL OR secuencia = "" THEN 1 ELSE 0 END, secuencia ASC')
+            ->orderBy('afiliado_nombre')
+            ->get();
+
+        $clients = Client::select('id', 'clave', 'razon_social')
+            ->orderByRaw('CASE WHEN clave IS NULL OR clave = "" THEN 1 ELSE 0 END, clave ASC')
+            ->orderBy('razon_social')
+            ->get();
+
+        $activeCredits = $credits->where('activo', true);
+        $mensualidadRef = 0.0;
+        $now = now();
+        foreach ($activeCredits as $c) {
+            $amt = $c->resolveAmountForPayment($now->copy()->addMonth(), 1);
+            if ($amt !== null) {
+                $mensualidadRef += $amt;
+            }
+        }
+
+        return Inertia::render('Concentrados/CreditosAutomotrices', [
+            'credits' => $credits,
+            'clients' => $clients,
+            'summary' => [
+                'total_creditos' => $credits->count(),
+                'activos' => $activeCredits->count(),
+                'monto_credito_total' => round((float) $credits->sum('monto_credito'), 2),
+                'monto_total_pagar' => round((float) $credits->sum('monto_total_pagar'), 2),
+                'mensualidad_estimada' => round($mensualidadRef, 2),
+            ],
+        ]);
+    }
+
+    public function storeAutomotiveCredit(Request $request): RedirectResponse
+    {
+        $data = $this->validateAutomotiveCredit($request);
+        AutomotiveCredit::create($data);
+
+        return redirect()->back()->with('success', 'Crédito automotriz registrado correctamente.');
+    }
+
+    public function updateAutomotiveCredit(Request $request, AutomotiveCredit $credit): RedirectResponse
+    {
+        $data = $this->validateAutomotiveCredit($request);
+        $credit->update($data);
+
+        return redirect()->back()->with('success', 'Crédito automotriz actualizado correctamente.');
+    }
+
+    public function destroyAutomotiveCredit(AutomotiveCredit $credit): RedirectResponse
+    {
+        $credit->delete();
+
+        return redirect()->back()->with('success', 'Crédito automotriz eliminado.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validateAutomotiveCredit(Request $request): array
+    {
+        $validated = $request->validate([
+            'client_id' => 'nullable|exists:clients,id',
+            'secuencia' => 'nullable|string|max:20',
+            'afiliado_nombre' => 'nullable|string|max:255',
+            'tipo_credito' => 'nullable|string|max:80',
+            'fecha_inicio' => 'nullable|date',
+            'vehiculo_marca' => 'required|string|max:100',
+            'vehiculo_linea' => 'required|string|max:255',
+            'vehiculo_modelo' => 'nullable|string|max:20',
+            'vehiculo_serie' => 'nullable|string|max:100',
+            'acreedor' => 'required|string|max:255',
+            'monto_credito' => 'required|numeric|min:0',
+            'monto_total_pagar' => 'required|numeric|min:0',
+            'plazo_meses' => 'required|integer|min:1|max:240',
+            'dia_pago' => 'required|integer|min:1|max:31',
+            'primer_pago_fecha' => 'nullable|date',
+            'fecha_pago_texto' => 'nullable|string|max:255',
+            'pago_inicial_fecha' => 'nullable|date',
+            'pago_inicial_concepto' => 'nullable|string|max:120',
+            'pago_inicial_importe' => 'nullable|numeric|min:0',
+            'pagos_detalle' => 'nullable|array',
+            'pagos_detalle.*.etiqueta' => 'required_with:pagos_detalle|string|max:180',
+            'pagos_detalle.*.importe' => 'required_with:pagos_detalle|numeric|min:0',
+            'pagos_detalle.*.desde_pago' => 'nullable|integer|min:1',
+            'pagos_detalle.*.hasta_pago' => 'nullable|integer|min:1',
+            'pagos_detalle.*.desde_mes' => 'nullable|string|max:7',
+            'pagos_detalle.*.hasta_mes' => 'nullable|string|max:7',
+            'pagos_detalle.*.nota' => 'nullable|string|max:255',
+            'instituciones_pago' => 'nullable|array',
+            'instituciones_pago.*' => 'nullable|string|max:255',
+            'activo' => 'nullable|boolean',
+        ]);
+
+        if (!empty($validated['client_id'])) {
+            $client = Client::find($validated['client_id']);
+            if ($client) {
+                $validated['afiliado_nombre'] = $validated['afiliado_nombre'] ?: $client->razon_social;
+                $validated['secuencia'] = $validated['secuencia'] ?: $client->clave;
+            }
+        }
+
+        $validated['afiliado_nombre'] = trim((string) ($validated['afiliado_nombre'] ?? '')) ?: 'Sin afiliado';
+        $validated['tipo_credito'] = trim((string) ($validated['tipo_credito'] ?? '')) ?: 'Automotriz';
+        $validated['fecha_pago_texto'] = trim((string) ($validated['fecha_pago_texto'] ?? ''))
+            ?: sprintf('Día %02d de cada mes', (int) $validated['dia_pago']);
+        $validated['instituciones_pago'] = array_values(array_filter(
+            array_map(static fn ($line) => trim((string) $line), $validated['instituciones_pago'] ?? []),
+            static fn ($line) => $line !== ''
+        ));
+        $validated['pagos_detalle'] = array_values($validated['pagos_detalle'] ?? []);
+        $validated['activo'] = $request->boolean('activo', true);
+
+        return $validated;
     }
 }

@@ -101,4 +101,12 @@ class Client extends Model
     {
         return $this->hasMany(MpTerminal::class);
     }
+
+    /**
+     * Relación: Créditos automotrices asociados al afiliado.
+     */
+    public function automotiveCredits()
+    {
+        return $this->hasMany(AutomotiveCredit::class)->orderBy('fecha_inicio');
+    }
 }

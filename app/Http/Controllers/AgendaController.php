@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\AutomotiveCredit;
 use App\Models\Client;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -122,7 +123,18 @@ class AgendaController extends Controller
             }
         }
 
-        $allEvents = array_merge($appointments->toArray(), $bankEvents);
+        // Eventos de pagos de Créditos Automotrices activos
+        $autoCredits = AutomotiveCredit::with('client:id,razon_social,clave')
+            ->where('activo', true)
+            ->get();
+        $autoEvents = [];
+        foreach ($autoCredits as $credit) {
+            foreach ($credit->buildAgendaEvents($startDate, $endDate) as $ev) {
+                $autoEvents[] = $ev;
+            }
+        }
+
+        $allEvents = array_merge($appointments->toArray(), $bankEvents, $autoEvents);
 
         return response()->json($allEvents);
     }

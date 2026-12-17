@@ -111,7 +111,8 @@ class ClientController extends Controller
 
         $client->load([
             'comments' => fn($q) => $q->with('user')->latest(),
-            'documents' => fn($q) => $q->with('user')->orderBy('year', 'desc')->orderBy('month', 'desc')->latest()
+            'documents' => fn($q) => $q->with('user')->orderBy('year', 'desc')->orderBy('month', 'desc')->latest(),
+            'automotiveCredits',
         ]);
         
         return Inertia::render('Clients/Show', [

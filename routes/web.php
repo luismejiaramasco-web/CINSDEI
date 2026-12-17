@@ -130,6 +130,18 @@ Route::middleware('auth')->group(function () {
     Route::post('/concentrados/observaciones-financieras/{report}/images', [ConcentradosController::class, 'uploadZenfiImage'])
         ->middleware('permission:concentrados.observaciones_manage')
         ->name('concentrados.observaciones-financieras.upload-image');
+    Route::get('/concentrados/creditos-automotrices', [ConcentradosController::class, 'creditosAutomotrices'])
+        ->middleware('permission:concentrados.creditos_automotrices')
+        ->name('concentrados.creditos-automotrices');
+    Route::post('/concentrados/creditos-automotrices', [ConcentradosController::class, 'storeAutomotiveCredit'])
+        ->middleware('permission:concentrados.creditos_automotrices_manage')
+        ->name('concentrados.creditos-automotrices.store');
+    Route::put('/concentrados/creditos-automotrices/{credit}', [ConcentradosController::class, 'updateAutomotiveCredit'])
+        ->middleware('permission:concentrados.creditos_automotrices_manage')
+        ->name('concentrados.creditos-automotrices.update');
+    Route::delete('/concentrados/creditos-automotrices/{credit}', [ConcentradosController::class, 'destroyAutomotiveCredit'])
+        ->middleware('permission:concentrados.creditos_automotrices_manage')
+        ->name('concentrados.creditos-automotrices.destroy');
 
     // === GESTIÓN DE EQUIPO ===
     Route::resource('users', UserController::class);

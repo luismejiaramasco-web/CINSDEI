@@ -704,6 +704,87 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                         :compact="true"
                     />
 
+                    <!-- Créditos Automotrices Anexados al Afiliado -->
+                    <div
+                        v-if="client.automotive_credits && client.automotive_credits.length > 0"
+                        class="rounded-2xl border border-violet-200 bg-white p-5 md:p-6 shadow-theme-xs space-y-4"
+                    >
+                        <div class="border-b border-gray-100 pb-3 flex items-center justify-between gap-2">
+                            <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
+                                <svg class="w-4 h-4 text-violet-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l1.5-4.5A2 2 0 018.4 7h7.2a2 2 0 011.9 1.5L19 13m-14 0h14m-14 0v5a1 1 0 001 1h1a1 1 0 001-1v-1h8v1a1 1 0 001 1h1a1 1 0 001-1v-5M7.5 16h.01M16.5 16h.01" />
+                                </svg>
+                                Créditos Automotrices ({{ client.automotive_credits.length }})
+                            </h3>
+                            <Link
+                                v-if="$page.props.auth.permissions?.includes('concentrados.creditos_automotrices')"
+                                :href="route('concentrados.creditos-automotrices')"
+                                class="text-xs font-semibold text-violet-700 hover:underline"
+                            >
+                                Ver reporte
+                            </Link>
+                        </div>
+
+                        <div
+                            v-for="credit in client.automotive_credits"
+                            :key="credit.id"
+                            class="rounded-xl border border-violet-100 bg-violet-50/40 p-4 space-y-3 text-xs"
+                        >
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                    <p class="font-bold text-gray-900 text-sm">
+                                        {{ credit.vehiculo_marca }} {{ credit.vehiculo_linea }}
+                                        <span v-if="credit.vehiculo_modelo" class="text-gray-500 font-semibold">({{ credit.vehiculo_modelo }})</span>
+                                    </p>
+                                    <p v-if="credit.vehiculo_serie" class="font-mono text-[11px] text-gray-500 mt-0.5">
+                                        Serie: {{ credit.vehiculo_serie }}
+                                    </p>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 font-semibold">
+                                    {{ credit.plazo_meses }} meses
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2 bg-white rounded-lg p-2.5 border border-violet-100">
+                                <div>
+                                    <span class="text-gray-400 block">Acreedor</span>
+                                    <span class="font-semibold text-gray-800">{{ credit.acreedor }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-400 block">Inicio</span>
+                                    <span class="font-semibold text-gray-800">{{ credit.fecha_inicio ? String(credit.fecha_inicio).slice(0, 10) : '-' }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-400 block">Monto Crédito</span>
+                                    <span class="font-semibold text-gray-800">${{ Number(credit.monto_credito || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-400 block">Total a Pagar</span>
+                                    <span class="font-bold text-[#465FFF]">${{ Number(credit.monto_total_pagar || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
+                                </div>
+                            </div>
+
+                            <div class="space-y-1">
+                                <p class="font-semibold text-violet-800">{{ credit.fecha_pago_texto }}</p>
+                                <div v-if="credit.pago_inicial_fecha" class="flex justify-between bg-amber-50 border border-amber-200 rounded px-2.5 py-1">
+                                    <span>{{ credit.pago_inicial_concepto || 'Pago Inicial' }} ({{ String(credit.pago_inicial_fecha).slice(0, 10) }})</span>
+                                    <strong>${{ Number(credit.pago_inicial_importe || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</strong>
+                                </div>
+                                <div v-for="(tier, tIdx) in credit.pagos_detalle || []" :key="tIdx" class="flex justify-between bg-white border border-gray-200 rounded px-2.5 py-1">
+                                    <span class="text-gray-700">{{ tier.etiqueta }}</span>
+                                    <strong class="text-gray-900">${{ Number(tier.importe || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</strong>
+                                </div>
+                            </div>
+
+                            <div v-if="(credit.instituciones_pago || []).length" class="space-y-1">
+                                <p class="font-semibold text-gray-600">Instituciones de Pago:</p>
+                                <p v-for="(inst, iIdx) in credit.instituciones_pago" :key="iIdx" class="bg-white border border-gray-200 rounded px-2.5 py-1 text-gray-700">
+                                    {{ inst }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Datos Fiscales Card -->
                     <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
                         <div class="border-b border-gray-100 pb-3 mb-4">

@@ -155,6 +155,14 @@ const concentradosNavigation = computed(() => {
             iconPath: 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
             isStroke: true
         },
+        {
+            name: 'Créditos Automotrices',
+            href: route('concentrados.creditos-automotrices'),
+            current: route().current('concentrados.creditos-automotrices'),
+            permission: 'concentrados.creditos_automotrices',
+            iconPath: 'M5 13l1.5-4.5A2 2 0 018.4 7h7.2a2 2 0 011.9 1.5L19 13m-14 0h14m-14 0v5a1 1 0 001 1h1a1 1 0 001-1v-1h8v1a1 1 0 001 1h1a1 1 0 001-1v-5M7.5 16h.01M16.5 16h.01',
+            isStroke: true
+        },
     ].filter((item) => can(item.permission));
 });
 

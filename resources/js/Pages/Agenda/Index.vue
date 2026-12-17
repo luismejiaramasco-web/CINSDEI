@@ -44,6 +44,8 @@ const routeStops = ref([]);
 const mapsUrl = ref('');
 const isLoadingRoute = ref(false);
 
+const selectedAutoCreditEvent = ref(null);
+
 const form = useForm({
     title: '',
     description: '',
@@ -74,6 +76,7 @@ async function fetchEvents(info, successCallback, failureCallback) {
                 client_name: event.client ? event.client.razon_social : null,
                 assigned_name: event.assigned_user ? event.assigned_user.name : null,
                 type: event.type || 'appointment',
+                credit_details: event.credit_details || null,
             },
             backgroundColor: event.backgroundColor || '#465FFF',
             borderColor: event.borderColor || '#3641F5',
@@ -120,6 +123,15 @@ function openNewEventModal() {
 
 function handleEventClick(clickInfo) {
     const event = clickInfo.event;
+    if (event.extendedProps.type === 'credito_automotriz') {
+        selectedAutoCreditEvent.value = {
+            title: event.title,
+            date: event.start ? toLocalISOString(event.start).slice(0, 10) : '',
+            client_id: event.extendedProps.client_id,
+            ...(event.extendedProps.credit_details || {}),
+        };
+        return;
+    }
     if (event.extendedProps.type === 'corte' || event.extendedProps.type === 'pago') {
         if (event.extendedProps.client_id) {
             router.get(route('clients.show', event.extendedProps.client_id));
@@ -142,7 +154,7 @@ function handleEventClick(clickInfo) {
 
 function handleEventDrop(dropInfo) {
     const event = dropInfo.event;
-    if (event.extendedProps.type === 'corte' || event.extendedProps.type === 'pago') {
+    if (event.extendedProps.type === 'corte' || event.extendedProps.type === 'pago' || event.extendedProps.type === 'credito_automotriz') {
         dropInfo.revert();
         return;
     }
@@ -308,9 +320,95 @@ function closeRouteModal() {
                         <span class="size-3 rounded-full bg-[#EF4444]"></span>
                         <span>Fecha de Pago TDC</span>
                     </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="size-3 rounded-full bg-[#7C3AED]"></span>
+                        <span>Pago Crédito Automotriz</span>
+                    </div>
                 </div>
 
                 <FullCalendar ref="fullCalendarRef" :options="calendarOptions" />
+            </div>
+        </div>
+
+        <!-- Modal Detalle Pago Crédito Automotriz -->
+        <div v-if="selectedAutoCreditEvent" class="fixed z-50 inset-0 overflow-y-auto" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm" aria-hidden="true" @click="selectedAutoCreditEvent = null"></div>
+                <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+                <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-theme-lg border border-violet-200 transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                    <div class="p-6 space-y-4">
+                        <div class="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
+                            <div>
+                                <span class="inline-block px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-bold">
+                                    Crédito Automotriz · {{ selectedAutoCreditEvent.concepto }}
+                                </span>
+                                <h3 class="text-lg font-bold text-gray-900 mt-1">
+                                    {{ selectedAutoCreditEvent.secuencia ? `${selectedAutoCreditEvent.secuencia} - ` : '' }}{{ selectedAutoCreditEvent.afiliado }}
+                                </h3>
+                            </div>
+                            <button type="button" @click="selectedAutoCreditEvent = null" class="text-gray-400 hover:text-gray-700 text-xl font-bold">&times;</button>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 text-xs bg-gray-50 p-3.5 rounded-xl border border-gray-100">
+                            <div>
+                                <span class="text-gray-400 block">Fecha de Pago</span>
+                                <span class="font-bold text-gray-800">{{ selectedAutoCreditEvent.date }}</span>
+                            </div>
+                            <div>
+                                <span class="text-gray-400 block">Importe</span>
+                                <span class="font-bold text-violet-700 text-sm">
+                                    {{ selectedAutoCreditEvent.importe != null ? '$' + Number(selectedAutoCreditEvent.importe).toLocaleString('es-MX', { minimumFractionDigits: 2 }) : '-' }}
+                                </span>
+                            </div>
+                            <div class="col-span-2">
+                                <span class="text-gray-400 block">Vehículo</span>
+                                <span class="font-semibold text-gray-800">{{ selectedAutoCreditEvent.vehiculo }}</span>
+                                <span v-if="selectedAutoCreditEvent.serie" class="block font-mono text-[11px] text-gray-500">Serie: {{ selectedAutoCreditEvent.serie }}</span>
+                            </div>
+                            <div class="col-span-2">
+                                <span class="text-gray-400 block">Acreedor</span>
+                                <span class="font-semibold text-gray-800">{{ selectedAutoCreditEvent.acreedor }}</span>
+                            </div>
+                        </div>
+
+                        <div v-if="(selectedAutoCreditEvent.instituciones_pago || []).length" class="space-y-1.5 text-xs">
+                            <p class="font-semibold text-gray-700">Instituciones y Referencias de Pago:</p>
+                            <p
+                                v-for="(inst, idx) in selectedAutoCreditEvent.instituciones_pago"
+                                :key="idx"
+                                class="bg-violet-50/70 border border-violet-200 rounded-lg px-3 py-2 text-gray-800"
+                            >
+                                {{ inst }}
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-gray-100">
+                            <button
+                                v-if="selectedAutoCreditEvent.client_id"
+                                type="button"
+                                @click="router.get(route('clients.show', selectedAutoCreditEvent.client_id))"
+                                class="px-3.5 py-2 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]"
+                            >
+                                Ver Ficha del Afiliado
+                            </button>
+                            <button
+                                v-if="$page.props.auth.permissions?.includes('concentrados.creditos_automotrices')"
+                                type="button"
+                                @click="router.get(route('concentrados.creditos-automotrices'))"
+                                class="px-3.5 py-2 rounded-lg border border-violet-200 bg-violet-50 text-xs font-semibold text-violet-700 hover:bg-violet-100"
+                            >
+                                Ver Reporte
+                            </button>
+                            <button
+                                type="button"
+                                @click="selectedAutoCreditEvent = null"
+                                class="px-3.5 py-2 rounded-lg border border-gray-300 text-xs font-medium text-gray-700"
+                            >
+                                Cerrar
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 

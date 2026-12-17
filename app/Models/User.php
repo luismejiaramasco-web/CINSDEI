@@ -92,6 +92,8 @@ class User extends Authenticatable
                 ['key' => 'concentrados.terminales_manage', 'label' => 'Crear, editar y eliminar Terminales MP'],
                 ['key' => 'concentrados.observaciones', 'label' => 'Ver Observaciones Financieras (Zenfi)'],
                 ['key' => 'concentrados.observaciones_manage', 'label' => 'Editar Zenfi, subir imágenes y analizar con IA'],
+                ['key' => 'concentrados.creditos_automotrices', 'label' => 'Ver Créditos Automotrices'],
+                ['key' => 'concentrados.creditos_automotrices_manage', 'label' => 'Crear, editar y eliminar Créditos Automotrices'],
             ],
         ],
         [
@@ -171,6 +173,7 @@ class User extends Authenticatable
                 'concentrados.cortes_pagos',
                 'concentrados.terminales',
                 'concentrados.observaciones',
+                'concentrados.creditos_automotrices',
             ];
         }
 
@@ -223,6 +226,7 @@ class User extends Authenticatable
             'concentrados.cortes_pagos' => 'concentrados.cortes-pagos',
             'concentrados.terminales' => 'concentrados.terminales',
             'concentrados.observaciones' => 'concentrados.observaciones-financieras',
+            'concentrados.creditos_automotrices' => 'concentrados.creditos-automotrices',
             'users.manage' => 'users.index',
             'company.manage' => 'company.edit',
         ];

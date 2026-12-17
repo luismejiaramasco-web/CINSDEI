@@ -221,6 +221,7 @@ const quickModules = computed(() => [
     { label: 'Cortes y Pagos', href: route('concentrados.cortes-pagos'), perm: 'concentrados.cortes_pagos' },
     { label: 'Terminales MP', href: route('concentrados.terminales'), perm: 'concentrados.terminales' },
     { label: 'Observaciones Financieras', href: route('concentrados.observaciones-financieras'), perm: 'concentrados.observaciones' },
+    { label: 'Créditos Automotrices', href: route('concentrados.creditos-automotrices'), perm: 'concentrados.creditos_automotrices' },
     { label: 'Reloj Checador', href: route('asistencias.index'), perm: 'checador.view' },
 ].filter((m) => can(m.perm)));
 </script>
