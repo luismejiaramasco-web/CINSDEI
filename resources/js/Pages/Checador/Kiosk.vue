@@ -173,6 +173,11 @@ const startCamera = async () => {
             },
             audio: false,
         });
+        mediaStream.getVideoTracks().forEach((track) => {
+            track.onended = () => {
+                cameraReady.value = false;
+            };
+        });
         if (videoEl.value) {
             videoEl.value.srcObject = mediaStream;
             await videoEl.value.play();
@@ -180,6 +185,21 @@ const startCamera = async () => {
         }
     } catch {
         cameraError.value = 'Permite el acceso a la cámara y pulsa Reintentar.';
+    }
+};
+
+const ensureCameraAlive = async () => {
+    const hasLiveTrack = Boolean(
+        mediaStream && mediaStream.getVideoTracks().some((t) => t.readyState === 'live')
+    );
+    if (!hasLiveTrack || !cameraReady.value) {
+        await startCamera();
+    }
+};
+
+const handleVisibilityChange = () => {
+    if (document.visibilityState === 'visible') {
+        ensureCameraAlive();
     }
 };
 
@@ -261,8 +281,22 @@ const lookupEmployee = async (code) => {
         speak(`Hola ${firstName}`);
     } catch (err) {
         playErrorSound();
-        errorMsg.value = err?.response?.data?.message || 'PIN no válido. Intenta nuevamente.';
-        speak('Pin incorrecto. Intenta nuevamente.');
+        const status = err?.response?.status;
+        if (status === 419) {
+            errorMsg.value = 'Actualizando conexión del checador...';
+            window.location.reload();
+            return;
+        }
+        if (status === 404 || status === 422) {
+            errorMsg.value = err?.response?.data?.message || 'PIN no válido. Intenta nuevamente.';
+            speak('Pin incorrecto. Intenta nuevamente.');
+        } else if (status === 403) {
+            errorMsg.value = err?.response?.data?.message || 'Tablet no autorizada. Abre el enlace del checador desde el panel.';
+            speak('Dispositivo no autorizado.');
+        } else {
+            errorMsg.value = 'Error de conexión con el servidor. Intenta nuevamente.';
+            speak('Error de conexión. Intenta nuevamente.');
+        }
         pin.value = '';
     } finally {
         loading.value = false;
@@ -315,6 +349,7 @@ const voiceForConfirmation = (att) => {
 
 const submitPunch = async (tipo) => {
     if (loading.value || !employee.value) return;
+    await ensureCameraAlive();
     if (!cameraReady.value) {
         playErrorSound();
         errorMsg.value = 'La cámara debe estar activa para tomar la foto de asistencia.';
@@ -355,6 +390,11 @@ const submitPunch = async (tipo) => {
         }, 5000);
     } catch (err) {
         playErrorSound();
+        if (err?.response?.status === 419) {
+            errorMsg.value = 'Actualizando conexión del checador...';
+            window.location.reload();
+            return;
+        }
         errorMsg.value = err?.response?.data?.message || err?.message || 'No se pudo registrar la asistencia.';
     } finally {
         loading.value = false;
@@ -422,6 +462,7 @@ onMounted(() => {
         nowTick.value = Date.now() + serverOffsetMs.value;
     }, 1000);
     window.addEventListener('keydown', handleKeydown);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 
 onBeforeUnmount(() => {
@@ -429,6 +470,7 @@ onBeforeUnmount(() => {
     clearResetTimer();
     if (clockTimer) clearInterval(clockTimer);
     window.removeEventListener('keydown', handleKeydown);
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
     }

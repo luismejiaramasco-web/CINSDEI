@@ -160,4 +160,30 @@ class ChecadorTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_kiosk_post_endpoints_require_explicit_token_and_work_without_user_session(): void
+    {
+        Employee::create([
+            'nombre' => 'Ana Ruiz',
+            'puesto' => 'Caja',
+            'pin' => '5678',
+            'activo' => true,
+        ]);
+
+        $token = $this->kioskToken();
+        $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
+
+        // Incluso con sesión autenticada o cookie, sin token explícito debe rechazar (protección al estar exento de CSRF)
+        $this->actingAs($admin)
+            ->withCookie('cinsdei_kiosk_token', $token)
+            ->postJson(route('checador.lookup'), ['pin' => '5678'])
+            ->assertForbidden();
+
+        // Con X-Kiosk-Token funciona sin sesión de usuario activa
+        auth()->logout();
+        $this->withHeader('X-Kiosk-Token', $token)
+            ->postJson(route('checador.lookup'), ['pin' => '5678'])
+            ->assertOk()
+            ->assertJsonPath('employee.nombre', 'Ana Ruiz');
+    }
 }

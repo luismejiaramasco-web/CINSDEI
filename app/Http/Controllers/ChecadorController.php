@@ -439,14 +439,11 @@ class ChecadorController extends Controller
 
     private function authorizeKiosk(Request $request): void
     {
-        if (Auth::check()) {
-            return;
-        }
+        // Rutas POST del kiosco sin CSRF: exigir siempre el token explícito (nunca cookies ambientales)
         $expected = $this->resolveKioskToken();
         $provided = (string) (
             $request->header('X-Kiosk-Token')
-            ?: $request->input('kiosk_token')
-            ?: $request->cookie(self::KIOSK_COOKIE, '')
+            ?: $request->input('kiosk_token', '')
         );
         if (!hash_equals($expected, $provided)) {
             abort(403, 'Dispositivo no autorizado para el reloj checador.');
