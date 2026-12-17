@@ -339,7 +339,12 @@ const irDashboard = () => router.get(route('dashboard'));
                 </div>
 
                 <!-- Tarjeta 4: Cuentas Bancarias -->
-                <ClientBancosForm v-model="form.bancos" :bancos-disponibles="bancosDisponibles" />
+                <ClientBancosForm
+                    v-model="form.bancos"
+                    :bancos-disponibles="bancosDisponibles"
+                    :client-id="client.id"
+                    :saved-bancos-count="(client.bancos || []).length"
+                />
 
                 <!-- Footer Acciones -->
                 <div class="flex justify-end gap-3 pb-6">

@@ -65,6 +65,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/clients/{client}/summary', [ClientController::class, 'generateSummary'])
         ->name('clients.summary.generate');
 
+    // === CONTRATOS POR BANCO DEL AFILIADO (PDF / WORD PESADOS) ===
+    Route::post('/clients/{client}/bancos/{bankIndex}/contratos', [ClientController::class, 'storeBankContract'])
+        ->name('clients.bancos.contratos.store');
+    Route::get('/clients/{client}/bancos/{bankIndex}/contratos/{contractIndex}', [ClientController::class, 'viewBankContract'])
+        ->name('clients.bancos.contratos.view');
+    Route::delete('/clients/{client}/bancos/{bankIndex}/contratos/{contractIndex}', [ClientController::class, 'destroyBankContract'])
+        ->name('clients.bancos.contratos.destroy');
+
     // === CONCENTRADOS FINANCIEROS Y TERMINALES ===
     Route::get('/concentrados/saldos', [ConcentradosController::class, 'saldos'])->name('concentrados.saldos');
     Route::get('/concentrados/bancos', [ConcentradosController::class, 'bancos'])->name('concentrados.bancos');

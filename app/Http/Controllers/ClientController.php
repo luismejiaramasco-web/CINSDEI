@@ -89,7 +89,14 @@ class ClientController extends Controller
             $data['constancia_path'] = $request->file('constancia_file')->store('constancias', 'public');
         }
 
-        $request->user()->clients()->create($data);
+        $client = $request->user()->clients()->create($this->stripContractUploads($data));
+
+        if (!empty($data['bancos']) && is_array($data['bancos'])) {
+            $updatedBancos = $this->persistBankContractFiles($request, $data['bancos'], $client->id);
+            if ($updatedBancos !== $client->bancos) {
+                $client->update(['bancos' => $updatedBancos]);
+            }
+        }
         
         return redirect()->back();
     }
@@ -137,6 +144,10 @@ class ClientController extends Controller
                 Storage::disk('public')->delete($client->constancia_path);
             }
             $data['constancia_path'] = $request->file('constancia_file')->store('constancias', 'public');
+        }
+
+        if (isset($data['bancos']) && is_array($data['bancos'])) {
+            $data['bancos'] = $this->persistBankContractFiles($request, $data['bancos'], $client->id);
         }
         
         $client->update($data);
@@ -305,6 +316,285 @@ class ClientController extends Controller
         $zip->close();
 
         return response()->download($tempZipPath, $zipFileName)->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Sube uno o varios contratos (PDF/Word hasta 200 MB) a una cuenta bancaria específica del afiliado.
+     */
+    public function storeBankContract(Request $request, Client $client, int $bankIndex)
+    {
+        $this->authorize('update', $client);
+        @set_time_limit(300);
+
+        $request->validate([
+            'files' => 'required|array|min:1',
+            'files.*' => 'required|file|mimes:pdf,doc,docx|max:204800',
+        ]);
+
+        $bancos = is_array($client->bancos) ? array_values($client->bancos) : [];
+        if (!isset($bancos[$bankIndex]) || !is_array($bancos[$bankIndex])) {
+            return response()->json(['error' => 'Cuenta bancaria no encontrada. Guarda primero los cambios del afiliado.'], 404);
+        }
+
+        $contratos = is_array($bancos[$bankIndex]['contratos'] ?? null)
+            ? array_values($bancos[$bankIndex]['contratos'])
+            : [];
+
+        foreach ($request->file('files', []) as $uploadedFile) {
+            $path = $uploadedFile->store("contratos-bancos/{$client->id}", 'public');
+            $contratos[] = [
+                'path' => $path,
+                'name' => $uploadedFile->getClientOriginalName(),
+                'ext' => strtolower($uploadedFile->getClientOriginalExtension()),
+                'size' => (int) $uploadedFile->getSize(),
+                'uploaded_at' => now()->toDateTimeString(),
+            ];
+        }
+
+        $bancos[$bankIndex]['contratos'] = $contratos;
+        $client->update(['bancos' => $bancos]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'contratos' => $contratos,
+                'bancos' => $bancos,
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Contrato(s) guardado(s) correctamente.');
+    }
+
+    /**
+     * Visualiza en línea (o descarga con ?download=1) un contrato PDF o Word de un banco del afiliado.
+     */
+    public function viewBankContract(Request $request, Client $client, int $bankIndex, int $contractIndex)
+    {
+        $this->authorize('view', $client);
+
+        $bancos = is_array($client->bancos) ? array_values($client->bancos) : [];
+        $contract = $bancos[$bankIndex]['contratos'][$contractIndex] ?? null;
+
+        if (!is_array($contract) || empty($contract['path'])) {
+            abort(404, 'Contrato no encontrado.');
+        }
+
+        $disk = Storage::disk('public');
+        if (!$disk->exists($contract['path'])) {
+            abort(404, 'El archivo del contrato no existe en el servidor.');
+        }
+
+        $absPath = $disk->path($contract['path']);
+        $fileName = $contract['name'] ?? basename($absPath);
+        $ext = strtolower((string) ($contract['ext'] ?? pathinfo($absPath, PATHINFO_EXTENSION)));
+
+        if ($request->boolean('download')) {
+            return response()->download($absPath, $fileName);
+        }
+
+        if ($ext === 'pdf') {
+            return response()->file($absPath, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="' . addslashes($fileName) . '"',
+            ]);
+        }
+
+        if (in_array($ext, ['doc', 'docx'], true)) {
+            $convertedPdf = $this->convertWordToPdfCached($absPath, $client->id);
+            if ($convertedPdf && is_file($convertedPdf)) {
+                $pdfName = preg_replace('/\.(docx?|DOCX?)$/', '', $fileName) . '.pdf';
+                return response()->file($convertedPdf, [
+                    'Content-Type' => 'application/pdf',
+                    'Content-Disposition' => 'inline; filename="' . addslashes($pdfName) . '"',
+                ]);
+            }
+
+            if ($ext === 'docx') {
+                $html = $this->renderDocxAsHtmlPreview($absPath, $fileName, route('clients.bancos.contratos.view', [
+                    'client' => $client->id,
+                    'bankIndex' => $bankIndex,
+                    'contractIndex' => $contractIndex,
+                    'download' => 1,
+                ]));
+                return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+            }
+        }
+
+        return response()->download($absPath, $fileName);
+    }
+
+    /**
+     * Elimina un contrato específico de una cuenta bancaria del afiliado y borra el archivo físico.
+     */
+    public function destroyBankContract(Request $request, Client $client, int $bankIndex, int $contractIndex)
+    {
+        $this->authorize('update', $client);
+
+        $bancos = is_array($client->bancos) ? array_values($client->bancos) : [];
+        $contract = $bancos[$bankIndex]['contratos'][$contractIndex] ?? null;
+
+        if (!is_array($contract)) {
+            return response()->json(['error' => 'Contrato no encontrado.'], 404);
+        }
+
+        $pathToDelete = $contract['path'] ?? null;
+        array_splice($bancos[$bankIndex]['contratos'], $contractIndex, 1);
+        $bancos[$bankIndex]['contratos'] = array_values($bancos[$bankIndex]['contratos']);
+
+        $client->update(['bancos' => $bancos]);
+
+        if ($pathToDelete) {
+            Storage::disk('public')->delete($pathToDelete);
+            $previewPath = "contratos-bancos/{$client->id}/previews/" . pathinfo($pathToDelete, PATHINFO_FILENAME) . '.pdf';
+            Storage::disk('public')->delete($previewPath);
+        }
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'contratos' => $bancos[$bankIndex]['contratos'],
+                'bancos' => $bancos,
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Contrato eliminado correctamente.');
+    }
+
+    private function stripContractUploads(array $data): array
+    {
+        if (!empty($data['bancos']) && is_array($data['bancos'])) {
+            foreach ($data['bancos'] as $idx => $b) {
+                if (is_array($b)) {
+                    unset($data['bancos'][$idx]['contratos_files']);
+                }
+            }
+        }
+        return $data;
+    }
+
+    private function persistBankContractFiles(Request $request, array $bancos, int $clientId): array
+    {
+        $uploadedTree = $request->file('bancos', []);
+        foreach ($bancos as $idx => $b) {
+            if (!is_array($b)) {
+                continue;
+            }
+            $contratos = is_array($b['contratos'] ?? null) ? array_values($b['contratos']) : [];
+            $newFiles = $uploadedTree[$idx]['contratos_files'] ?? [];
+            if (is_array($newFiles)) {
+                foreach ($newFiles as $uploadedFile) {
+                    if (!$uploadedFile || !$uploadedFile->isValid()) {
+                        continue;
+                    }
+                    $path = $uploadedFile->store("contratos-bancos/{$clientId}", 'public');
+                    $contratos[] = [
+                        'path' => $path,
+                        'name' => $uploadedFile->getClientOriginalName(),
+                        'ext' => strtolower($uploadedFile->getClientOriginalExtension()),
+                        'size' => (int) $uploadedFile->getSize(),
+                        'uploaded_at' => now()->toDateTimeString(),
+                    ];
+                }
+            }
+            unset($bancos[$idx]['contratos_files']);
+            $bancos[$idx]['contratos'] = $contratos;
+        }
+
+        return array_values($bancos);
+    }
+
+    /**
+     * Convierte Word (.doc/.docx) a PDF en caché usando LibreOffice si está instalado en Ubuntu.
+     */
+    private function convertWordToPdfCached(string $absPath, int $clientId): ?string
+    {
+        if (!function_exists('exec')) {
+            return null;
+        }
+
+        $soffice = null;
+        foreach (['/usr/bin/soffice', '/usr/bin/libreoffice'] as $bin) {
+            if (is_executable($bin)) {
+                $soffice = $bin;
+                break;
+            }
+        }
+        if (!$soffice) {
+            return null;
+        }
+
+        $relDir = "contratos-bancos/{$clientId}/previews";
+        Storage::disk('public')->makeDirectory($relDir);
+        $outDir = Storage::disk('public')->path($relDir);
+        $baseNoExt = pathinfo($absPath, PATHINFO_FILENAME);
+        $cachedPdf = $outDir . '/' . $baseNoExt . '.pdf';
+
+        if (is_file($cachedPdf) && filemtime($cachedPdf) >= filemtime($absPath)) {
+            return $cachedPdf;
+        }
+
+        $cmd = 'HOME=/tmp ' . escapeshellarg($soffice) . ' --headless --convert-to pdf --outdir ' . escapeshellarg($outDir) . ' ' . escapeshellarg($absPath) . ' 2>/dev/null';
+        @exec($cmd);
+
+        return is_file($cachedPdf) ? $cachedPdf : null;
+    }
+
+    /**
+     * Fallback ligero sin dependencias para previsualizar .docx en navegador cuando LibreOffice no está instalado.
+     */
+    private function renderDocxAsHtmlPreview(string $absPath, string $fileName, string $downloadUrl): string
+    {
+        $bodyHtml = '';
+        $zip = new \ZipArchive();
+        if ($zip->open($absPath) === true) {
+            $xmlStr = $zip->getFromName('word/document.xml');
+            $zip->close();
+
+            if (is_string($xmlStr) && $xmlStr !== '') {
+                $dom = new \DOMDocument();
+                if (@$dom->loadXML($xmlStr)) {
+                    $xpath = new \DOMXPath($dom);
+                    $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
+                    $body = $xpath->query('//w:body')->item(0);
+                    if ($body) {
+                        foreach ($body->childNodes as $node) {
+                            if ($node->localName === 'p') {
+                                $text = trim((string) $node->textContent);
+                                if ($text !== '') {
+                                    $bodyHtml .= '<p>' . e($text) . '</p>';
+                                }
+                            } elseif ($node->localName === 'tbl') {
+                                $bodyHtml .= '<table>';
+                                foreach ($xpath->query('.//w:tr', $node) as $tr) {
+                                    $bodyHtml .= '<tr>';
+                                    foreach ($xpath->query('./w:tc', $tr) as $tc) {
+                                        $bodyHtml .= '<td>' . e(trim((string) $tc->textContent)) . '</td>';
+                                    }
+                                    $bodyHtml .= '</tr>';
+                                }
+                                $bodyHtml .= '</table>';
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($bodyHtml === '') {
+            $bodyHtml = '<p style="color:#64748b">No se pudo extraer vista previa de texto para este archivo. Usa el botón de descarga para abrirlo en Word.</p>';
+        }
+
+        $safeTitle = e($fileName);
+        $safeDownload = e($downloadUrl);
+
+        return "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>{$safeTitle}</title>"
+            . '<style>body{font-family:Inter,system-ui,sans-serif;background:#f8fafc;color:#1e293b;margin:0;padding:24px;line-height:1.6}'
+            . '.bar{max-width:860px;margin:0 auto 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;font-size:13px}'
+            . '.btn{background:#465FFF;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;white-space:nowrap}'
+            . '.page{max-width:860px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:32px 36px;box-shadow:0 1px 3px rgba(0,0,0,.04)}'
+            . 'p{margin:0 0 12px;white-space:pre-wrap}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px}td{border:1px solid #cbd5e1;padding:6px 10px;vertical-align:top}</style></head>'
+            . "<body><div class=\"bar\"><strong>{$safeTitle}</strong><a class=\"btn\" href=\"{$safeDownload}\">Descargar Word original</a></div>"
+            . "<div class=\"page\">{$bodyHtml}</div></body></html>";
     }
 
     // Helper privado para seguridad (DRY - Don't Repeat Yourself)

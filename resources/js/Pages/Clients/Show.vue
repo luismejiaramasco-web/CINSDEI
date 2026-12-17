@@ -290,6 +290,84 @@ const handleDeleteDoc = (doc) => {
         preserveScroll: true
     });
 };
+
+// === CONTRATOS POR BANCO (SUBIDA DIRECTA Y VISOR PDF/WORD) ===
+const uploadingBankIdx = ref(null);
+const bankUploadProgress = ref(0);
+const bankContractError = ref('');
+const contractViewer = ref(null);
+
+const getBankContractUrl = (bankIndex, contractIndex, download = false) => {
+    const base = route('clients.bancos.contratos.view', {
+        client: props.client.id,
+        bankIndex,
+        contractIndex,
+    });
+    return download ? `${base}?download=1` : base;
+};
+
+const openBankContractViewer = (bankIndex, contractIndex, contrato) => {
+    contractViewer.value = {
+        name: contrato.name || 'Contrato',
+        ext: (contrato.ext || '').toLowerCase(),
+        viewUrl: getBankContractUrl(bankIndex, contractIndex, false),
+        downloadUrl: getBankContractUrl(bankIndex, contractIndex, true),
+    };
+};
+
+const handleBankContractUpload = async (event, bankIndex) => {
+    const selected = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!selected.length) return;
+
+    bankContractError.value = '';
+    uploadingBankIdx.value = bankIndex;
+    bankUploadProgress.value = 0;
+
+    const formData = new FormData();
+    selected.forEach((f) => formData.append('files[]', f));
+
+    try {
+        await window.axios.post(
+            route('clients.bancos.contratos.store', { client: props.client.id, bankIndex }),
+            formData,
+            {
+                timeout: 0,
+                onUploadProgress: (e) => {
+                    if (e.total) {
+                        bankUploadProgress.value = Math.min(100, Math.round((e.loaded * 100) / e.total));
+                    }
+                },
+            }
+        );
+        router.reload({ only: ['client'], preserveScroll: true });
+    } catch (err) {
+        const status = err?.response?.status;
+        bankContractError.value = status === 413
+            ? 'El archivo excede el tamaño permitido por Cloudflare/Nginx. Entra por tu IP local para subir archivos muy pesados.'
+            : (err?.response?.data?.message || err?.response?.data?.error || 'No se pudo subir el contrato.');
+    } finally {
+        uploadingBankIdx.value = null;
+        bankUploadProgress.value = 0;
+    }
+};
+
+const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
+    if (!confirm(`¿Eliminar el contrato "${contrato.name}" de este banco?`)) return;
+    bankContractError.value = '';
+    try {
+        await window.axios.delete(
+            route('clients.bancos.contratos.destroy', {
+                client: props.client.id,
+                bankIndex,
+                contractIndex,
+            })
+        );
+        router.reload({ only: ['client'], preserveScroll: true });
+    } catch (err) {
+        bankContractError.value = err?.response?.data?.error || 'No se pudo eliminar el contrato.';
+    }
+};
 </script>
 
 <template>
@@ -886,9 +964,84 @@ const handleDeleteDoc = (doc) => {
                                         <div v-if="b.observaciones" class="text-gray-500 italic">{{ b.observaciones }}</div>
                                     </div>
                                 </details>
+
+                                <!-- Contratos del Banco (PDF / Word pesados) -->
+                                <div class="pt-2 border-t border-gray-200/70 space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[11px] font-bold text-gray-700 flex items-center gap-1">
+                                            Contratos (PDF / Word)
+                                            <span v-if="b.contratos?.length" class="px-1.5 py-0.2 rounded-full text-[10px] bg-[#ECF3FF] text-[#465FFF]">
+                                                {{ b.contratos.length }}
+                                            </span>
+                                        </span>
+                                        <label
+                                            class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white border border-[#465FFF]/30 text-[#465FFF] hover:bg-[#ECF3FF] cursor-pointer transition-colors"
+                                            :class="uploadingBankIdx === idx ? 'opacity-60 pointer-events-none' : ''"
+                                        >
+                                            <input
+                                                type="file"
+                                                class="hidden"
+                                                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                                multiple
+                                                :disabled="uploadingBankIdx === idx"
+                                                @change="handleBankContractUpload($event, idx)"
+                                            />
+                                            <span>{{ uploadingBankIdx === idx ? `Subiendo ${bankUploadProgress}%` : '+ Subir Contrato' }}</span>
+                                        </label>
+                                    </div>
+
+                                    <div v-if="uploadingBankIdx === idx" class="w-full h-1.5 rounded-full bg-gray-200 overflow-hidden">
+                                        <div class="h-full bg-[#465FFF] transition-all duration-200" :style="{ width: `${bankUploadProgress}%` }"></div>
+                                    </div>
+
+                                    <div v-if="b.contratos && b.contratos.length > 0" class="space-y-1.5">
+                                        <div
+                                            v-for="(contrato, cIdx) in b.contratos"
+                                            :key="contrato.path || cIdx"
+                                            class="flex items-center justify-between gap-1.5 bg-white rounded-lg border border-gray-200 px-2.5 py-1.5 text-[11px]"
+                                        >
+                                            <div class="flex items-center gap-1.5 min-w-0">
+                                                <span
+                                                    class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0"
+                                                    :class="(contrato.ext || '').toLowerCase() === 'pdf' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'"
+                                                >
+                                                    {{ contrato.ext || 'DOC' }}
+                                                </span>
+                                                <span class="truncate text-gray-800 font-medium" :title="contrato.name">{{ contrato.name }}</span>
+                                                <span v-if="contrato.size" class="text-[10px] text-gray-400 shrink-0">({{ formatDocSize(contrato.size) }})</span>
+                                            </div>
+                                            <div class="flex items-center gap-1 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    @click="openBankContractViewer(idx, cIdx, contrato)"
+                                                    class="px-2 py-0.5 rounded bg-[#ECF3FF] text-[#465FFF] font-semibold hover:bg-[#DDE9FF]"
+                                                >
+                                                    Ver
+                                                </button>
+                                                <a
+                                                    :href="getBankContractUrl(idx, cIdx, true)"
+                                                    class="px-1.5 py-0.5 rounded border border-gray-200 text-gray-600 hover:bg-gray-50"
+                                                    title="Descargar contrato"
+                                                >
+                                                    Desc.
+                                                </a>
+                                                <button
+                                                    type="button"
+                                                    @click="handleDeleteBankContract(idx, cIdx, contrato)"
+                                                    class="px-1.5 py-0.5 rounded text-rose-500 hover:bg-rose-50"
+                                                    title="Eliminar contrato"
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <p v-else class="text-[11px] text-gray-400 italic">Sin contratos cargados.</p>
+                                </div>
                             </div>
                         </div>
-                        <p v-else class="text-xs text-gray-400 italic">No hay cuentas bancarias registradas.</p>
+                        <p v-if="bankContractError" class="mt-3 text-xs text-rose-600 font-medium">{{ bankContractError }}</p>
+                        <p v-else-if="!client.bancos || client.bancos.length === 0" class="text-xs text-gray-400 italic">No hay cuentas bancarias registradas.</p>
                     </div>
                 </div>
 
@@ -1045,6 +1198,52 @@ const handleDeleteDoc = (doc) => {
                         <button @click="showCalendar = false" class="text-xs font-semibold text-gray-600 hover:text-gray-800">
                             Cerrar
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visor Modal de Contratos PDF / Word -->
+            <div
+                v-if="contractViewer"
+                class="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-gray-900/70 backdrop-blur-xs"
+                @click.self="contractViewer = null"
+            >
+                <div class="w-full max-w-5xl h-[90vh] rounded-2xl bg-white border border-gray-200 shadow-2xl flex flex-col overflow-hidden">
+                    <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between gap-3 bg-gray-50">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span
+                                class="px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0"
+                                :class="contractViewer.ext === 'pdf' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'"
+                            >
+                                {{ contractViewer.ext || 'DOC' }}
+                            </span>
+                            <h3 class="text-sm font-bold text-gray-900 truncate">{{ contractViewer.name }}</h3>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <a
+                                :href="contractViewer.viewUrl"
+                                target="_blank"
+                                class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                            >
+                                Abrir en pestaña
+                            </a>
+                            <a
+                                :href="contractViewer.downloadUrl"
+                                class="px-3 py-1.5 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]"
+                            >
+                                Descargar
+                            </a>
+                            <button
+                                type="button"
+                                @click="contractViewer = null"
+                                class="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 hover:bg-gray-100"
+                            >
+                                Cerrar
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex-1 bg-gray-100">
+                        <iframe :src="contractViewer.viewUrl" class="w-full h-full border-0"></iframe>
                     </div>
                 </div>
             </div>

@@ -55,7 +55,9 @@ class StoreClientRequest extends FormRequest
                 || !empty(trim((string) ($b['producto'] ?? '')))
                 || !empty(trim((string) ($b['cuenta_clabe'] ?? '')))
                 || !empty(trim((string) ($b['numero_cuenta'] ?? '')))
-                || !empty(trim((string) ($b['usuario'] ?? '')));
+                || !empty(trim((string) ($b['usuario'] ?? '')))
+                || !empty($b['contratos'])
+                || !empty($b['contratos_files']);
 
             if (!$hasCore) {
                 continue;
@@ -130,6 +132,14 @@ class StoreClientRequest extends FormRequest
             'bancos.*.adeudo_pago' => 'nullable|numeric',
             'bancos.*.pago_minimo' => 'nullable|numeric',
             'bancos.*.observaciones' => 'nullable|string|max:500',
+            'bancos.*.contratos' => 'nullable|array',
+            'bancos.*.contratos.*.path' => 'required|string|max:500',
+            'bancos.*.contratos.*.name' => 'required|string|max:255',
+            'bancos.*.contratos.*.ext' => 'nullable|string|max:15',
+            'bancos.*.contratos.*.size' => 'nullable|integer|min:0',
+            'bancos.*.contratos.*.uploaded_at' => 'nullable|string|max:40',
+            'bancos.*.contratos_files' => 'nullable|array',
+            'bancos.*.contratos_files.*' => 'file|mimes:pdf,doc,docx|max:204800',
         ];
     }
 

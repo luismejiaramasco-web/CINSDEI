@@ -41,7 +41,7 @@ class SecurityHeaders
         $csp .= "media-src 'self' blob:; ";
         $csp .= "connect-src $connectSrc; ";
         $csp .= "frame-src 'self' https://www.google.com https://maps.google.com; ";
-        $csp .= "frame-ancestors 'none'; ";
+        $csp .= "frame-ancestors 'self'; ";
         $csp .= "form-action 'self'; ";
 
         $response->headers->set('Content-Security-Policy', $csp);

@@ -1,5 +1,5 @@
 <script setup>
-import { watch } from 'vue';
+import { ref, watch } from 'vue';
 import AppInput from '@/Components/AppInput.vue';
 
 const props = defineProps({
@@ -10,6 +10,14 @@ const props = defineProps({
     bancosDisponibles: {
         type: Array,
         default: () => [],
+    },
+    clientId: {
+        type: [Number, String],
+        default: null,
+    },
+    savedBancosCount: {
+        type: Number,
+        default: 0,
     },
 });
 
@@ -46,6 +54,8 @@ const createEmptyBanco = () => ({
     adeudo_pago: '',
     pago_minimo: '',
     observaciones: '',
+    contratos: [],
+    contratos_files: [],
 });
 
 const normalizeRow = (banco) => {
@@ -60,6 +70,12 @@ const normalizeRow = (banco) => {
     }
     if (!banco.categoria) {
         banco.categoria = banco.tiene_tdc ? 'tdc' : 'debito';
+    }
+    if (!Array.isArray(banco.contratos)) {
+        banco.contratos = [];
+    }
+    if (!Array.isArray(banco.contratos_files)) {
+        banco.contratos_files = [];
     }
 };
 
@@ -99,6 +115,112 @@ const bancaLineaKeys = (banco) => {
 
 const formatKeyLabel = (key) => {
     return String(key).replace(/_/g, ' ');
+};
+
+// === CONTRATOS POR BANCO (PDF / WORD PESADOS) ===
+const uploadingBankIdx = ref(null);
+const uploadProgress = ref(0);
+const contractError = ref('');
+const viewerModal = ref(null); // { name, ext, viewUrl, downloadUrl }
+
+const formatFileSize = (bytes) => {
+    if (!bytes) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
+
+const getContractViewUrl = (bankIndex, contractIndex, download = false) => {
+    if (!props.clientId) return '#';
+    const base = route('clients.bancos.contratos.view', {
+        client: props.clientId,
+        bankIndex,
+        contractIndex,
+    });
+    return download ? `${base}?download=1` : base;
+};
+
+const openViewer = (bankIndex, contractIndex, contrato) => {
+    viewerModal.value = {
+        name: contrato.name || 'Contrato',
+        ext: (contrato.ext || '').toLowerCase(),
+        viewUrl: getContractViewUrl(bankIndex, contractIndex, false),
+        downloadUrl: getContractViewUrl(bankIndex, contractIndex, true),
+    };
+};
+
+const handleContractSelect = async (event, banco, bankIndex) => {
+    const selected = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!selected.length) return;
+    contractError.value = '';
+
+    // Si estamos editando una cuenta ya guardada en BD, subimos de inmediato con barra de progreso
+    if (props.clientId && bankIndex < props.savedBancosCount) {
+        uploadingBankIdx.value = bankIndex;
+        uploadProgress.value = 0;
+
+        const formData = new FormData();
+        selected.forEach((f) => formData.append('files[]', f));
+
+        try {
+            const { data } = await window.axios.post(
+                route('clients.bancos.contratos.store', { client: props.clientId, bankIndex }),
+                formData,
+                {
+                    timeout: 0,
+                    onUploadProgress: (e) => {
+                        if (e.total) {
+                            uploadProgress.value = Math.min(100, Math.round((e.loaded * 100) / e.total));
+                        }
+                    },
+                }
+            );
+            if (data?.contratos) {
+                banco.contratos = data.contratos;
+            }
+        } catch (err) {
+            const status = err?.response?.status;
+            contractError.value = status === 413
+                ? 'El archivo excede el tamaño permitido por el proxy/servidor. Si estás en la oficina usa la IP local.'
+                : (err?.response?.data?.message || err?.response?.data?.error || 'No se pudo subir el contrato.');
+        } finally {
+            uploadingBankIdx.value = null;
+            uploadProgress.value = 0;
+        }
+        return;
+    }
+
+    // Para cuentas nuevas aún sin guardar (Create o fila recién agregada en Edit), se adjuntan al guardar el formulario
+    banco.contratos_files = [...(banco.contratos_files || []), ...selected];
+};
+
+const removePendingFile = (banco, fileIdx) => {
+    banco.contratos_files.splice(fileIdx, 1);
+};
+
+const deleteSavedContract = async (banco, bankIndex, contractIndex, contrato) => {
+    if (!confirm(`¿Eliminar el contrato "${contrato.name}"?`)) return;
+    contractError.value = '';
+
+    if (props.clientId && bankIndex < props.savedBancosCount) {
+        try {
+            const { data } = await window.axios.delete(
+                route('clients.bancos.contratos.destroy', {
+                    client: props.clientId,
+                    bankIndex,
+                    contractIndex,
+                })
+            );
+            if (data?.contratos) {
+                banco.contratos = data.contratos;
+            }
+        } catch (err) {
+            contractError.value = err?.response?.data?.error || 'No se pudo eliminar el contrato.';
+        }
+    } else {
+        banco.contratos.splice(contractIndex, 1);
+    }
 };
 </script>
 
@@ -357,7 +479,158 @@ const formatKeyLabel = (key) => {
                         </div>
                     </div>
                 </details>
+
+                <!-- Contratos del Banco (PDF / Word pesados hasta 200 MB) -->
+                <div class="mt-3 rounded-xl border border-gray-200 bg-white p-3.5 space-y-2.5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                                Contratos del Banco (PDF / Word)
+                                <span v-if="banco.contratos?.length" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#ECF3FF] text-[#465FFF]">
+                                    {{ banco.contratos.length }}
+                                </span>
+                            </p>
+                            <p class="text-[11px] text-gray-400">Soporta archivos PDF, DOC y DOCX pesados (hasta 200 MB c/u).</p>
+                        </div>
+
+                        <label
+                            class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#ECF3FF] text-[#465FFF] border border-[#465FFF]/30 hover:bg-[#DDE9FF] cursor-pointer transition-colors shrink-0"
+                            :class="uploadingBankIdx === index ? 'opacity-60 pointer-events-none' : ''"
+                        >
+                            <input
+                                type="file"
+                                class="hidden"
+                                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                multiple
+                                :disabled="uploadingBankIdx === index"
+                                @change="handleContractSelect($event, banco, index)"
+                            />
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                            <span>{{ uploadingBankIdx === index ? `Subiendo ${uploadProgress}%` : 'Subir Contrato(s)' }}</span>
+                        </label>
+                    </div>
+
+                    <div v-if="uploadingBankIdx === index" class="space-y-1">
+                        <div class="w-full h-2 rounded-full bg-gray-100 overflow-hidden">
+                            <div class="h-full bg-[#465FFF] transition-all duration-200" :style="{ width: `${uploadProgress}%` }"></div>
+                        </div>
+                    </div>
+
+                    <p v-if="contractError" class="text-xs text-rose-600 font-medium">{{ contractError }}</p>
+
+                    <!-- Contratos ya guardados -->
+                    <div v-if="banco.contratos && banco.contratos.length > 0" class="space-y-1.5">
+                        <div
+                            v-for="(contrato, cIdx) in banco.contratos"
+                            :key="contrato.path || cIdx"
+                            class="flex items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50/70 px-3 py-2 text-xs"
+                        >
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span
+                                    class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0"
+                                    :class="(contrato.ext || '').toLowerCase() === 'pdf' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'"
+                                >
+                                    {{ contrato.ext || 'DOC' }}
+                                </span>
+                                <span class="font-medium text-gray-800 truncate" :title="contrato.name">{{ contrato.name }}</span>
+                                <span v-if="contrato.size" class="text-[11px] text-gray-400 shrink-0">({{ formatFileSize(contrato.size) }})</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button
+                                    v-if="clientId && index < savedBancosCount"
+                                    type="button"
+                                    @click="openViewer(index, cIdx, contrato)"
+                                    class="px-2 py-1 rounded-md bg-white border border-gray-200 text-[11px] font-semibold text-[#465FFF] hover:bg-[#ECF3FF]"
+                                >
+                                    Ver
+                                </button>
+                                <a
+                                    v-if="clientId && index < savedBancosCount"
+                                    :href="getContractViewUrl(index, cIdx, true)"
+                                    class="px-2 py-1 rounded-md bg-white border border-gray-200 text-[11px] font-semibold text-gray-700 hover:bg-gray-100"
+                                >
+                                    Descargar
+                                </a>
+                                <button
+                                    type="button"
+                                    @click="deleteSavedContract(banco, index, cIdx, contrato)"
+                                    class="px-2 py-1 rounded-md bg-white border border-rose-200 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                                >
+                                    Eliminar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Contratos pendientes de guardar (en alta o fila nueva) -->
+                    <div v-if="banco.contratos_files && banco.contratos_files.length > 0" class="space-y-1.5">
+                        <p class="text-[11px] font-semibold text-amber-700">Por guardar al enviar el formulario:</p>
+                        <div
+                            v-for="(pf, pIdx) in banco.contratos_files"
+                            :key="pIdx"
+                            class="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-1.5 text-xs"
+                        >
+                            <span class="truncate text-amber-900 font-medium">{{ pf.name }} ({{ formatFileSize(pf.size) }})</span>
+                            <button type="button" @click="removePendingFile(banco, pIdx)" class="text-rose-600 font-semibold text-[11px] hover:underline shrink-0">
+                                Quitar
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
+
+        <!-- Visor Modal de Contratos PDF / Word -->
+        <Teleport to="body">
+            <div
+                v-if="viewerModal"
+                class="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-gray-900/70 backdrop-blur-xs"
+                @click.self="viewerModal = null"
+            >
+                <div class="w-full max-w-5xl h-[90vh] rounded-2xl bg-white border border-gray-200 shadow-2xl flex flex-col overflow-hidden">
+                    <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between gap-3 bg-gray-50">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span
+                                class="px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0"
+                                :class="viewerModal.ext === 'pdf' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'"
+                            >
+                                {{ viewerModal.ext || 'DOC' }}
+                            </span>
+                            <h3 class="text-sm font-bold text-gray-900 truncate">{{ viewerModal.name }}</h3>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <a
+                                :href="viewerModal.viewUrl"
+                                target="_blank"
+                                class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                            >
+                                Abrir en pestaña
+                            </a>
+                            <a
+                                :href="viewerModal.downloadUrl"
+                                class="px-3 py-1.5 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]"
+                            >
+                                Descargar
+                            </a>
+                            <button
+                                type="button"
+                                @click="viewerModal = null"
+                                class="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 hover:bg-gray-100"
+                            >
+                                Cerrar
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex-1 bg-gray-100">
+                        <iframe :src="viewerModal.viewUrl" class="w-full h-full border-0"></iframe>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
     </div>
 </template>
