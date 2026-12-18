@@ -201,6 +201,10 @@ class ConcentradosController extends Controller
                 $cells[$colKey] = [
                     'si' => true,
                     'abierta' => (bool) ($item['abierta'] ?? false),
+                    'lista_para_depositar' => !empty($item['verificacion_banca']['path']) || !empty($item['lista_para_depositar']),
+                    'verificacion_banca_url' => !empty($item['verificacion_banca']['path'])
+                        ? '/storage/' . ltrim((string) $item['verificacion_banca']['path'], '/')
+                        : null,
                     'banco' => $bankName,
                     'categoria' => $cat,
                     'tipo' => $sub['tipo'],

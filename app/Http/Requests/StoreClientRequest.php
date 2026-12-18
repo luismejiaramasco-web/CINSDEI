@@ -57,7 +57,9 @@ class StoreClientRequest extends FormRequest
                 || !empty(trim((string) ($b['numero_cuenta'] ?? '')))
                 || !empty(trim((string) ($b['usuario'] ?? '')))
                 || !empty($b['contratos'])
-                || !empty($b['contratos_files']);
+                || !empty($b['contratos_files'])
+                || !empty($b['verificacion_banca'])
+                || !empty($b['verificacion_banca_file']);
 
             if (!$hasCore) {
                 continue;
@@ -140,6 +142,13 @@ class StoreClientRequest extends FormRequest
             'bancos.*.contratos.*.uploaded_at' => 'nullable|string|max:40',
             'bancos.*.contratos_files' => 'nullable|array',
             'bancos.*.contratos_files.*' => 'file|mimes:pdf,doc,docx|max:204800',
+            'bancos.*.lista_para_depositar' => 'nullable|boolean',
+            'bancos.*.verificacion_banca' => 'nullable|array',
+            'bancos.*.verificacion_banca.path' => 'nullable|string|max:500',
+            'bancos.*.verificacion_banca.name' => 'nullable|string|max:255',
+            'bancos.*.verificacion_banca.uploaded_at' => 'nullable|string|max:40',
+            'bancos.*.verificacion_banca.verified_by' => 'nullable|string|max:255',
+            'bancos.*.verificacion_banca_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:15360',
         ];
     }
 

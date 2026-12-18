@@ -464,12 +464,89 @@ class ClientController extends Controller
         return redirect()->back()->with('success', 'Contrato eliminado correctamente.');
     }
 
+    /**
+     * Sube imagen de verificación de acceso a banca y marca el banco como "Lista para depositar".
+     */
+    public function storeBankVerification(Request $request, Client $client, int $bankIndex)
+    {
+        $request->validate([
+            'image' => 'required|image|mimes:jpg,jpeg,png,webp|max:15360',
+        ]);
+
+        $bancos = is_array($client->bancos) ? array_values($client->bancos) : [];
+        if (!isset($bancos[$bankIndex]) || !is_array($bancos[$bankIndex])) {
+            return response()->json(['error' => 'Cuenta bancaria no encontrada. Guarda primero los cambios del afiliado.'], 404);
+        }
+
+        $oldPath = $bancos[$bankIndex]['verificacion_banca']['path'] ?? null;
+        $uploadedFile = $request->file('image');
+        $path = $uploadedFile->store("verificacion-banca/{$client->id}", 'public');
+
+        if ($oldPath && $oldPath !== $path) {
+            Storage::disk('public')->delete($oldPath);
+        }
+
+        $verificacion = [
+            'path' => $path,
+            'name' => $uploadedFile->getClientOriginalName(),
+            'uploaded_at' => now()->toDateTimeString(),
+            'verified_by' => Auth::user()?->name,
+        ];
+
+        $bancos[$bankIndex]['verificacion_banca'] = $verificacion;
+        $bancos[$bankIndex]['lista_para_depositar'] = true;
+        $client->update(['bancos' => $bancos]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'verificacion_banca' => $verificacion,
+                'lista_para_depositar' => true,
+                'bancos' => $bancos,
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Acceso a banca verificado. Cuenta lista para depositar.');
+    }
+
+    /**
+     * Elimina la imagen de verificación de acceso a banca y quita la marca "Lista para depositar".
+     */
+    public function destroyBankVerification(Request $request, Client $client, int $bankIndex)
+    {
+        $bancos = is_array($client->bancos) ? array_values($client->bancos) : [];
+        if (!isset($bancos[$bankIndex]) || !is_array($bancos[$bankIndex])) {
+            return response()->json(['error' => 'Cuenta bancaria no encontrada.'], 404);
+        }
+
+        $oldPath = $bancos[$bankIndex]['verificacion_banca']['path'] ?? null;
+        if ($oldPath) {
+            Storage::disk('public')->delete($oldPath);
+        }
+
+        $bancos[$bankIndex]['verificacion_banca'] = null;
+        $bancos[$bankIndex]['lista_para_depositar'] = false;
+        $client->update(['bancos' => $bancos]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'verificacion_banca' => null,
+                'lista_para_depositar' => false,
+                'bancos' => $bancos,
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Verificación de acceso banca eliminada.');
+    }
+
     private function stripContractUploads(array $data): array
     {
         if (!empty($data['bancos']) && is_array($data['bancos'])) {
             foreach ($data['bancos'] as $idx => $b) {
                 if (is_array($b)) {
                     unset($data['bancos'][$idx]['contratos_files']);
+                    unset($data['bancos'][$idx]['verificacion_banca_file']);
                 }
             }
         }
@@ -502,6 +579,26 @@ class ClientController extends Controller
             }
             unset($bancos[$idx]['contratos_files']);
             $bancos[$idx]['contratos'] = $contratos;
+
+            $verifFile = $uploadedTree[$idx]['verificacion_banca_file'] ?? null;
+            if ($verifFile && $verifFile->isValid()) {
+                $oldPath = $b['verificacion_banca']['path'] ?? null;
+                $path = $verifFile->store("verificacion-banca/{$clientId}", 'public');
+                if ($oldPath && $oldPath !== $path) {
+                    Storage::disk('public')->delete($oldPath);
+                }
+                $bancos[$idx]['verificacion_banca'] = [
+                    'path' => $path,
+                    'name' => $verifFile->getClientOriginalName(),
+                    'uploaded_at' => now()->toDateTimeString(),
+                    'verified_by' => Auth::user()?->name,
+                ];
+                $bancos[$idx]['lista_para_depositar'] = true;
+            } else {
+                $hasImg = !empty($bancos[$idx]['verificacion_banca']['path']);
+                $bancos[$idx]['lista_para_depositar'] = $hasImg;
+            }
+            unset($bancos[$idx]['verificacion_banca_file']);
         }
 
         return array_values($bancos);

@@ -306,6 +306,7 @@ const mobileBanksForRow = (row) => {
 
 const cellTooltip = (cell) => {
     const parts = [cell.producto];
+    if (cell.lista_para_depositar) parts.push('LISTA PARA DEPOSITAR (Acceso banca verificado)');
     if (cell.cuenta_clabe) parts.push('CLABE: ' + cell.cuenta_clabe);
     if (cell.numero_cuenta && cell.numero_cuenta !== cell.cuenta_clabe) parts.push('Cta: ' + cell.numero_cuenta);
     if (cell.saldo !== null && cell.saldo !== undefined && cell.saldo !== 0) {
@@ -509,6 +510,15 @@ const cellTooltip = (cell) => {
                                 >
                                     <span>{{ item.label }}</span>
                                     <span class="opacity-75 text-[10px]">Sí</span>
+                                    <span
+                                        v-if="item.cell.lista_para_depositar"
+                                        class="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white"
+                                        title="Lista para depositar"
+                                    >
+                                        <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </span>
                                 </button>
                             </div>
                         </div>
@@ -533,6 +543,12 @@ const cellTooltip = (cell) => {
                                 >
                                     X
                                 </button>
+                            </div>
+                            <div v-if="activeMobileCell.cell.lista_para_depositar" class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                                Lista para depositar
                             </div>
                             <div v-if="activeMobileCell.cell.cuenta_clabe" class="font-mono text-gray-600 break-all">
                                 CLABE: {{ activeMobileCell.cell.cuenta_clabe }}
@@ -674,9 +690,18 @@ const cellTooltip = (cell) => {
                                         v-if="row.cells && row.cells[col.key]"
                                         :title="cellTooltip(row.cells[col.key])"
                                         :style="bankSiBadgeStyle(col.banco)"
-                                        class="inline-flex items-center justify-center px-2 py-0.5 rounded border text-[11px] font-bold shadow-xs"
+                                        class="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded border text-[11px] font-bold shadow-xs"
                                     >
-                                        Sí
+                                        <span>Sí</span>
+                                        <span
+                                            v-if="row.cells[col.key].lista_para_depositar"
+                                            class="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-500 text-white ring-1 ring-white"
+                                            title="Lista para depositar"
+                                        >
+                                            <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                        </span>
                                     </span>
                                     <span v-else class="text-gray-300/70">-</span>
                                 </td>

@@ -81,6 +81,14 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:clients.contracts')
         ->name('clients.bancos.contratos.destroy');
 
+    // === VERIFICACIÓN DE ACCESO BANCA (IMAGEN -> LISTA PARA DEPOSITAR) ===
+    Route::post('/clients/{client}/bancos/{bankIndex}/verificacion', [ClientController::class, 'storeBankVerification'])
+        ->middleware('permission:clients.edit')
+        ->name('clients.bancos.verificacion.store');
+    Route::delete('/clients/{client}/bancos/{bankIndex}/verificacion', [ClientController::class, 'destroyBankVerification'])
+        ->middleware('permission:clients.edit')
+        ->name('clients.bancos.verificacion.destroy');
+
     // === CREDENCIALES SAT POR AFILIADO (FIEL Y CSD EN ALMACENAMIENTO PRIVADO) ===
     Route::post('/clients/{client}/sat-credentials/{type}', [ClientController::class, 'storeSatCredential'])
         ->middleware('permission:clients.sat_credentials')

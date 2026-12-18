@@ -56,6 +56,9 @@ const createEmptyBanco = () => ({
     observaciones: '',
     contratos: [],
     contratos_files: [],
+    lista_para_depositar: false,
+    verificacion_banca: null,
+    verificacion_banca_file: null,
 });
 
 const normalizeRow = (banco) => {
@@ -76,6 +79,15 @@ const normalizeRow = (banco) => {
     }
     if (!Array.isArray(banco.contratos_files)) {
         banco.contratos_files = [];
+    }
+    if (banco.verificacion_banca === undefined) {
+        banco.verificacion_banca = null;
+    }
+    if (banco.verificacion_banca_file === undefined) {
+        banco.verificacion_banca_file = null;
+    }
+    if (banco.lista_para_depositar === undefined) {
+        banco.lista_para_depositar = Boolean(banco.verificacion_banca?.path);
     }
 };
 
@@ -222,6 +234,61 @@ const deleteSavedContract = async (banco, bankIndex, contractIndex, contrato) =>
         banco.contratos.splice(contractIndex, 1);
     }
 };
+// === VERIFICACIÓN DE ACCESO BANCA (IMAGEN -> LISTA PARA DEPOSITAR) ===
+const uploadingVerifIdx = ref(null);
+const verifError = ref('');
+const verifPreviewModal = ref(null);
+
+const handleVerificationSelect = async (event, banco, bankIndex) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    verifError.value = '';
+
+    if (props.clientId && bankIndex < props.savedBancosCount) {
+        uploadingVerifIdx.value = bankIndex;
+        const formData = new FormData();
+        formData.append('image', file);
+        try {
+            const { data } = await window.axios.post(
+                route('clients.bancos.verificacion.store', { client: props.clientId, bankIndex }),
+                formData
+            );
+            banco.verificacion_banca = data?.verificacion_banca || null;
+            banco.lista_para_depositar = Boolean(data?.lista_para_depositar);
+        } catch (err) {
+            verifError.value = err?.response?.data?.message || err?.response?.data?.error || 'No se pudo subir la imagen de verificación.';
+        } finally {
+            uploadingVerifIdx.value = null;
+        }
+        return;
+    }
+
+    // Para filas nuevas antes de guardar el formulario
+    banco.verificacion_banca_file = file;
+    banco.lista_para_depositar = true;
+};
+
+const removeVerification = async (banco, bankIndex) => {
+    if (!confirm('¿Quitar la imagen de verificación de acceso banca?')) return;
+    verifError.value = '';
+
+    if (props.clientId && bankIndex < props.savedBancosCount && banco.verificacion_banca?.path) {
+        try {
+            await window.axios.delete(
+                route('clients.bancos.verificacion.destroy', { client: props.clientId, bankIndex })
+            );
+            banco.verificacion_banca = null;
+            banco.lista_para_depositar = false;
+        } catch (err) {
+            verifError.value = err?.response?.data?.error || 'No se pudo eliminar la verificación.';
+        }
+    } else {
+        banco.verificacion_banca = null;
+        banco.verificacion_banca_file = null;
+        banco.lista_para_depositar = false;
+    }
+};
 </script>
 
 <template>
@@ -261,8 +328,18 @@ const deleteSavedContract = async (banco, bankIndex, contractIndex, contrato) =>
             <div
                 v-for="(banco, index) in modelValue"
                 :key="index"
-                class="p-4 bg-gray-50/75 rounded-xl border border-gray-200 relative"
+                class="p-4 rounded-xl border relative transition-colors"
+                :class="banco.verificacion_banca?.path || banco.verificacion_banca_file || banco.lista_para_depositar ? 'bg-emerald-50/30 border-emerald-300' : 'bg-gray-50/75 border-gray-200'"
             >
+                <div
+                    v-if="banco.verificacion_banca?.path || banco.verificacion_banca_file || banco.lista_para_depositar"
+                    class="mb-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs"
+                >
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Lista para depositar (Acceso banca verificado)
+                </div>
                 <button
                     type="button"
                     @click="eliminarBanco(index)"
@@ -480,6 +557,85 @@ const deleteSavedContract = async (banco, bankIndex, contractIndex, contrato) =>
                     </div>
                 </details>
 
+                <!-- Verificación de Acceso Banca (Imagen -> Lista para depositar) -->
+                <div class="mt-3 rounded-xl border p-3.5 space-y-2.5" :class="banco.verificacion_banca?.path || banco.verificacion_banca_file ? 'border-emerald-200 bg-emerald-50/40' : 'border-gray-200 bg-white'">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+                                <svg class="w-4 h-4" :class="banco.verificacion_banca?.path || banco.verificacion_banca_file ? 'text-emerald-600' : 'text-gray-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                Verificación de acceso banca
+                            </p>
+                            <p class="text-[11px] text-gray-500">
+                                Sube una captura de pantalla del acceso a la banca para marcar esta cuenta como <strong>Lista para depositar</strong>.
+                            </p>
+                        </div>
+
+                        <label
+                            class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-300 hover:bg-emerald-100 cursor-pointer transition-colors shrink-0"
+                            :class="uploadingVerifIdx === index ? 'opacity-60 pointer-events-none' : ''"
+                        >
+                            <input
+                                type="file"
+                                class="hidden"
+                                accept="image/jpeg,image/png,image/webp,image/*"
+                                :disabled="uploadingVerifIdx === index"
+                                @change="handleVerificationSelect($event, banco, index)"
+                            />
+                            <span>{{ uploadingVerifIdx === index ? 'Subiendo...' : (banco.verificacion_banca?.path || banco.verificacion_banca_file ? 'Cambiar imagen' : 'Subir imagen') }}</span>
+                        </label>
+                    </div>
+
+                    <p v-if="verifError" class="text-xs text-rose-600 font-medium">{{ verifError }}</p>
+
+                    <div v-if="banco.verificacion_banca?.path" class="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white p-2.5">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <button
+                                type="button"
+                                @click="verifPreviewModal = { url: '/storage/' + banco.verificacion_banca.path, banco: banco.banco, producto: banco.producto }"
+                                class="h-11 w-11 rounded-md overflow-hidden border border-emerald-200 shrink-0 bg-gray-100"
+                            >
+                                <img :src="'/storage/' + banco.verificacion_banca.path" class="h-full w-full object-cover" alt="Verificación banca" />
+                            </button>
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                    </svg>
+                                    Lista para depositar
+                                </p>
+                                <p class="text-[11px] text-gray-400 truncate">{{ banco.verificacion_banca.name }}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button
+                                type="button"
+                                @click="verifPreviewModal = { url: '/storage/' + banco.verificacion_banca.path, banco: banco.banco, producto: banco.producto }"
+                                class="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                            >
+                                Ver
+                            </button>
+                            <button
+                                type="button"
+                                @click="removeVerification(banco, index)"
+                                class="px-2.5 py-1 rounded-md bg-white border border-rose-200 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                            >
+                                Quitar
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-else-if="banco.verificacion_banca_file" class="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs">
+                        <span class="truncate text-amber-900 font-medium">
+                            Imagen lista para guardar: {{ banco.verificacion_banca_file.name }}
+                        </span>
+                        <button type="button" @click="removeVerification(banco, index)" class="text-rose-600 font-semibold text-[11px] hover:underline shrink-0">
+                            Quitar
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Contratos del Banco (PDF / Word pesados hasta 200 MB) -->
                 <div class="mt-3 rounded-xl border border-gray-200 bg-white p-3.5 space-y-2.5">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -584,6 +740,33 @@ const deleteSavedContract = async (banco, bankIndex, contractIndex, contrato) =>
                 </div>
             </div>
         </div>
+
+        <!-- Visor Modal de Imagen de Verificación de Acceso Banca -->
+        <Teleport to="body">
+            <div
+                v-if="verifPreviewModal"
+                class="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-gray-900/75 backdrop-blur-xs"
+                @click.self="verifPreviewModal = null"
+            >
+                <div class="w-full max-w-2xl rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+                    <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between gap-3 bg-emerald-50/70">
+                        <h3 class="text-sm font-bold text-gray-900 truncate">
+                            Verificación de acceso banca — {{ verifPreviewModal.banco }} {{ verifPreviewModal.producto ? `(${verifPreviewModal.producto})` : '' }}
+                        </h3>
+                        <button
+                            type="button"
+                            @click="verifPreviewModal = null"
+                            class="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 hover:bg-gray-100"
+                        >
+                            Cerrar
+                        </button>
+                    </div>
+                    <div class="flex-1 overflow-auto bg-gray-950/5 p-4 flex items-center justify-center">
+                        <img :src="verifPreviewModal.url" class="max-h-[70vh] w-auto rounded-lg shadow-sm border border-gray-200" alt="Verificación de acceso banca" />
+                    </div>
+                </div>
+            </div>
+        </Teleport>
 
         <!-- Visor Modal de Contratos PDF / Word -->
         <Teleport to="body">
