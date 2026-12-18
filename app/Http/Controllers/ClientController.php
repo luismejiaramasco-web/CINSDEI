@@ -374,6 +374,116 @@ class ClientController extends Controller
     }
 
     /**
+     * Recibe contratos pesados (hasta 5 GB) en bloques de 10 MB para evitar error 413 en Cloudflare/Nginx/PHP.
+     */
+    public function storeBankContractChunk(Request $request, Client $client, int $bankIndex)
+    {
+        @set_time_limit(300);
+
+        $validated = $request->validate([
+            'upload_id' => ['required', 'string', 'regex:/^[a-zA-Z0-9_-]{8,64}$/'],
+            'chunk_index' => 'required|integer|min:0|max:2000',
+            'total_chunks' => 'required|integer|min:1|max:2000',
+            'file_name' => 'required|string|max:255',
+            'chunk' => 'required|file|max:25600',
+        ]);
+
+        $chunkIndex = (int) $validated['chunk_index'];
+        $totalChunks = (int) $validated['total_chunks'];
+        if ($chunkIndex >= $totalChunks) {
+            return response()->json(['error' => 'Índice de bloque inválido.'], 422);
+        }
+
+        $origName = basename(str_replace('\\', '/', $validated['file_name']));
+        $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+        if (!in_array($ext, ['pdf', 'doc', 'docx'], true)) {
+            return response()->json(['error' => 'Solo se permiten archivos PDF, DOC o DOCX.'], 422);
+        }
+
+        $bancos = is_array($client->bancos) ? array_values($client->bancos) : [];
+        if (!isset($bancos[$bankIndex]) || !is_array($bancos[$bankIndex])) {
+            return response()->json(['error' => 'Cuenta bancaria no encontrada. Guarda primero los cambios del afiliado.'], 404);
+        }
+
+        $uploadId = $validated['upload_id'];
+        $partRelPath = "chunks/contratos/{$client->id}_{$bankIndex}_{$uploadId}.part";
+        $partAbsPath = Storage::disk('local')->path($partRelPath);
+        if (!is_dir(dirname($partAbsPath))) {
+            @mkdir(dirname($partAbsPath), 0775, true);
+        }
+
+        if ($chunkIndex > 0 && !is_file($partAbsPath)) {
+            return response()->json(['error' => 'La carga por bloques se interrumpió. Intenta subir el archivo nuevamente.'], 422);
+        }
+
+        $chunkFile = $request->file('chunk');
+        $currentSize = ($chunkIndex > 0 && is_file($partAbsPath)) ? (int) filesize($partAbsPath) : 0;
+        $maxBytes = 5 * 1024 * 1024 * 1024; // 5 GB
+        if (($currentSize + (int) $chunkFile->getSize()) > $maxBytes) {
+            @unlink($partAbsPath);
+            return response()->json(['error' => 'El archivo excede el límite máximo de 5 GB.'], 422);
+        }
+
+        $in = fopen($chunkFile->getRealPath(), 'rb');
+        $out = fopen($partAbsPath, $chunkIndex === 0 ? 'wb' : 'ab');
+        if ($in === false || $out === false) {
+            if (is_resource($in)) fclose($in);
+            if (is_resource($out)) fclose($out);
+            return response()->json(['error' => 'No se pudo escribir el bloque temporal en el servidor.'], 500);
+        }
+        stream_copy_to_stream($in, $out);
+        fclose($in);
+        fclose($out);
+
+        if ($chunkIndex < $totalChunks - 1) {
+            return response()->json([
+                'success' => true,
+                'done' => false,
+                'chunk_index' => $chunkIndex,
+            ]);
+        }
+
+        // Último bloque recibido: mover archivo ensamblado a storage/app/public/contratos-bancos/{client_id}
+        $finalSize = (int) filesize($partAbsPath);
+        $storedName = \Illuminate\Support\Str::random(32) . '.' . $ext;
+        $finalRelPath = "contratos-bancos/{$client->id}/{$storedName}";
+        $finalAbsPath = Storage::disk('public')->path($finalRelPath);
+        if (!is_dir(dirname($finalAbsPath))) {
+            @mkdir(dirname($finalAbsPath), 0775, true);
+        }
+
+        if (!@rename($partAbsPath, $finalAbsPath)) {
+            if (!@copy($partAbsPath, $finalAbsPath)) {
+                @unlink($partAbsPath);
+                return response()->json(['error' => 'No se pudo guardar el archivo ensamblado.'], 500);
+            }
+            @unlink($partAbsPath);
+        }
+
+        $contratos = is_array($bancos[$bankIndex]['contratos'] ?? null)
+            ? array_values($bancos[$bankIndex]['contratos'])
+            : [];
+
+        $contratos[] = [
+            'path' => $finalRelPath,
+            'name' => $origName,
+            'ext' => $ext,
+            'size' => $finalSize,
+            'uploaded_at' => now()->toDateTimeString(),
+        ];
+
+        $bancos[$bankIndex]['contratos'] = $contratos;
+        $client->update(['bancos' => $bancos]);
+
+        return response()->json([
+            'success' => true,
+            'done' => true,
+            'contratos' => $contratos,
+            'bancos' => $bancos,
+        ]);
+    }
+
+    /**
      * Visualiza en línea (o descarga con ?download=1) un contrato PDF o Word de un banco del afiliado.
      */
     public function viewBankContract(Request $request, Client $client, int $bankIndex, int $contractIndex)

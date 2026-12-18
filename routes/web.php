@@ -74,6 +74,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/clients/{client}/bancos/{bankIndex}/contratos', [ClientController::class, 'storeBankContract'])
         ->middleware('permission:clients.contracts')
         ->name('clients.bancos.contratos.store');
+    Route::post('/clients/{client}/bancos/{bankIndex}/contratos/chunk', [ClientController::class, 'storeBankContractChunk'])
+        ->middleware('permission:clients.contracts')
+        ->name('clients.bancos.contratos.chunk');
     Route::get('/clients/{client}/bancos/{bankIndex}/contratos/{contractIndex}', [ClientController::class, 'viewBankContract'])
         ->middleware('permission:clients.contracts')
         ->name('clients.bancos.contratos.view');

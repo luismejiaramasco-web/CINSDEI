@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import AppInput from '@/Components/AppInput.vue';
+import { uploadBankContractsChunked } from '@/utils/chunkedBankContractUpload';
 
 const props = defineProps({
     modelValue: {
@@ -167,34 +168,26 @@ const handleContractSelect = async (event, banco, bankIndex) => {
     if (!selected.length) return;
     contractError.value = '';
 
-    // Si estamos editando una cuenta ya guardada en BD, subimos de inmediato con barra de progreso
+    // Si estamos editando una cuenta ya guardada en BD, subimos por bloques de 10 MB (soporta varios GB incluso con Cloudflare)
     if (props.clientId && bankIndex < props.savedBancosCount) {
         uploadingBankIdx.value = bankIndex;
         uploadProgress.value = 0;
 
-        const formData = new FormData();
-        selected.forEach((f) => formData.append('files[]', f));
-
         try {
-            const { data } = await window.axios.post(
-                route('clients.bancos.contratos.store', { client: props.clientId, bankIndex }),
-                formData,
-                {
-                    timeout: 0,
-                    onUploadProgress: (e) => {
-                        if (e.total) {
-                            uploadProgress.value = Math.min(100, Math.round((e.loaded * 100) / e.total));
-                        }
-                    },
-                }
-            );
+            const data = await uploadBankContractsChunked({
+                url: route('clients.bancos.contratos.chunk', { client: props.clientId, bankIndex }),
+                files: selected,
+                onProgress: (pct) => {
+                    uploadProgress.value = pct;
+                },
+            });
             if (data?.contratos) {
                 banco.contratos = data.contratos;
             }
         } catch (err) {
             const status = err?.response?.status;
             contractError.value = status === 413
-                ? 'El archivo excede el tamaño permitido por el proxy/servidor. Si estás en la oficina usa la IP local.'
+                ? 'El servidor rechazó el bloque (413). Verifica que Nginx/PHP permitan al menos 20M.'
                 : (err?.response?.data?.message || err?.response?.data?.error || 'No se pudo subir el contrato.');
         } finally {
             uploadingBankIdx.value = null;
@@ -649,7 +642,7 @@ const removeVerification = async (banco, bankIndex) => {
                                     {{ banco.contratos.length }}
                                 </span>
                             </p>
-                            <p class="text-[11px] text-gray-400">Soporta archivos PDF, DOC y DOCX pesados (hasta 200 MB c/u).</p>
+                            <p class="text-[11px] text-gray-400">Soporta archivos PDF, DOC y DOCX muy pesados (hasta 5 GB c/u, carga automática por bloques).</p>
                         </div>
 
                         <label

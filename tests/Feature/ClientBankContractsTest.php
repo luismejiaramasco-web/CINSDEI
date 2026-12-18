@@ -74,4 +74,67 @@ class ClientBankContractsTest extends TestCase
 
         @unlink($tmpDocx);
     }
+
+    public function test_can_upload_large_bank_contract_in_chunks_and_reject_invalid_upload_id(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $user = User::factory()->create(['rol' => User::ROL_ADMIN]);
+        $client = Client::create([
+            'user_id' => $user->id,
+            'razon_social' => 'AFILIADO CHUNK',
+            'rfc' => 'XAXX010101000',
+            'bancos' => [
+                ['banco' => 'BANORTE', 'producto' => 'Nomina 1', 'categoria' => 'debito', 'abierta' => true],
+            ],
+        ]);
+
+        // Rechaza upload_id con path traversal
+        $this->actingAs($user)
+            ->postJson(route('clients.bancos.contratos.chunk', ['client' => $client->id, 'bankIndex' => 0]), [
+                'upload_id' => '../../hack',
+                'chunk_index' => 0,
+                'total_chunks' => 1,
+                'file_name' => 'contrato.pdf',
+                'chunk' => UploadedFile::fake()->createWithContent('part0', '%PDF-1.4'),
+            ])
+            ->assertStatus(422);
+
+        $uploadId = 'testupload123456';
+        $part1 = "%PDF-1.4\nParte1-";
+        $part2 = "Parte2-%%EOF";
+
+        // Bloque 0 de 2
+        $this->actingAs($user)
+            ->postJson(route('clients.bancos.contratos.chunk', ['client' => $client->id, 'bankIndex' => 0]), [
+                'upload_id' => $uploadId,
+                'chunk_index' => 0,
+                'total_chunks' => 2,
+                'file_name' => 'contrato_2gb.pdf',
+                'chunk' => UploadedFile::fake()->createWithContent('c0.part', $part1),
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true, 'done' => false]);
+
+        // Bloque 1 de 2 (ensambla y guarda)
+        $this->actingAs($user)
+            ->postJson(route('clients.bancos.contratos.chunk', ['client' => $client->id, 'bankIndex' => 0]), [
+                'upload_id' => $uploadId,
+                'chunk_index' => 1,
+                'total_chunks' => 2,
+                'file_name' => 'contrato_2gb.pdf',
+                'chunk' => UploadedFile::fake()->createWithContent('c1.part', $part2),
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true, 'done' => true]);
+
+        $client->refresh();
+        $contratos = $client->bancos[0]['contratos'] ?? [];
+        $this->assertCount(1, $contratos);
+        $this->assertSame('contrato_2gb.pdf', $contratos[0]['name']);
+        $this->assertSame(strlen($part1 . $part2), $contratos[0]['size']);
+        Storage::disk('public')->assertExists($contratos[0]['path']);
+        $this->assertSame($part1 . $part2, Storage::disk('public')->get($contratos[0]['path']));
+    }
 }

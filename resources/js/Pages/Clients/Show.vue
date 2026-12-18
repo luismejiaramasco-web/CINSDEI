@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import ClientSatCredentialsCard from '@/Components/ClientSatCredentialsCard.vue';
+import { uploadBankContractsChunked } from '@/utils/chunkedBankContractUpload';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
 
@@ -367,27 +368,19 @@ const handleBankContractUpload = async (event, bankIndex) => {
     uploadingBankIdx.value = bankIndex;
     bankUploadProgress.value = 0;
 
-    const formData = new FormData();
-    selected.forEach((f) => formData.append('files[]', f));
-
     try {
-        await window.axios.post(
-            route('clients.bancos.contratos.store', { client: props.client.id, bankIndex }),
-            formData,
-            {
-                timeout: 0,
-                onUploadProgress: (e) => {
-                    if (e.total) {
-                        bankUploadProgress.value = Math.min(100, Math.round((e.loaded * 100) / e.total));
-                    }
-                },
-            }
-        );
+        await uploadBankContractsChunked({
+            url: route('clients.bancos.contratos.chunk', { client: props.client.id, bankIndex }),
+            files: selected,
+            onProgress: (pct) => {
+                bankUploadProgress.value = pct;
+            },
+        });
         router.reload({ only: ['client'], preserveScroll: true });
     } catch (err) {
         const status = err?.response?.status;
         bankContractError.value = status === 413
-            ? 'El archivo excede el tamaño permitido por Cloudflare/Nginx. Entra por tu IP local para subir archivos muy pesados.'
+            ? 'El servidor rechazó el bloque (413). Verifica que Nginx/PHP permitan al menos 20M.'
             : (err?.response?.data?.message || err?.response?.data?.error || 'No se pudo subir el contrato.');
     } finally {
         uploadingBankIdx.value = null;
