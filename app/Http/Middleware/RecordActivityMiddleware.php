@@ -105,10 +105,9 @@ class RecordActivityMiddleware
                 }
             }
 
-            $uploadedFiles = $this->collectUploadedFileNames($request);
-            if ($routeName === 'clients.bancos.contratos.chunk' && $request->filled('file_name')) {
-                $uploadedFiles[] = basename((string) $request->input('file_name'));
-            }
+            $uploadedFiles = ($routeName === 'clients.bancos.contratos.chunk' && $request->filled('file_name'))
+                ? [basename((string) $request->input('file_name'))]
+                : $this->collectUploadedFileNames($request);
 
             [$module, $action, $description] = $this->describe(
                 $request,
