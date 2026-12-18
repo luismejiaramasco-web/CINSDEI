@@ -108,6 +108,7 @@ class User extends Authenticatable
             'label' => 'Administración',
             'permissions' => [
                 ['key' => 'users.manage', 'label' => 'Administrar usuarios, roles y permisos'],
+                ['key' => 'audit.view', 'label' => 'Ver Bitácora General de Actividad'],
                 ['key' => 'company.manage', 'label' => 'Configurar datos y logo de la empresa'],
             ],
         ],
@@ -178,7 +179,7 @@ class User extends Authenticatable
         }
 
         // Vendedor / Consultor: operación completa sin administración del sistema
-        return array_values(array_diff($all, ['users.manage', 'company.manage']));
+        return array_values(array_diff($all, ['users.manage', 'audit.view', 'company.manage']));
     }
 
     /**
@@ -228,6 +229,7 @@ class User extends Authenticatable
             'concentrados.observaciones' => 'concentrados.observaciones-financieras',
             'concentrados.creditos_automotrices' => 'concentrados.creditos-automotrices',
             'users.manage' => 'users.index',
+            'audit.view' => 'audit.index',
             'company.manage' => 'company.edit',
         ];
 

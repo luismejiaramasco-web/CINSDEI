@@ -113,6 +113,7 @@ class ClientController extends Controller
             'comments' => fn($q) => $q->with('user')->latest(),
             'documents' => fn($q) => $q->with('user')->orderBy('year', 'desc')->orderBy('month', 'desc')->latest(),
             'automotiveCredits',
+            'activityLogs' => fn($q) => $q->with('user:id,name,foto_path')->limit(150),
         ]);
         
         return Inertia::render('Clients/Show', [

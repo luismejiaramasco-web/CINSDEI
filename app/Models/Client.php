@@ -109,4 +109,12 @@ class Client extends Model
     {
         return $this->hasMany(AutomotiveCredit::class)->orderBy('fecha_inicio');
     }
+
+    /**
+     * Relación: Movimientos automáticos registrados en la bitácora del afiliado.
+     */
+    public function activityLogs()
+    {
+        return $this->hasMany(ActivityLog::class)->orderByDesc('created_at')->orderByDesc('id');
+    }
 }

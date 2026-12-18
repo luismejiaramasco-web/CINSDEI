@@ -67,7 +67,9 @@ const toLocalISO = (date) => {
 const hasNotes = (date) => {
     if (!date) return false;
     const dateStr = toLocalISO(date);
-    return props.client.comments.some(comment => toLocalISO(comment.created_at) === dateStr);
+    const inComments = (props.client.comments || []).some(comment => toLocalISO(comment.created_at) === dateStr);
+    const inLogs = (props.client.activity_logs || []).some(log => toLocalISO(log.created_at) === dateStr);
+    return inComments || inLogs;
 };
 const selectDay = (date) => {
     if (!date) return;
@@ -93,10 +95,31 @@ const submitComment = () => {
     });
 };
 
-const filteredComments = computed(() => {
-    if (!selectedDate.value) return props.client.comments;
-    const selStr = toLocalISO(selectedDate.value);
-    return props.client.comments.filter(c => toLocalISO(c.created_at) === selStr);
+const bitacoraFilter = ref('todo'); // 'todo' | 'movimientos' | 'notas'
+
+const filteredTimeline = computed(() => {
+    const selStr = selectedDate.value ? toLocalISO(selectedDate.value) : null;
+    const items = [];
+
+    if (bitacoraFilter.value !== 'movimientos') {
+        (props.client.comments || []).forEach((c) => {
+            if (!selStr || toLocalISO(c.created_at) === selStr) {
+                items.push({ kind: 'comment', sortTs: new Date(c.created_at).getTime(), data: c });
+            }
+        });
+    }
+
+    if (bitacoraFilter.value !== 'notas') {
+        (props.client.activity_logs || []).forEach((l) => {
+            // Las notas manuales ya se muestran completas en comments
+            if (l.action === 'comentar') return;
+            if (!selStr || toLocalISO(l.created_at) === selStr) {
+                items.push({ kind: 'log', sortTs: new Date(l.created_at).getTime(), data: l });
+            }
+        });
+    }
+
+    return items.sort((a, b) => b.sortTs - a.sortTs);
 });
 
 const formatDate = (dateString) => {
@@ -1289,10 +1312,24 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                             </span>
                         </div>
 
-                        <button @click="showCalendar = true" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
-                            <svg class="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                            Filtrar por Fecha
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-[11px] font-semibold">
+                                <button
+                                    v-for="tab in [{k:'todo',l:'Todo'},{k:'movimientos',l:'Movimientos'},{k:'notas',l:'Notas'}]"
+                                    :key="tab.k"
+                                    type="button"
+                                    @click="bitacoraFilter = tab.k"
+                                    class="px-2.5 py-1 rounded-md transition-colors"
+                                    :class="bitacoraFilter === tab.k ? 'bg-white text-[#465FFF] shadow-xs' : 'text-gray-600 hover:text-gray-900'"
+                                >
+                                    {{ tab.l }}
+                                </button>
+                            </div>
+                            <button @click="showCalendar = true" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
+                                <svg class="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                Filtrar por Fecha
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Resumen IA opcional -->
@@ -1310,35 +1347,61 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                         <p class="text-xs text-gray-600 leading-relaxed whitespace-pre-line">{{ client.ai_summary }}</p>
                     </div>
 
-                    <!-- Lista de Comentarios -->
+                    <!-- Lista Combinada: Movimientos Automáticos + Comentarios -->
                     <div class="flex-1 p-3.5 sm:p-5 space-y-3.5 overflow-y-auto max-h-[55vh] sm:max-h-[520px] lg:max-h-[600px] no-scrollbar">
-                        <div v-if="filteredComments.length === 0" class="py-12 text-center">
+                        <div v-if="filteredTimeline.length === 0" class="py-12 text-center">
                             <svg class="w-12 h-12 text-gray-300 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                             </svg>
                             <p class="text-sm font-medium text-gray-500">No hay actividad registrada.</p>
                         </div>
 
-                        <div v-for="comment in filteredComments" :key="comment.id" class="flex gap-2.5 sm:gap-3">
-                            <div class="size-8 sm:size-9 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-xs font-semibold text-gray-700 shrink-0 overflow-hidden mt-0.5">
-                                <img v-if="comment.user.foto_path" :src="'/storage/' + comment.user.foto_path" class="h-full w-full object-cover" />
-                                <span v-else>{{ getInitials(comment.user.name) }}</span>
-                            </div>
-                            <div class="flex-1 min-w-0 rounded-2xl bg-gray-50/80 p-3 sm:p-4 border border-gray-200/80 space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs sm:text-sm font-bold text-gray-900 truncate">{{ comment.user.name }}</span>
-                                    <span class="text-[11px] text-gray-400 font-medium shrink-0">{{ formatDate(comment.created_at) }}</span>
+                        <template v-for="entry in filteredTimeline" :key="entry.kind + '-' + entry.data.id">
+                            <!-- Movimiento automático del sistema -->
+                            <div v-if="entry.kind === 'log'" class="flex gap-2.5 sm:gap-3">
+                                <div class="size-8 sm:size-9 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center text-[11px] font-bold text-[#465FFF] shrink-0 overflow-hidden mt-0.5">
+                                    <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
+                                    <span v-else>{{ getInitials(entry.data.user_name) }}</span>
                                 </div>
-                                <div class="text-xs sm:text-sm text-gray-800 leading-relaxed whitespace-pre-wrap break-words" v-html="renderCommentText(comment.content)"></div>
-                                <div v-if="comment.file_path" class="mt-2.5 pt-1">
-                                    <img v-if="isImage(comment.file_path)" :src="getFileUrl(comment.file_path)" class="max-w-full sm:max-w-xs rounded-xl border border-gray-200 shadow-theme-xs cursor-pointer hover:opacity-95" onclick="window.open(this.src)" />
-                                    <a v-else :href="getFileUrl(comment.file_path)" target="_blank" class="inline-flex items-center gap-2 rounded-lg bg-white border border-gray-200 px-3 py-1.5 text-xs font-medium text-[#465FFF] shadow-theme-xs hover:bg-gray-50">
-                                        <svg class="size-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
-                                        Descargar archivo adjunto
-                                    </a>
+                                <div class="flex-1 min-w-0 rounded-xl bg-blue-50/40 px-3.5 py-2.5 border border-blue-100 space-y-1">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span class="text-xs font-bold text-gray-900 truncate">{{ entry.data.user_name }}</span>
+                                            <span class="px-1.5 py-0.2 rounded bg-white border border-blue-200 text-[10px] font-semibold text-[#465FFF]">
+                                                {{ entry.data.module }}
+                                            </span>
+                                            <span class="px-1.5 py-0.2 rounded bg-gray-100 text-[10px] font-semibold uppercase text-gray-600">
+                                                {{ entry.data.action }}
+                                            </span>
+                                        </div>
+                                        <span class="text-[11px] text-gray-400 font-medium shrink-0">{{ formatDate(entry.data.created_at) }}</span>
+                                    </div>
+                                    <p class="text-xs text-gray-800 leading-snug">{{ entry.data.description }}</p>
                                 </div>
                             </div>
-                        </div>
+
+                            <!-- Nota manual -->
+                            <div v-else class="flex gap-2.5 sm:gap-3">
+                                <div class="size-8 sm:size-9 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-xs font-semibold text-gray-700 shrink-0 overflow-hidden mt-0.5">
+                                    <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
+                                    <span v-else>{{ getInitials(entry.data.user?.name) }}</span>
+                                </div>
+                                <div class="flex-1 min-w-0 rounded-2xl bg-gray-50/80 p-3 sm:p-4 border border-gray-200/80 space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs sm:text-sm font-bold text-gray-900 truncate">{{ entry.data.user?.name }}</span>
+                                        <span class="text-[11px] text-gray-400 font-medium shrink-0">{{ formatDate(entry.data.created_at) }}</span>
+                                    </div>
+                                    <div class="text-xs sm:text-sm text-gray-800 leading-relaxed whitespace-pre-wrap break-words" v-html="renderCommentText(entry.data.content)"></div>
+                                    <div v-if="entry.data.file_path" class="mt-2.5 pt-1">
+                                        <img v-if="isImage(entry.data.file_path)" :src="getFileUrl(entry.data.file_path)" class="max-w-full sm:max-w-xs rounded-xl border border-gray-200 shadow-theme-xs cursor-pointer hover:opacity-95" onclick="window.open(this.src)" />
+                                        <a v-else :href="getFileUrl(entry.data.file_path)" target="_blank" class="inline-flex items-center gap-2 rounded-lg bg-white border border-gray-200 px-3 py-1.5 text-xs font-medium text-[#465FFF] shadow-theme-xs hover:bg-gray-50">
+                                            <svg class="size-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
+                                            Descargar archivo adjunto
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
                     </div>
 
                     <!-- Input / Formulario de Envío Ergonómico -->

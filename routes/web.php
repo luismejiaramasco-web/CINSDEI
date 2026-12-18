@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ChecadorController;
 use App\Http\Controllers\ClientController; 
@@ -158,6 +159,14 @@ Route::middleware('auth')->group(function () {
     Route::resource('users', UserController::class);
     Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])
         ->name('users.toggle-active');
+
+    // === BITÁCORA GENERAL DE ACTIVIDAD ===
+    Route::get('/bitacora', [ActivityLogController::class, 'index'])
+        ->middleware('permission:audit.view')
+        ->name('audit.index');
+    Route::get('/bitacora/export', [ActivityLogController::class, 'exportCsv'])
+        ->middleware('permission:audit.view')
+        ->name('audit.export');
 
     // === RELOJ CHECADOR (ADMINISTRACIÓN DE ASISTENCIAS Y PERSONAL) ===
     Route::get('/asistencias', [ChecadorController::class, 'index'])
