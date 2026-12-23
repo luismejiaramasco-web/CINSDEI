@@ -458,6 +458,67 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
         bankContractError.value = err?.response?.data?.error || 'No se pudo eliminar el contrato.';
     }
 };
+
+// === PULIDO VISUAL Y ACCESOS RÁPIDOS ===
+const docStatusFilter = ref('todos'); // 'todos' | 'pendientes' | 'cargados'
+const revealedSecrets = ref({});
+
+const primaryContact = computed(() => (props.client.contactos || []).find((c) => c?.whatsapp || c?.telefono) || null);
+
+const expedientePct = computed(() => {
+    if (!catalogDocumentTypes.length) return 0;
+    return Math.min(100, Math.round((docsForSelectedPeriod.value.length / catalogDocumentTypes.length) * 100));
+});
+
+const filteredDocumentTypes = computed(() => {
+    return catalogDocumentTypes.filter((item) => {
+        const hasDoc = !!getDocForType(item.key);
+        if (docStatusFilter.value === 'pendientes') return !hasDoc;
+        if (docStatusFilter.value === 'cargados') return hasDoc;
+        return true;
+    });
+});
+
+const allVisibleBanksExpanded = computed(() => {
+    if (!filteredBanks.value.length) return false;
+    return filteredBanks.value.every(({ origIdx }) => !!expandedBanks.value[origIdx]);
+});
+
+const toggleExpandAllBanks = () => {
+    const next = !allVisibleBanksExpanded.value;
+    filteredBanks.value.forEach(({ origIdx }) => {
+        expandedBanks.value[origIdx] = next;
+    });
+};
+
+const maskSecret = (val, bankIdx) => {
+    if (!val) return '';
+    return revealedSecrets.value[bankIdx] ? String(val) : '••••••';
+};
+
+const bankBrand = (rawName) => {
+    const name = String(rawName || '').toUpperCase();
+    if (name.includes('BBVA')) return { code: 'BB', cls: 'bg-[#004481]/10 text-[#004481] border-[#004481]/20' };
+    if (name.includes('BANAMEX') || name.includes('CITIBANAMEX')) return { code: 'BX', cls: 'bg-[#056DAE]/10 text-[#056DAE] border-[#056DAE]/20' };
+    if (name.includes('SANTANDER')) return { code: 'SA', cls: 'bg-[#EC0000]/10 text-[#C80000] border-[#EC0000]/20' };
+    if (name.includes('BANORTE')) return { code: 'BN', cls: 'bg-[#EB0029]/10 text-[#C80022] border-[#EB0029]/20' };
+    if (name.includes('HSBC')) return { code: 'HS', cls: 'bg-[#DB0011]/10 text-[#B8000E] border-[#DB0011]/20' };
+    if (name.includes('SCOTIA')) return { code: 'SC', cls: 'bg-[#EC111A]/10 text-[#C40D14] border-[#EC111A]/20' };
+    if (name.includes('INBURSA')) return { code: 'IN', cls: 'bg-[#003366]/10 text-[#003366] border-[#003366]/20' };
+    if (name.includes('MERCADO')) return { code: 'MP', cls: 'bg-[#009EE3]/10 text-[#007BB5] border-[#009EE3]/25' };
+    if (name.includes('NU ')) return { code: 'NU', cls: 'bg-[#820AD1]/10 text-[#7209B7] border-[#820AD1]/20' };
+    if (name === 'NU') return { code: 'NU', cls: 'bg-[#820AD1]/10 text-[#7209B7] border-[#820AD1]/20' };
+    if (name.includes('STORI')) return { code: 'ST', cls: 'bg-[#00A86B]/10 text-[#008755] border-[#00A86B]/20' };
+    if (name.includes('PLATA')) return { code: 'PL', cls: 'bg-slate-900/10 text-slate-800 border-slate-300' };
+    if (name.includes('DIDI')) return { code: 'DD', cls: 'bg-[#FF6600]/10 text-[#D95300] border-[#FF6600]/25' };
+    if (name.includes('AZTECA')) return { code: 'AZ', cls: 'bg-emerald-600/10 text-emerald-700 border-emerald-600/20' };
+    if (name.includes('BAJIO')) return { code: 'BJ', cls: 'bg-purple-700/10 text-purple-800 border-purple-700/20' };
+    if (name.includes('AFIRME')) return { code: 'AF', cls: 'bg-green-700/10 text-green-800 border-green-700/20' };
+    if (name.includes('SPIN')) return { code: 'SP', cls: 'bg-indigo-600/10 text-indigo-700 border-indigo-600/20' };
+    if (name.includes('KLAR')) return { code: 'KL', cls: 'bg-sky-600/10 text-sky-700 border-sky-600/20' };
+    const clean = name.replace(/[^A-Z]/g, '');
+    return { code: (clean.slice(0, 2) || 'BK'), cls: 'bg-gray-100 text-gray-700 border-gray-200' };
+};
 </script>
 
 <template>
@@ -478,10 +539,14 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
 
             <!-- Tarjeta de Perfil TailAdmin + KPIs -->
             <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+                <div
+                    class="h-1.5 w-full"
+                    :class="client.tipo_persona === 'fisica' ? 'bg-[#465FFF]' : 'bg-[#12B76A]'"
+                ></div>
                 <div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                     <div class="flex items-start sm:items-center gap-4 min-w-0">
                         <div
-                            class="size-14 rounded-2xl flex items-center justify-center font-bold text-lg shrink-0 border"
+                            class="size-14 rounded-2xl flex items-center justify-center font-bold text-lg shrink-0 border ring-4 ring-gray-50"
                             :class="client.tipo_persona === 'fisica'
                                 ? 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/15'
                                 : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'"
@@ -491,12 +556,16 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
 
                         <div class="min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span
+                                <button
                                     v-if="client.clave"
-                                    class="inline-flex items-center rounded-md bg-[#ECF3FF] px-2 py-0.5 text-xs font-mono font-bold text-[#465FFF]"
+                                    type="button"
+                                    @click="copyValue(client.clave, 'hdr-clave')"
+                                    class="inline-flex items-center gap-1 rounded-md bg-[#ECF3FF] px-2 py-0.5 text-xs font-mono font-bold text-[#465FFF] hover:bg-[#DDE9FF] transition-colors"
+                                    title="Clic para copiar clave"
                                 >
-                                    {{ client.clave }}
-                                </span>
+                                    <span>{{ client.clave }}</span>
+                                    <span v-if="copiedTextKey === 'hdr-clave'" class="font-sans text-[10px] font-semibold">Copiada</span>
+                                </button>
                                 <h1 class="text-lg sm:text-xl font-bold text-gray-900 tracking-tight break-words">
                                     {{ client.razon_social }}
                                 </h1>
@@ -505,7 +574,17 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                             <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                                 <span>{{ client.tipo_persona === 'fisica' ? 'Persona Física' : 'Persona Moral' }}</span>
                                 <span class="text-gray-300">|</span>
-                                <span class="font-mono text-gray-700">RFC: <strong>{{ client.rfc }}</strong></span>
+                                <button
+                                    type="button"
+                                    @click="copyValue(client.rfc, 'hdr-rfc')"
+                                    class="inline-flex items-center gap-1 font-mono text-gray-700 hover:text-[#465FFF] transition-colors"
+                                    title="Clic para copiar RFC"
+                                >
+                                    <span>RFC: <strong>{{ client.rfc }}</strong></span>
+                                    <span class="font-sans text-[10px] font-semibold text-[#465FFF]">
+                                        {{ copiedTextKey === 'hdr-rfc' ? 'Copiado' : 'Copiar' }}
+                                    </span>
+                                </button>
                                 <template v-if="client.curp">
                                     <span class="text-gray-300">|</span>
                                     <span class="font-mono text-gray-600">CURP: {{ client.curp }}</span>
@@ -518,7 +597,15 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2.5 shrink-0">
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <a
+                            v-if="primaryContact?.whatsapp"
+                            :href="'https://wa.me/52' + primaryContact.whatsapp.replace(/\D/g, '')"
+                            target="_blank"
+                            class="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                        >
+                            WhatsApp
+                        </a>
                         <Link
                             :href="route('clients.index')"
                             class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
@@ -542,9 +629,14 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                         @click="activeTab = 'expediente'"
                         class="px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
                     >
-                        <span class="text-[11px] font-medium text-gray-500 block">
-                            Expediente ({{ shortMonths[selectedDocMonth - 1] }} {{ selectedDocYear }})
-                        </span>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-medium text-gray-500">
+                                Expediente ({{ shortMonths[selectedDocMonth - 1] }} {{ selectedDocYear }})
+                            </span>
+                            <span class="text-[11px] font-mono font-semibold" :class="isExpedienteCompleto ? 'text-emerald-600' : 'text-gray-500'">
+                                {{ expedientePct }}%
+                            </span>
+                        </div>
                         <div class="mt-1 flex items-baseline gap-2">
                             <span class="text-lg font-bold text-gray-900 font-mono">
                                 {{ docsForSelectedPeriod.length }}/{{ catalogDocumentTypes.length }}
@@ -555,6 +647,13 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                             >
                                 {{ isExpedienteCompleto ? 'Completo' : `Faltan ${catalogDocumentTypes.length - docsForSelectedPeriod.length}` }}
                             </span>
+                        </div>
+                        <div class="mt-2 h-1.5 w-full rounded-full bg-gray-200/80 overflow-hidden">
+                            <div
+                                class="h-full rounded-full transition-all duration-300"
+                                :class="isExpedienteCompleto ? 'bg-emerald-500' : 'bg-[#465FFF]'"
+                                :style="{ width: `${expedientePct}%` }"
+                            ></div>
                         </div>
                     </button>
 
@@ -713,28 +812,47 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                         </div>
                     </div>
 
-                    <!-- Selector horizontal de 12 meses -->
-                    <div class="grid grid-cols-6 sm:grid-cols-12 gap-1 p-1 bg-gray-100/80 rounded-xl">
-                        <button
-                            v-for="(mName, idx) in shortMonths"
-                            :key="idx"
-                            type="button"
-                            @click="selectedDocMonth = idx + 1"
-                            class="py-1.5 text-xs font-semibold rounded-lg text-center transition-all relative"
-                            :class="selectedDocMonth === (idx + 1)
-                                ? 'bg-white text-[#465FFF] shadow-theme-xs'
-                                : 'text-gray-600 hover:text-gray-900'"
-                        >
-                            {{ mName }}
-                            <span
-                                v-if="hasDocsInMonth(idx + 1) && selectedDocMonth !== (idx + 1)"
-                                class="absolute top-1 right-1 size-1.5 rounded-full bg-emerald-500"
-                            ></span>
-                        </button>
+                    <!-- Selector horizontal de 12 meses + filtro de estado -->
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div class="grid grid-cols-6 sm:grid-cols-12 gap-1 p-1 bg-gray-100/80 rounded-xl flex-1">
+                            <button
+                                v-for="(mName, idx) in shortMonths"
+                                :key="idx"
+                                type="button"
+                                @click="selectedDocMonth = idx + 1"
+                                class="py-1.5 text-xs font-semibold rounded-lg text-center transition-all relative"
+                                :class="selectedDocMonth === (idx + 1)
+                                    ? 'bg-white text-[#465FFF] shadow-theme-xs'
+                                    : 'text-gray-600 hover:text-gray-900'"
+                            >
+                                {{ mName }}
+                                <span
+                                    v-if="hasDocsInMonth(idx + 1) && selectedDocMonth !== (idx + 1)"
+                                    class="absolute top-1 right-1 size-1.5 rounded-full bg-emerald-500"
+                                ></span>
+                            </button>
+                        </div>
+
+                        <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-medium shrink-0 self-start lg:self-auto">
+                            <button
+                                v-for="df in [
+                                    { k: 'todos', l: `Todos (${catalogDocumentTypes.length})` },
+                                    { k: 'pendientes', l: `Faltantes (${catalogDocumentTypes.length - docsForSelectedPeriod.length})` },
+                                    { k: 'cargados', l: `Cargados (${docsForSelectedPeriod.length})` },
+                                ]"
+                                :key="df.k"
+                                type="button"
+                                @click="docStatusFilter = df.k"
+                                class="px-2.5 py-1 rounded-md transition-colors"
+                                :class="docStatusFilter === df.k ? 'bg-white text-[#465FFF] font-semibold shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
+                            >
+                                {{ df.l }}
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Tabla limpia TailAdmin de los 9 documentos -->
+                <!-- Tabla limpia TailAdmin de los documentos -->
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-100 text-sm">
                         <thead class="bg-gray-50/75 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
@@ -756,8 +874,13 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 bg-white">
+                            <tr v-if="filteredDocumentTypes.length === 0">
+                                <td colspan="5" class="px-5 py-8 text-center text-xs text-gray-400">
+                                    {{ docStatusFilter === 'pendientes' ? 'Todos los documentos del mes están completos.' : 'No hay documentos en este filtro.' }}
+                                </td>
+                            </tr>
                             <tr
-                                v-for="item in catalogDocumentTypes"
+                                v-for="item in filteredDocumentTypes"
                                 :key="item.key"
                                 class="hover:bg-gray-50/60 transition-colors"
                             >
@@ -866,13 +989,23 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                                 Haz clic en cualquier cuenta para desplegar accesos, tarjetas, verificación de banca y contratos.
                             </p>
                         </div>
-                        <Link
-                            v-if="$page.props.auth.permissions?.includes('clients.edit')"
-                            :href="route('clients.edit', client.id)"
-                            class="inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50 shrink-0"
-                        >
-                            Gestionar Cuentas
-                        </Link>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button
+                                v-if="filteredBanks.length > 0"
+                                type="button"
+                                @click="toggleExpandAllBanks"
+                                class="inline-flex items-center justify-center px-3 py-2 rounded-lg border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                            >
+                                {{ allVisibleBanksExpanded ? 'Contraer todo' : 'Expandir todo' }}
+                            </button>
+                            <Link
+                                v-if="$page.props.auth.permissions?.includes('clients.edit')"
+                                :href="route('clients.edit', client.id)"
+                                class="inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                            >
+                                Gestionar Cuentas
+                            </Link>
+                        </div>
                     </div>
 
                     <div v-if="bankSummary.total > 0" class="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -922,27 +1055,37 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                     >
                         <!-- Fila Resumen Compacta -->
                         <div class="px-5 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-gray-50/70">
-                            <!-- Banco + Producto + Estatus -->
+                            <!-- Banco + Monograma de Marca + Producto + Estatus -->
                             <div
-                                class="flex items-start gap-3 min-w-0 lg:w-[30%] cursor-pointer"
+                                class="flex items-center gap-3 min-w-0 lg:w-[32%] cursor-pointer"
                                 @click="toggleBankExpand(idx)"
                             >
-                                <span
-                                    class="mt-1.5 size-2.5 rounded-full shrink-0"
-                                    :class="isBankVerified(b) ? 'bg-emerald-500' : 'bg-gray-300'"
-                                    :title="isBankVerified(b) ? 'Lista para depositar' : 'Verificación pendiente'"
-                                ></span>
+                                <div
+                                    class="size-10 rounded-xl border flex items-center justify-center font-bold text-xs tracking-tight shrink-0 relative"
+                                    :class="bankBrand(b.banco).cls"
+                                >
+                                    <span>{{ bankBrand(b.banco).code }}</span>
+                                    <span
+                                        v-if="isBankVerified(b)"
+                                        class="absolute -bottom-1 -right-1 size-4 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-white"
+                                        title="Lista para depositar"
+                                    >
+                                        <svg class="size-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3.5">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </span>
+                                </div>
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="text-sm font-bold text-gray-900 uppercase tracking-tight">
                                             {{ b.banco || 'BANCO NO ESPECIFICADO' }}
                                         </span>
-                                        <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-gray-100 text-gray-600 uppercase">
+                                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 uppercase">
                                             {{ b.categoria || (b.tiene_tdc ? 'tdc' : 'debito') }}
                                         </span>
                                     </div>
-                                    <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                                        <span v-if="b.producto">{{ b.producto }}</span>
+                                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+                                        <span v-if="b.producto" class="truncate">{{ b.producto }}</span>
                                         <span v-if="isBankVerified(b)" class="text-emerald-700 font-semibold">
                                             · Lista para depositar
                                         </span>
@@ -1039,7 +1182,17 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                         <div v-if="expandedBanks[idx]" class="px-5 sm:px-6 py-5 bg-gray-50/70 border-t border-gray-100 grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs">
                             <!-- Columna 1: Accesos, Tarjetas y Detalles Financieros -->
                             <div class="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
-                                <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">Accesos y Tarjetas</h4>
+                                <div class="flex items-center justify-between gap-2">
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">Accesos y Tarjetas</h4>
+                                    <button
+                                        v-if="b.password || b.nip_app || b.token_app || b.tarjeta_fisica?.cvv || b.tarjeta_digital?.cvv"
+                                        type="button"
+                                        @click="revealedSecrets[idx] = !revealedSecrets[idx]"
+                                        class="text-[11px] font-semibold text-[#465FFF] hover:underline"
+                                    >
+                                        {{ revealedSecrets[idx] ? 'Ocultar claves' : 'Mostrar claves' }}
+                                    </button>
+                                </div>
 
                                 <div v-if="b.limite !== null || b.disponible !== null || b.pago_minimo !== null" class="grid grid-cols-2 gap-2 pb-2 border-b border-gray-100">
                                     <div v-if="b.limite !== null && b.limite !== undefined">
@@ -1057,21 +1210,41 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                                 </div>
 
                                 <dl class="space-y-1.5">
-                                    <div v-if="b.usuario" class="flex justify-between gap-2">
+                                    <div v-if="b.usuario" class="flex items-center justify-between gap-2">
                                         <dt class="text-gray-400">Usuario</dt>
-                                        <dd class="font-mono text-gray-800">{{ b.usuario }}</dd>
+                                        <dd class="flex items-center gap-1.5 font-mono text-gray-800">
+                                            <span>{{ b.usuario }}</span>
+                                            <button type="button" @click="copyValue(b.usuario, `usr-${idx}`)" class="font-sans text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                                {{ copiedTextKey === `usr-${idx}` ? 'OK' : 'Copiar' }}
+                                            </button>
+                                        </dd>
                                     </div>
-                                    <div v-if="b.password" class="flex justify-between gap-2">
+                                    <div v-if="b.password" class="flex items-center justify-between gap-2">
                                         <dt class="text-gray-400">Contraseña</dt>
-                                        <dd class="font-mono text-gray-800">{{ b.password }}</dd>
+                                        <dd class="flex items-center gap-1.5 font-mono text-gray-800">
+                                            <span>{{ maskSecret(b.password, idx) }}</span>
+                                            <button type="button" @click="copyValue(b.password, `pwd-${idx}`)" class="font-sans text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                                {{ copiedTextKey === `pwd-${idx}` ? 'OK' : 'Copiar' }}
+                                            </button>
+                                        </dd>
                                     </div>
-                                    <div v-if="b.nip_app" class="flex justify-between gap-2">
+                                    <div v-if="b.nip_app" class="flex items-center justify-between gap-2">
                                         <dt class="text-gray-400">NIP App</dt>
-                                        <dd class="font-mono text-gray-800">{{ b.nip_app }}</dd>
+                                        <dd class="flex items-center gap-1.5 font-mono text-gray-800">
+                                            <span>{{ maskSecret(b.nip_app, idx) }}</span>
+                                            <button type="button" @click="copyValue(b.nip_app, `nip-${idx}`)" class="font-sans text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                                {{ copiedTextKey === `nip-${idx}` ? 'OK' : 'Copiar' }}
+                                            </button>
+                                        </dd>
                                     </div>
-                                    <div v-if="b.token_app" class="flex justify-between gap-2">
+                                    <div v-if="b.token_app" class="flex items-center justify-between gap-2">
                                         <dt class="text-gray-400">Token</dt>
-                                        <dd class="font-mono text-gray-800">{{ b.token_app }}</dd>
+                                        <dd class="flex items-center gap-1.5 font-mono text-gray-800">
+                                            <span>{{ maskSecret(b.token_app, idx) }}</span>
+                                            <button type="button" @click="copyValue(b.token_app, `tok-${idx}`)" class="font-sans text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                                {{ copiedTextKey === `tok-${idx}` ? 'OK' : 'Copiar' }}
+                                            </button>
+                                        </dd>
                                     </div>
                                     <div v-if="b.cliente_banco" class="flex justify-between gap-2">
                                         <dt class="text-gray-400">No. Cliente</dt>
@@ -1088,18 +1261,28 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                                 </dl>
 
                                 <div v-if="b.tarjeta_fisica" class="pt-2 border-t border-gray-100">
-                                    <span class="text-[11px] font-semibold text-gray-500 block">Tarjeta Física</span>
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[11px] font-semibold text-gray-500">Tarjeta Física</span>
+                                        <button v-if="b.tarjeta_fisica.numero" type="button" @click="copyValue(b.tarjeta_fisica.numero, `tf-${idx}`)" class="text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                            {{ copiedTextKey === `tf-${idx}` ? 'Copiada' : 'Copiar' }}
+                                        </button>
+                                    </div>
                                     <div class="font-mono text-gray-800 mt-0.5">{{ b.tarjeta_fisica.numero || '-' }}</div>
                                     <div class="text-[11px] font-mono text-gray-500">
-                                        Vig: {{ b.tarjeta_fisica.vigencia || '-' }} · CVV: {{ b.tarjeta_fisica.cvv || '-' }} · NIP: {{ b.tarjeta_fisica.nip || '-' }}
+                                        Vig: {{ b.tarjeta_fisica.vigencia || '-' }} · CVV: {{ b.tarjeta_fisica.cvv ? maskSecret(b.tarjeta_fisica.cvv, idx) : '-' }} · NIP: {{ b.tarjeta_fisica.nip ? maskSecret(b.tarjeta_fisica.nip, idx) : '-' }}
                                     </div>
                                 </div>
 
                                 <div v-if="b.tarjeta_digital" class="pt-2 border-t border-gray-100">
-                                    <span class="text-[11px] font-semibold text-gray-500 block">Tarjeta Digital</span>
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[11px] font-semibold text-gray-500">Tarjeta Digital</span>
+                                        <button v-if="b.tarjeta_digital.numero" type="button" @click="copyValue(b.tarjeta_digital.numero, `td-${idx}`)" class="text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                            {{ copiedTextKey === `td-${idx}` ? 'Copiada' : 'Copiar' }}
+                                        </button>
+                                    </div>
                                     <div class="font-mono text-gray-800 mt-0.5">{{ b.tarjeta_digital.numero || '-' }}</div>
                                     <div class="text-[11px] font-mono text-gray-500">
-                                        Vig: {{ b.tarjeta_digital.vigencia || '-' }} · CVV: {{ b.tarjeta_digital.cvv || '-' }} · NIP: {{ b.tarjeta_digital.nip || '-' }}
+                                        Vig: {{ b.tarjeta_digital.vigencia || '-' }} · CVV: {{ b.tarjeta_digital.cvv ? maskSecret(b.tarjeta_digital.cvv, idx) : '-' }} · NIP: {{ b.tarjeta_digital.nip ? maskSecret(b.tarjeta_digital.nip, idx) : '-' }}
                                     </div>
                                 </div>
 
@@ -1526,20 +1709,17 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                     </form>
                 </div>
 
-                <!-- Línea de tiempo limpia -->
-                <div class="divide-y divide-gray-100 max-h-[600px] overflow-y-auto">
-                    <div v-if="filteredTimeline.length === 0" class="py-12 text-center text-sm text-gray-400">
+                <!-- Línea de tiempo limpia con carril vertical -->
+                <div class="p-5 sm:p-6 max-h-[600px] overflow-y-auto">
+                    <div v-if="filteredTimeline.length === 0" class="py-10 text-center text-sm text-gray-400">
                         No hay actividad registrada para este filtro.
                     </div>
 
-                    <template v-for="entry in filteredTimeline" :key="entry.kind + '-' + entry.data.id">
-                        <!-- Movimiento automático -->
-                        <div v-if="entry.kind === 'log'" class="px-5 sm:px-6 py-3.5 flex items-start gap-3">
-                            <div class="size-8 rounded-full bg-[#ECF3FF] text-[#465FFF] flex items-center justify-center text-[11px] font-bold shrink-0 overflow-hidden">
-                                <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
-                                <span v-else>{{ getInitials(entry.data.user_name) }}</span>
-                            </div>
-                            <div class="flex-1 min-w-0">
+                    <div v-else class="relative border-l-2 border-gray-100 ml-3.5 space-y-5 pl-6">
+                        <template v-for="entry in filteredTimeline" :key="entry.kind + '-' + entry.data.id">
+                            <!-- Movimiento automático -->
+                            <div v-if="entry.kind === 'log'" class="relative">
+                                <span class="absolute -left-[31px] top-1 size-3 rounded-full bg-[#465FFF] ring-4 ring-white"></span>
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex items-center gap-2 min-w-0">
                                         <span class="text-xs font-semibold text-gray-900 truncate">{{ entry.data.user_name }}</span>
@@ -1549,29 +1729,29 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                                 </div>
                                 <p class="text-xs text-gray-600 mt-1">{{ entry.data.description }}</p>
                             </div>
-                        </div>
 
-                        <!-- Nota manual -->
-                        <div v-else class="px-5 sm:px-6 py-4 flex items-start gap-3">
-                            <div class="size-8 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center text-[11px] font-bold shrink-0 overflow-hidden">
-                                <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
-                                <span v-else>{{ getInitials(entry.data.user?.name) }}</span>
-                            </div>
-                            <div class="flex-1 min-w-0 space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs sm:text-sm font-semibold text-gray-900 truncate">{{ entry.data.user?.name }}</span>
-                                    <span class="text-[11px] text-gray-400 shrink-0">{{ formatDate(entry.data.created_at) }}</span>
+                            <!-- Nota manual -->
+                            <div v-else class="relative">
+                                <span class="absolute -left-[35px] top-1 size-5 rounded-full bg-gray-100 border border-gray-200 text-gray-700 flex items-center justify-center text-[9px] font-bold overflow-hidden ring-4 ring-white">
+                                    <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
+                                    <span v-else>{{ getInitials(entry.data.user?.name) }}</span>
+                                </span>
+                                <div class="rounded-xl border border-gray-200/80 bg-gray-50/60 p-3.5 space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs sm:text-sm font-semibold text-gray-900 truncate">{{ entry.data.user?.name }}</span>
+                                        <span class="text-[11px] text-gray-400 shrink-0">{{ formatDate(entry.data.created_at) }}</span>
+                                    </div>
+                                    <div class="text-xs sm:text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words" v-html="renderCommentText(entry.data.content)"></div>
+                                    <div v-if="entry.data.file_path" class="pt-1">
+                                        <img v-if="isImage(entry.data.file_path)" :src="getFileUrl(entry.data.file_path)" class="max-w-full sm:max-w-xs rounded-xl border border-gray-200 cursor-pointer hover:opacity-95" onclick="window.open(this.src)" />
+                                        <a v-else :href="getFileUrl(entry.data.file_path)" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#465FFF] hover:bg-gray-50">
+                                            Descargar archivo adjunto
+                                        </a>
+                                    </div>
                                 </div>
-                                <div class="text-xs sm:text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words" v-html="renderCommentText(entry.data.content)"></div>
-                                <div v-if="entry.data.file_path" class="pt-1">
-                                    <img v-if="isImage(entry.data.file_path)" :src="getFileUrl(entry.data.file_path)" class="max-w-full sm:max-w-xs rounded-xl border border-gray-200 cursor-pointer hover:opacity-95" onclick="window.open(this.src)" />
-                                    <a v-else :href="getFileUrl(entry.data.file_path)" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#465FFF] hover:bg-gray-50">
-                                        Descargar archivo adjunto
-                                    </a>
-                                </div>
                             </div>
-                        </div>
-                    </template>
+                        </template>
+                    </div>
                 </div>
             </div>
         </div>
