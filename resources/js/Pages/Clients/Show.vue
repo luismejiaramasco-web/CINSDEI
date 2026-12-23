@@ -956,7 +956,7 @@ const bankBrand = (rawName) => {
                             v-for="item in filteredDocumentTypes"
                             :key="item.key"
                             @dragover.prevent="dragOverDocKey = item.key"
-                            @dragleave.prevent="if (dragOverDocKey === item.key) dragOverDocKey = null"
+                            @dragleave.prevent="dragOverDocKey = dragOverDocKey === item.key ? null : dragOverDocKey"
                             @drop.prevent="handleDocDrop($event, item.key, item.label)"
                             class="group rounded-2xl border bg-white p-4 flex flex-col justify-between gap-3.5 transition-all"
                             :class="[
