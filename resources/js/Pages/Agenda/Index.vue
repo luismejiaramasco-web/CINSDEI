@@ -15,18 +15,54 @@ const props = defineProps({
     users: Array,
 });
 
+const activeTypes = ref({
+    appointment: true,
+    corte: true,
+    pago: true,
+    credito_automotriz: true,
+});
+
+const toggleEventType = (typeKey) => {
+    activeTypes.value[typeKey] = !activeTypes.value[typeKey];
+    refreshCalendar();
+};
+
+const shortPersonName = (fullName) => {
+    const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length <= 2) return parts.join(' ');
+    return `${parts[0]} ${parts[parts.length - 2]}`;
+};
+
 const calendarOptions = ref({
     plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
     initialView: 'dayGridMonth',
     headerToolbar: {
         left: 'prev,next today',
         center: 'title',
-        right: 'dayGridMonth,timeGridWeek,timeGridDay'
+        right: 'dayGridMonth,dayGridWeek,timeGridDay'
     },
+    views: {
+        dayGridMonth: {
+            dayMaxEvents: 4,
+            moreLinkText: (n) => `+${n} más`,
+        },
+        dayGridWeek: {
+            dayMaxEvents: false,
+            buttonText: 'Semana',
+        },
+        timeGridDay: {
+            slotMinTime: '07:00:00',
+            slotMaxTime: '21:00:00',
+            allDaySlot: true,
+        },
+    },
+    height: 'auto',
     editable: true,
     selectable: true,
     selectMirror: true,
-    dayMaxEvents: true,
+    dayMaxEvents: 4,
+    eventDisplay: 'block',
+    eventOrder: 'type,title',
     events: fetchEvents,
     select: handleDateSelect,
     eventClick: handleEventClick,
@@ -78,26 +114,50 @@ async function fetchEvents(info, successCallback, failureCallback) {
                 end: info.endStr
             }
         });
-        const events = response.data.map(event => ({
-            id: event.id,
-            title: event.title,
-            start: event.start_time,
-            end: event.end_time,
-            editable: event.type === 'appointment',
-            extendedProps: {
-                description: event.description,
-                client_id: event.client_id,
-                assigned_user_id: event.assigned_user_id,
-                client_name: event.client ? event.client.razon_social : null,
-                assigned_name: event.assigned_user ? event.assigned_user.name : null,
-                type: event.type || 'appointment',
-                credit_details: event.credit_details || null,
-                bank_details: event.bank_details || null,
-            },
-            backgroundColor: event.backgroundColor || '#465FFF',
-            borderColor: event.borderColor || '#3641F5',
-            textColor: '#FFFFFF',
-        }));
+        const events = response.data
+            .filter(event => activeTypes.value[event.type || 'appointment'] !== false)
+            .map(event => {
+                const type = event.type || 'appointment';
+                const isAllDay = type !== 'appointment';
+                const bd = event.bank_details || null;
+                const cd = event.credit_details || null;
+                let displayTitle = event.title;
+                if ((type === 'corte' || type === 'pago') && bd) {
+                    const tag = type === 'pago' ? 'Pago' : 'Corte';
+                    displayTitle = `${tag} · ${bd.banco || 'TDC'} · ${shortPersonName(bd.afiliado)}`;
+                } else if (type === 'credito_automotriz' && cd && cd.afiliado) {
+                    displayTitle = `Auto · ${shortPersonName(cd.afiliado)}`;
+                }
+
+                const textColors = {
+                    corte: '#92400E',
+                    pago: '#991B1B',
+                    credito_automotriz: '#5B21B6',
+                    appointment: '#1D4ED8',
+                };
+
+                return {
+                    id: event.id,
+                    title: displayTitle,
+                    allDay: isAllDay,
+                    start: isAllDay ? String(event.start_time).slice(0, 10) : event.start_time,
+                    end: isAllDay ? undefined : event.end_time,
+                    editable: type === 'appointment',
+                    classNames: ['fc-cinsdei-event', `fc-cinsdei-${type}`],
+                    extendedProps: {
+                        full_title: event.title,
+                        description: event.description,
+                        client_id: event.client_id,
+                        assigned_user_id: event.assigned_user_id,
+                        client_name: event.client ? event.client.razon_social : null,
+                        assigned_name: event.assigned_user ? event.assigned_user.name : null,
+                        type,
+                        credit_details: cd,
+                        bank_details: bd,
+                    },
+                    textColor: textColors[type] || '#1D4ED8',
+                };
+            });
         successCallback(events);
     } catch (error) {
         console.error('Error fetching events:', error);
@@ -327,25 +387,25 @@ function closeRouteModal() {
 
             <!-- Calendar Card TailAdmin -->
             <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs space-y-4">
-                <!-- Leyenda de colores -->
-                <div class="flex flex-wrap items-center gap-4 text-xs text-gray-600 pb-2 border-b border-gray-100">
-                    <span class="font-semibold text-gray-700">Leyenda:</span>
-                    <div class="flex items-center gap-1.5">
-                        <span class="size-3 rounded-full bg-[#465FFF]"></span>
-                        <span>Citas y Visitas</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="size-3 rounded-full bg-[#F59E0B]"></span>
-                        <span>Fecha de Corte TDC</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="size-3 rounded-full bg-[#EF4444]"></span>
-                        <span>Fecha de Pago TDC</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="size-3 rounded-full bg-[#7C3AED]"></span>
-                        <span>Pago Crédito Automotriz</span>
-                    </div>
+                <!-- Leyenda interactiva (clic para filtrar por tipo) -->
+                <div class="flex flex-wrap items-center gap-2 text-xs pb-3 border-b border-gray-100">
+                    <span class="font-semibold text-gray-500 mr-1">Mostrar:</span>
+                    <button
+                        v-for="item in [
+                            { key: 'appointment', label: 'Citas y Visitas', dot: 'bg-[#465FFF]', activeCls: 'bg-[#ECF3FF] border-[#465FFF]/30 text-[#465FFF]' },
+                            { key: 'corte', label: 'Cortes TDC', dot: 'bg-[#F59E0B]', activeCls: 'bg-amber-50 border-amber-300 text-amber-800' },
+                            { key: 'pago', label: 'Pagos TDC', dot: 'bg-[#EF4444]', activeCls: 'bg-rose-50 border-rose-300 text-rose-700' },
+                            { key: 'credito_automotriz', label: 'Créditos Automotrices', dot: 'bg-[#7C3AED]', activeCls: 'bg-violet-50 border-violet-300 text-violet-700' },
+                        ]"
+                        :key="item.key"
+                        type="button"
+                        @click="toggleEventType(item.key)"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-medium transition-all"
+                        :class="activeTypes[item.key] ? item.activeCls : 'bg-white border-gray-200 text-gray-400 line-through opacity-70 hover:opacity-100'"
+                    >
+                        <span class="size-2.5 rounded-full" :class="item.dot"></span>
+                        <span>{{ item.label }}</span>
+                    </button>
                 </div>
 
                 <FullCalendar ref="fullCalendarRef" :options="calendarOptions" />
@@ -725,16 +785,61 @@ function closeRouteModal() {
 }
 .fc-event {
     cursor: pointer;
-    border-radius: 0.375rem !important;
-    padding: 2px 6px !important;
-    font-size: 0.75rem !important;
-    font-weight: 500 !important;
-    box-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.05) !important;
-    transition: transform 0.1s ease !important;
+    border-radius: 0.45rem !important;
+    padding: 3px 7px !important;
+    font-size: 0.72rem !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    box-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.06) !important;
+    transition: transform 0.1s ease, filter 0.15s ease !important;
+}
+.fc .fc-daygrid-event-harness {
+    margin-bottom: 4px !important;
+}
+.fc .fc-dayGridWeek-view .fc-daygrid-event {
+    white-space: normal !important;
+    padding: 5px 8px !important;
+}
+.fc .fc-dayGridWeek-view .fc-daygrid-day-frame {
+    min-height: 220px !important;
+    padding: 4px !important;
+}
+.fc .fc-dayGridWeek-view .fc-event-title {
+    white-space: normal !important;
+    word-break: break-word !important;
+}
+.fc-cinsdei-event .fc-event-main,
+.fc-cinsdei-event .fc-event-title,
+.fc-cinsdei-event .fc-event-time {
+    color: inherit !important;
+}
+.fc-cinsdei-corte {
+    background-color: #FFFBEB !important;
+    border: 1px solid #FCD34D !important;
+    border-left: 3px solid #F59E0B !important;
+    color: #92400E !important;
+}
+.fc-cinsdei-pago {
+    background-color: #FEF2F2 !important;
+    border: 1px solid #FECACA !important;
+    border-left: 3px solid #EF4444 !important;
+    color: #991B1B !important;
+}
+.fc-cinsdei-credito_automotriz {
+    background-color: #F5F3FF !important;
+    border: 1px solid #DDD6FE !important;
+    border-left: 3px solid #7C3AED !important;
+    color: #5B21B6 !important;
+}
+.fc-cinsdei-appointment {
+    background-color: #ECF3FF !important;
+    border: 1px solid #C7D7FE !important;
+    border-left: 3px solid #465FFF !important;
+    color: #1D4ED8 !important;
 }
 .fc-event:hover {
     transform: translateY(-1px);
-    opacity: 0.95;
+    filter: brightness(0.97);
 }
 
 @media (max-width: 640px) {
