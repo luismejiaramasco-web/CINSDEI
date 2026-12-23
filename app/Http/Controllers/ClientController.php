@@ -30,8 +30,18 @@ class ClientController extends Controller
             ? (string) $request->input('sort')
             : 'clave';
         $direction = $request->input('direction') === 'desc' ? 'desc' : 'asc';
+        $tipo = in_array($request->input('tipo'), ['fisica', 'moral'], true)
+            ? (string) $request->input('tipo')
+            : '';
+
+        $curYear = (int) now()->year;
+        $curMonth = (int) now()->month;
 
         $query = Client::query()
+            ->withCount([
+                'documents as docs_mes_count' => fn ($q) => $q->where('year', $curYear)->where('month', $curMonth),
+            ])
+            ->when($tipo !== '', fn ($q) => $q->where('tipo_persona', $tipo))
             ->when($request->search, function ($q, $search) {
                 $q->where(function ($sub) use ($search) {
                     $sub->where('razon_social', 'like', "%{$search}%")
@@ -53,7 +63,22 @@ class ClientController extends Controller
                 ->orderBy('razon_social', 'asc');
         }
 
-        $clients = $query->paginate(10)->withQueryString();
+        $clients = $query->paginate(12)->withQueryString();
+
+        $allStats = Client::query()
+            ->selectRaw("COUNT(*) as total, SUM(CASE WHEN tipo_persona = 'fisica' THEN 1 ELSE 0 END) as fisicas, SUM(CASE WHEN tipo_persona = 'moral' THEN 1 ELSE 0 END) as morales")
+            ->first();
+
+        $completosMes = ClientDocument::query()
+            ->where('year', $curYear)
+            ->where('month', $curMonth)
+            ->select('client_id')
+            ->groupBy('client_id')
+            ->havingRaw('COUNT(DISTINCT document_type) >= 9')
+            ->get()
+            ->count();
+
+        $meses = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
         return Inertia::render('Clients/Index', [
             'clients' => $clients,
@@ -61,6 +86,14 @@ class ClientController extends Controller
                 'search' => $request->input('search', ''),
                 'sort' => $sort,
                 'direction' => $direction,
+                'tipo' => $tipo,
+            ],
+            'stats' => [
+                'total' => (int) ($allStats->total ?? 0),
+                'fisicas' => (int) ($allStats->fisicas ?? 0),
+                'morales' => (int) ($allStats->morales ?? 0),
+                'expedientes_completos' => $completosMes,
+                'periodo_label' => ($meses[$curMonth] ?? '') . ' ' . $curYear,
             ],
         ]);
     }

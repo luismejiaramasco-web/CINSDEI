@@ -1,6 +1,5 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import AppButton from '@/Components/AppButton.vue';
 import AppModal from '@/Components/AppModal.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
@@ -8,20 +7,24 @@ import debounce from 'lodash/debounce';
 
 const props = defineProps({
     clients: Object,
-    filters: Object
+    filters: { type: Object, default: () => ({}) },
+    stats: { type: Object, default: () => ({}) },
 });
 
 const search = ref(props.filters.search || '');
 const sortField = ref(props.filters.sort || 'clave');
 const sortDirection = ref(props.filters.direction || 'asc');
+const tipoFilter = ref(props.filters.tipo || '');
+const copiedRfcId = ref(null);
 
 const applyFilters = () => {
     router.get(
         route('clients.index'),
         {
-            search: search.value,
+            search: search.value || undefined,
             sort: sortField.value,
             direction: sortDirection.value,
+            tipo: tipoFilter.value || undefined,
         },
         { preserveState: true, replace: true }
     );
@@ -47,11 +50,45 @@ const toggleSort = (field) => {
     applyFilters();
 };
 
+const setTipo = (val) => {
+    tipoFilter.value = val;
+    applyFilters();
+};
+
 watch(search, debounce(() => {
     applyFilters();
 }, 300));
 
-// Lógica del Modal
+const clearSearch = () => {
+    search.value = '';
+    applyFilters();
+};
+
+const getInitials = (name) => name ? name.split(' ').filter(Boolean).map((n) => n[0]).join('').substring(0, 2).toUpperCase() : 'AF';
+
+const bankCounts = (client) => {
+    const list = Array.isArray(client?.bancos) ? client.bancos : [];
+    const verified = list.filter((b) => b && (b.verificacion_banca?.path || b.lista_para_depositar)).length;
+    return { total: list.length, verified };
+};
+
+const docProgress = (client) => {
+    const count = Math.min(9, Number(client?.docs_mes_count || 0));
+    return { count, pct: Math.round((count / 9) * 100), complete: count >= 9 };
+};
+
+const copyRfc = async (client) => {
+    if (!client?.rfc) return;
+    try {
+        await navigator.clipboard.writeText(client.rfc);
+        copiedRfcId.value = client.id;
+        setTimeout(() => { if (copiedRfcId.value === client.id) copiedRfcId.value = null; }, 1600);
+    } catch {
+        // Silencioso
+    }
+};
+
+// Modal Eliminar
 const showDeleteModal = ref(false);
 const clientToDelete = ref(null);
 const confirmDelete = (client) => { clientToDelete.value = client; showDeleteModal.value = true; };
@@ -67,7 +104,7 @@ const pageUrl = (url) => {
     try {
         const u = new URL(url, window.location.origin);
         return u.pathname + u.search;
-    } catch (e) {
+    } catch {
         return url;
     }
 };
@@ -77,277 +114,509 @@ const pageUrl = (url) => {
     <Head title="Afiliados" />
 
     <AuthenticatedLayout>
-        <div class="space-y-6">
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div class="space-y-5">
+            <!-- Encabezado TailAdmin -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">
+                    <h1 class="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
                         Gestión de Afiliados
                     </h1>
-                    <p class="text-sm text-gray-500 mt-1">
-                        Administración centralizada de cartera y afiliados
+                    <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
+                        Directorio de afiliados, expedientes mensuales y cuentas bancarias.
                     </p>
                 </div>
-                
-                <AppButton v-if="$page.props.auth.permissions?.includes('clients.create')" :href="route('clients.create')" variant="primary">
-                    <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                    Nuevo Afiliado
-                </AppButton>
+
+                <Link
+                    v-if="$page.props.auth.permissions?.includes('clients.create')"
+                    :href="route('clients.create')"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-[#465FFF] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] transition-colors shrink-0"
+                >
+                    <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Nuevo Afiliado</span>
+                </Link>
             </div>
 
-            <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
+            <!-- Banda KPI TailAdmin (4 indicadores limpios) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <button
+                    type="button"
+                    @click="setTipo('')"
+                    class="rounded-2xl border bg-white p-4 text-left shadow-theme-xs transition-all hover:border-gray-300"
+                    :class="tipoFilter === '' ? 'border-[#465FFF]/40 ring-2 ring-[#465FFF]/10' : 'border-gray-200'"
+                >
+                    <span class="text-[11px] font-medium text-gray-500 block">Total Afiliados</span>
+                    <div class="mt-1.5 flex items-baseline gap-2">
+                        <span class="text-2xl font-bold text-gray-900 font-mono">{{ stats.total ?? clients.total }}</span>
+                        <span class="text-[11px] text-gray-400">registrados</span>
+                    </div>
+                </button>
 
-                    <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3">
-                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-                            <div class="relative w-full sm:max-w-xs">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                    </svg>
-                                </div>
-                                <input v-model="search" type="text" 
-                                    class="w-full pl-9 pr-4 py-2 bg-transparent border border-gray-200 rounded-lg text-sm text-gray-800 placeholder-gray-400 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF] transition-colors"
-                                    placeholder="Buscar por clave, nombre, RFC..." />
-                            </div>
+                <button
+                    type="button"
+                    @click="setTipo('fisica')"
+                    class="rounded-2xl border bg-white p-4 text-left shadow-theme-xs transition-all hover:border-gray-300"
+                    :class="tipoFilter === 'fisica' ? 'border-[#465FFF]/40 ring-2 ring-[#465FFF]/10' : 'border-gray-200'"
+                >
+                    <span class="text-[11px] font-medium text-gray-500 block">Personas Físicas</span>
+                    <div class="mt-1.5 flex items-baseline gap-2">
+                        <span class="text-2xl font-bold text-[#465FFF] font-mono">{{ stats.fisicas ?? 0 }}</span>
+                        <span class="text-[11px] text-gray-400">filtrar</span>
+                    </div>
+                </button>
 
-                            <!-- Selector de ordenamiento -->
-                            <div class="relative flex items-center sm:w-64">
-                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
-                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
-                                    </svg>
-                                </div>
-                                <select
-                                    v-model="sortValue"
-                                    aria-label="Ordenar afiliados"
-                                    class="w-full appearance-none rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-9 text-sm text-gray-700 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-1 focus:ring-[#465FFF] transition-colors cursor-pointer"
-                                >
-                                    <option value="clave:asc">Clave: Ascendente (0001...)</option>
-                                    <option value="clave:desc">Clave: Descendente</option>
-                                    <option value="razon_social:asc">Nombre y Apellidos: A - Z</option>
-                                    <option value="razon_social:desc">Nombre y Apellidos: Z - A</option>
-                                </select>
-                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
-                                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </div>
+                <button
+                    type="button"
+                    @click="setTipo('moral')"
+                    class="rounded-2xl border bg-white p-4 text-left shadow-theme-xs transition-all hover:border-gray-300"
+                    :class="tipoFilter === 'moral' ? 'border-emerald-400 ring-2 ring-emerald-500/10' : 'border-gray-200'"
+                >
+                    <span class="text-[11px] font-medium text-gray-500 block">Personas Morales</span>
+                    <div class="mt-1.5 flex items-baseline gap-2">
+                        <span class="text-2xl font-bold text-emerald-700 font-mono">{{ stats.morales ?? 0 }}</span>
+                        <span class="text-[11px] text-gray-400">filtrar</span>
+                    </div>
+                </button>
+
+                <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs">
+                    <span class="text-[11px] font-medium text-gray-500 block">
+                        Expediente Completo ({{ stats.periodo_label || 'Mes actual' }})
+                    </span>
+                    <div class="mt-1.5 flex items-baseline gap-2">
+                        <span class="text-2xl font-bold text-emerald-600 font-mono">{{ stats.expedientes_completos ?? 0 }}</span>
+                        <span class="text-[11px] text-gray-400">con 9/9 docs</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tarjeta Principal del Directorio -->
+            <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden flex flex-col">
+                <!-- Barra de Búsqueda, Filtros y Ordenamiento -->
+                <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                        <!-- Buscador -->
+                        <div class="relative w-full sm:max-w-xs">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <svg class="size-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
                             </div>
+                            <input
+                                v-model="search"
+                                type="text"
+                                class="w-full h-9 pl-9 pr-8 bg-gray-50/70 border border-gray-200 rounded-lg text-xs sm:text-sm text-gray-800 placeholder-gray-400 focus:bg-white focus:border-[#465FFF] focus:ring-2 focus:ring-[#465FFF]/10 transition-colors"
+                                placeholder="Buscar por clave, nombre, RFC o CURP..."
+                            />
+                            <button
+                                v-if="search"
+                                type="button"
+                                @click="clearSearch"
+                                class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-gray-400 hover:text-gray-700 text-xs font-bold"
+                                title="Limpiar búsqueda"
+                            >
+                                ×
+                            </button>
                         </div>
-                        
-                        <div class="text-xs text-gray-500 font-medium">
-                            Total: <span class="font-semibold text-gray-800">{{ clients.total }}</span> afiliados
+
+                        <!-- Pastillas de Tipo -->
+                        <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-medium self-start sm:self-auto">
+                            <button
+                                v-for="t in [{ k: '', l: 'Todos' }, { k: 'fisica', l: 'Físicas' }, { k: 'moral', l: 'Morales' }]"
+                                :key="t.k"
+                                type="button"
+                                @click="setTipo(t.k)"
+                                class="px-2.5 py-1 rounded-md transition-colors"
+                                :class="tipoFilter === t.k ? 'bg-white text-[#465FFF] font-semibold shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
+                            >
+                                {{ t.l }}
+                            </button>
+                        </div>
+
+                        <!-- Selector de Ordenamiento -->
+                        <div class="relative flex items-center sm:w-56">
+                            <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                                <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5" />
+                                </svg>
+                            </div>
+                            <select
+                                v-model="sortValue"
+                                aria-label="Ordenar afiliados"
+                                class="w-full h-9 appearance-none rounded-lg border border-gray-200 bg-white pl-8 pr-8 text-xs font-medium text-gray-700 focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10 cursor-pointer"
+                            >
+                                <option value="clave:asc">Clave: 0001 en adelante</option>
+                                <option value="clave:desc">Clave: Descendente</option>
+                                <option value="razon_social:asc">Nombre: A - Z</option>
+                                <option value="razon_social:desc">Nombre: Z - A</option>
+                            </select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400">
+                                <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="hidden md:block overflow-x-auto">
-                        <table class="w-full text-left whitespace-nowrap">
-                            <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium uppercase tracking-wider">
-                                <tr>
-                                    <th class="px-6 py-3.5 w-28">
+                    <div class="text-xs text-gray-500 shrink-0">
+                        Mostrando <strong class="text-gray-800">{{ clients.total }}</strong> resultado{{ clients.total === 1 ? '' : 's' }}
+                    </div>
+                </div>
+
+                <!-- Tabla Escritorio TailAdmin -->
+                <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="border-b border-gray-100 bg-gray-50/75 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                            <tr>
+                                <th class="px-5 py-3.5">
+                                    <div class="flex items-center gap-3">
                                         <button
                                             type="button"
                                             @click="toggleSort('clave')"
-                                            class="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#465FFF] transition-colors"
-                                            :class="sortField === 'clave' ? 'text-[#465FFF]' : 'text-gray-500'"
+                                            class="inline-flex items-center gap-1 uppercase hover:text-[#465FFF] transition-colors"
+                                            :class="sortField === 'clave' ? 'text-[#465FFF]' : ''"
                                         >
                                             <span>Clave</span>
-                                            <svg class="h-3.5 w-3.5 transition-transform" :class="sortField === 'clave' && sortDirection === 'desc' ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                                                <path v-if="sortField === 'clave'" stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
-                                                <path v-else stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                                            <svg class="size-3 transition-transform" :class="sortField === 'clave' && sortDirection === 'desc' ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
                                             </svg>
                                         </button>
-                                    </th>
-                                    <th class="px-6 py-3.5">
+                                        <span class="text-gray-300">/</span>
                                         <button
                                             type="button"
                                             @click="toggleSort('razon_social')"
-                                            class="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider hover:text-[#465FFF] transition-colors"
-                                            :class="sortField === 'razon_social' ? 'text-[#465FFF]' : 'text-gray-500'"
+                                            class="inline-flex items-center gap-1 uppercase hover:text-[#465FFF] transition-colors"
+                                            :class="sortField === 'razon_social' ? 'text-[#465FFF]' : ''"
                                         >
-                                            <span>Nombre / Razón Social</span>
-                                            <svg class="h-3.5 w-3.5 transition-transform" :class="sortField === 'razon_social' && sortDirection === 'desc' ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                                                <path v-if="sortField === 'razon_social'" stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
-                                                <path v-else stroke-linecap="round" stroke-linejoin="round" d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                                            <span>Afiliado</span>
+                                            <svg class="size-3 transition-transform" :class="sortField === 'razon_social' && sortDirection === 'desc' ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
                                             </svg>
                                         </button>
-                                    </th>
-                                    <th class="px-6 py-3.5">RFC / Identificador</th>
-                                    <th class="px-6 py-3.5 text-center">Tipo</th>
-                                    <th class="px-6 py-3.5">Ubicación</th>
-                                    <th class="px-6 py-3.5 text-right">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-gray-100 text-sm">
-                                <tr v-for="client in clients.data" :key="client.id" 
-                                    class="hover:bg-gray-50/60 transition-colors">
-                                    
-                                    <td class="px-6 py-4">
-                                        <span v-if="client.clave" class="inline-flex items-center px-2 py-0.5 text-xs font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200 rounded-md">
-                                            {{ client.clave }}
-                                        </span>
-                                        <span v-else class="text-xs text-gray-300">-</span>
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        <div class="flex flex-col">
-                                            <Link :href="route('clients.show', client.id)" 
-                                                class="font-medium text-gray-800 hover:text-[#465FFF] transition-colors">
-                                                {{ client.razon_social }}
-                                            </Link>
-                                            <span class="text-xs text-gray-500 mt-0.5">{{ client.regimen_fiscal || 'Sin régimen' }}</span>
-                                        </div>
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        <span class="font-mono text-sm text-gray-600">
-                                            {{ client.rfc }}
-                                        </span>
-                                    </td>
-                                    <td class="px-6 py-4 text-center">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium" 
-                                            :class="client.tipo_persona === 'fisica' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'">
-                                            {{ client.tipo_persona === 'fisica' ? 'Física' : 'Moral' }}
-                                        </span>
-                                    </td>
-                                    <td class="px-6 py-4 text-sm text-gray-600">
-                                        {{ client.municipio }}<span v-if="client.estado" class="text-gray-400">, {{ client.estado }}</span>
-                                    </td>
-                                    <td class="px-6 py-4 text-right">
-                                        <div class="flex items-center justify-end gap-2 transition-all">
-                                            <Link :href="route('clients.show', client.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Ver Expediente">
-                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                                            </Link>
-                                            <Link v-if="$page.props.auth.permissions?.includes('clients.edit')" :href="route('clients.edit', client.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors" title="Editar Afiliado">
-                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
-                                            </Link>
-                                            <button v-if="$page.props.auth.permissions?.includes('clients.delete')" 
-                                                    @click="confirmDelete(client)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#F04438] hover:text-[#F04438] hover:bg-red-50 shadow-theme-xs transition-colors" title="Eliminar Afiliado">
-                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr v-if="clients.data.length === 0">
-                                    <td colspan="6" class="px-6 py-12 text-center text-gray-400 text-sm">No se encontraron afiliados registrados</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                                    </div>
+                                </th>
+                                <th class="px-4 py-3.5">RFC</th>
+                                <th class="px-4 py-3.5">Expediente ({{ stats.periodo_label || 'Mes' }})</th>
+                                <th class="px-4 py-3.5">Bancos</th>
+                                <th class="px-4 py-3.5">Ubicación</th>
+                                <th class="px-5 py-3.5 text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 text-sm">
+                            <tr
+                                v-for="client in clients.data"
+                                :key="client.id"
+                                class="group hover:bg-gray-50/70 transition-colors"
+                            >
+                                <!-- Avatar + Clave + Nombre + Régimen -->
+                                <td class="px-5 py-3.5">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <Link
+                                            :href="route('clients.show', client.id)"
+                                            class="size-10 rounded-xl border flex items-center justify-center font-bold text-xs shrink-0 transition-transform group-hover:scale-[1.02]"
+                                            :class="client.tipo_persona === 'fisica'
+                                                ? 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/15'
+                                                : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'"
+                                        >
+                                            {{ getInitials(client.razon_social) }}
+                                        </Link>
 
-                    <!-- VISTA MÓVIL ADAPTADA -->
-                    <div class="md:hidden flex flex-col divide-y divide-gray-100 bg-white">
-                        <div v-for="client in clients.data" :key="client.id" class="p-5 flex flex-col gap-3">
-                            <div class="flex justify-between items-start">
-                                <div class="max-w-[70%]">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2">
+                                                <span
+                                                    v-if="client.clave"
+                                                    class="inline-flex px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-mono text-[11px] font-bold shrink-0"
+                                                >
+                                                    {{ client.clave }}
+                                                </span>
+                                                <Link
+                                                    :href="route('clients.show', client.id)"
+                                                    class="font-semibold text-gray-900 hover:text-[#465FFF] transition-colors truncate max-w-[280px] lg:max-w-[340px]"
+                                                    :title="client.razon_social"
+                                                >
+                                                    {{ client.razon_social }}
+                                                </Link>
+                                            </div>
+                                            <div class="mt-0.5 flex items-center gap-1.5 text-xs text-gray-400">
+                                                <span :class="client.tipo_persona === 'fisica' ? 'text-[#465FFF]/80' : 'text-emerald-600'" class="font-medium">
+                                                    {{ client.tipo_persona === 'fisica' ? 'Física' : 'Moral' }}
+                                                </span>
+                                                <span>·</span>
+                                                <span class="truncate max-w-[240px]" :title="client.regimen_fiscal || ''">
+                                                    {{ client.regimen_fiscal || 'Sin régimen' }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <!-- RFC con copia en 1 clic -->
+                                <td class="px-4 py-3.5 whitespace-nowrap">
+                                    <button
+                                        type="button"
+                                        @click="copyRfc(client)"
+                                        class="inline-flex items-center gap-1.5 font-mono text-xs text-gray-700 hover:text-[#465FFF] transition-colors"
+                                        title="Clic para copiar RFC"
+                                    >
+                                        <span>{{ client.rfc }}</span>
+                                        <span
+                                            class="font-sans text-[10px] font-semibold transition-opacity"
+                                            :class="copiedRfcId === client.id ? 'text-emerald-600 opacity-100' : 'text-[#465FFF] opacity-0 group-hover:opacity-100'"
+                                        >
+                                            {{ copiedRfcId === client.id ? 'Copiado' : 'Copiar' }}
+                                        </span>
+                                    </button>
+                                </td>
+
+                                <!-- Expediente del mes -->
+                                <td class="px-4 py-3.5 whitespace-nowrap">
+                                    <Link
+                                        :href="route('clients.show', client.id) + '?tab=expediente'"
+                                        class="inline-block w-28 group/exp"
+                                    >
+                                        <div class="flex items-center justify-between text-[11px] mb-1">
+                                            <span class="font-mono font-semibold" :class="docProgress(client).complete ? 'text-emerald-700' : 'text-gray-700'">
+                                                {{ docProgress(client).count }}/9
+                                            </span>
+                                            <span class="text-[10px]" :class="docProgress(client).complete ? 'text-emerald-600 font-semibold' : 'text-gray-400'">
+                                                {{ docProgress(client).complete ? 'Completo' : `${docProgress(client).pct}%` }}
+                                            </span>
+                                        </div>
+                                        <div class="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+                                            <div
+                                                class="h-full rounded-full transition-all"
+                                                :class="docProgress(client).complete ? 'bg-emerald-500' : docProgress(client).count > 0 ? 'bg-[#465FFF]' : 'bg-gray-300'"
+                                                :style="{ width: `${docProgress(client).pct}%` }"
+                                            ></div>
+                                        </div>
+                                    </Link>
+                                </td>
+
+                                <!-- Bancos -->
+                                <td class="px-4 py-3.5 whitespace-nowrap">
+                                    <Link
+                                        :href="route('clients.show', client.id) + '?tab=bancos'"
+                                        class="inline-flex items-center gap-1.5 text-xs hover:text-[#465FFF] transition-colors"
+                                    >
+                                        <span class="font-semibold text-gray-800">{{ bankCounts(client).total }}</span>
+                                        <span class="text-gray-400">{{ bankCounts(client).total === 1 ? 'cuenta' : 'cuentas' }}</span>
+                                        <span
+                                            v-if="bankCounts(client).verified > 0"
+                                            class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-semibold"
+                                            title="Cuentas verificadas listas para depositar"
+                                        >
+                                            <span class="size-1.5 rounded-full bg-emerald-500"></span>
+                                            {{ bankCounts(client).verified }}
+                                        </span>
+                                    </Link>
+                                </td>
+
+                                <!-- Ubicación -->
+                                <td class="px-4 py-3.5 text-xs text-gray-600 whitespace-nowrap">
+                                    <template v-if="client.municipio || client.estado">
+                                        <span>{{ client.municipio }}</span>
+                                        <span v-if="client.estado" class="text-gray-400">{{ client.municipio ? ', ' : '' }}{{ client.estado }}</span>
+                                    </template>
+                                    <span v-else class="text-gray-300">—</span>
+                                </td>
+
+                                <!-- Acciones -->
+                                <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <Link
+                                            :href="route('clients.show', client.id)"
+                                            class="px-2.5 py-1.5 rounded-lg bg-[#ECF3FF] text-[#465FFF] text-xs font-semibold hover:bg-[#DCE7FF] transition-colors"
+                                        >
+                                            Abrir
+                                        </Link>
+                                        <Link
+                                            v-if="$page.props.auth.permissions?.includes('clients.edit')"
+                                            :href="route('clients.edit', client.id)"
+                                            class="inline-flex size-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:border-[#465FFF] hover:text-[#465FFF] transition-colors"
+                                            title="Editar afiliado"
+                                        >
+                                            <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                                            </svg>
+                                        </Link>
+                                        <button
+                                            v-if="$page.props.auth.permissions?.includes('clients.delete')"
+                                            type="button"
+                                            @click="confirmDelete(client)"
+                                            class="inline-flex size-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-400 hover:border-rose-300 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                            title="Eliminar afiliado"
+                                        >
+                                            <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="clients.data.length === 0">
+                                <td colspan="6" class="px-6 py-14 text-center">
+                                    <p class="text-sm font-medium text-gray-500">No se encontraron afiliados con ese criterio.</p>
+                                    <button
+                                        v-if="search || tipoFilter"
+                                        type="button"
+                                        @click="search = ''; tipoFilter = ''; applyFilters()"
+                                        class="mt-2 text-xs font-semibold text-[#465FFF] hover:underline"
+                                    >
+                                        Limpiar filtros
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Vista Móvil Limpia -->
+                <div class="md:hidden divide-y divide-gray-100 bg-white">
+                    <div v-for="client in clients.data" :key="client.id" class="p-4 space-y-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <Link
+                                    :href="route('clients.show', client.id)"
+                                    class="size-10 rounded-xl border flex items-center justify-center font-bold text-xs shrink-0"
+                                    :class="client.tipo_persona === 'fisica'
+                                        ? 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/15'
+                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'"
+                                >
+                                    {{ getInitials(client.razon_social) }}
+                                </Link>
+                                <div class="min-w-0">
                                     <div class="flex items-center gap-1.5">
-                                        <span v-if="client.clave" class="px-1.5 py-0.5 text-[10px] font-bold font-mono bg-blue-50 text-blue-700 border border-blue-200 rounded shrink-0">
+                                        <span v-if="client.clave" class="px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-mono text-[10px] font-bold shrink-0">
                                             {{ client.clave }}
                                         </span>
-                                        <Link :href="route('clients.show', client.id)" class="text-base font-semibold text-gray-800 leading-snug hover:text-[#465FFF] block">
+                                        <Link :href="route('clients.show', client.id)" class="text-sm font-semibold text-gray-900 hover:text-[#465FFF] truncate">
                                             {{ client.razon_social }}
                                         </Link>
                                     </div>
-                                    <div class="text-xs text-gray-500 mt-0.5">{{ client.regimen_fiscal || 'Sin régimen' }}</div>
-                                </div>
-                                <span class="px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider shrink-0" 
-                                    :class="client.tipo_persona === 'fisica' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-[#E8F8F0] text-[#12B76A]'">
-                                    {{ client.tipo_persona === 'fisica' ? 'Física' : 'Moral' }}
-                                </span>
-                            </div>
-
-                            <div class="flex flex-col gap-1.5 text-xs">
-                                <span class="font-mono text-gray-700 bg-gray-50 px-2 py-1 rounded-md border border-gray-200 inline-block w-fit">
-                                    {{ client.rfc }}
-                                </span>
-                                <div class="flex items-center gap-1.5 text-gray-500">
-                                    <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                                    <span class="truncate">{{ client.municipio }}, {{ client.estado }}</span>
+                                    <p class="font-mono text-xs text-gray-500 mt-0.5">{{ client.rfc }}</p>
                                 </div>
                             </div>
+                            <span
+                                class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                                :class="client.tipo_persona === 'fisica' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-emerald-50 text-emerald-700'"
+                            >
+                                {{ client.tipo_persona === 'fisica' ? 'Física' : 'Moral' }}
+                            </span>
+                        </div>
 
-                            <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
-                                <Link :href="route('clients.show', client.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <Link :href="route('clients.show', client.id) + '?tab=expediente'" class="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2">
+                                <span class="text-[10px] text-gray-400 block">Expediente</span>
+                                <span class="font-mono font-bold" :class="docProgress(client).complete ? 'text-emerald-700' : 'text-gray-800'">
+                                    {{ docProgress(client).count }}/9 docs
+                                </span>
+                            </Link>
+                            <Link :href="route('clients.show', client.id) + '?tab=bancos'" class="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2">
+                                <span class="text-[10px] text-gray-400 block">Bancos</span>
+                                <span class="font-semibold text-gray-800">
+                                    {{ bankCounts(client).total }}
+                                    <span v-if="bankCounts(client).verified > 0" class="text-emerald-600 font-normal">({{ bankCounts(client).verified }} listas)</span>
+                                </span>
+                            </Link>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <span class="text-xs text-gray-400 truncate">
+                                {{ [client.municipio, client.estado].filter(Boolean).join(', ') || 'Sin ubicación' }}
+                            </span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <Link :href="route('clients.show', client.id)" class="px-3 py-1.5 rounded-lg bg-[#ECF3FF] text-[#465FFF] text-xs font-semibold">
+                                    Abrir
                                 </Link>
-                                <Link v-if="$page.props.auth.permissions?.includes('clients.edit')" :href="route('clients.edit', client.id)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:text-amber-600 hover:bg-gray-50 shadow-theme-xs">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                    </svg>
+                                <Link v-if="$page.props.auth.permissions?.includes('clients.edit')" :href="route('clients.edit', client.id)" class="px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-600">
+                                    Editar
                                 </Link>
-                                <button v-if="$page.props.auth.permissions?.includes('clients.delete')" 
-                                        @click="confirmDelete(client)" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 hover:text-[#F04438] hover:bg-gray-50 shadow-theme-xs">
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                    </svg>
+                                <button v-if="$page.props.auth.permissions?.includes('clients.delete')" type="button" @click="confirmDelete(client)" class="px-2 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-rose-600">
+                                    ×
                                 </button>
                             </div>
                         </div>
                     </div>
-                    
-                    <!-- PAGINACIÓN -->
-                    <div v-if="clients.data.length > 0" class="px-6 py-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4 bg-gray-50/75">
-                        <div class="text-xs text-gray-500">
-                            Mostrando <span class="font-semibold text-gray-700">{{ clients.from }}</span> a <span class="font-semibold text-gray-700">{{ clients.to }}</span> de <span class="font-semibold text-gray-700">{{ clients.total }}</span> afiliados
-                        </div>
-                        
-                        <div class="flex gap-1.5 overflow-x-auto">
-                            <Link v-for="link in clients.links" :key="link.label" :href="pageUrl(link.url)" v-html="link.label" 
-                                preserve-scroll preserve-state
-                                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border shadow-theme-xs shrink-0 whitespace-nowrap"
-                                :class="link.active 
-                                    ? 'bg-[#465FFF] border-[#465FFF] text-white font-semibold' 
-                                    : 'bg-white border-gray-200 text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF]'"
-                                :style="!link.url ? 'opacity: 0.4; pointer-events: none;' : ''" />
-                        </div>
+
+                    <div v-if="clients.data.length === 0" class="p-10 text-center text-sm text-gray-400">
+                        No se encontraron afiliados registrados.
+                    </div>
+                </div>
+
+                <!-- Paginación TailAdmin -->
+                <div v-if="clients.data.length > 0" class="px-5 py-3.5 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 bg-gray-50/50">
+                    <div class="text-xs text-gray-500">
+                        Mostrando <span class="font-semibold text-gray-700">{{ clients.from }}</span> a <span class="font-semibold text-gray-700">{{ clients.to }}</span> de <span class="font-semibold text-gray-700">{{ clients.total }}</span> afiliados
+                    </div>
+
+                    <div class="flex gap-1 overflow-x-auto max-w-full">
+                        <Link
+                            v-for="link in clients.links"
+                            :key="link.label"
+                            :href="pageUrl(link.url)"
+                            v-html="link.label"
+                            preserve-scroll
+                            preserve-state
+                            class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border shrink-0 whitespace-nowrap"
+                            :class="link.active
+                                ? 'bg-[#465FFF] border-[#465FFF] text-white font-semibold'
+                                : 'bg-white border-gray-200 text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF]'"
+                            :style="!link.url ? 'opacity: 0.4; pointer-events: none;' : ''"
+                        />
                     </div>
                 </div>
             </div>
-
-        <Teleport to="body">
-            <AppModal :show="showDeleteModal" type="danger" maxWidth="sm" title="¿ELIMINAR AFILIADO?" @close="closeDeleteModal">
-    
-    <template #icon>
-        <svg class="h-8 w-8 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-    </template>
-
-    <div class="p-2">
-        <p class="text-gray-600 text-sm font-bold uppercase tracking-tight">
-            Vas a eliminar de forma permanente a: 
-            <br><span class="font-black text-slate-950 text-lg block my-3 border-l-4 border-red-600 pl-3 bg-red-50/50 py-2">{{ clientToDelete?.razon_social }}</span>
-            Esta acción no se puede deshacer y afectará el historial operativo.
-        </p>
-    </div>
-
-    <template #footer>
-        <div class="flex gap-3 w-full">
-            <AppButton variant="secondary" @click="closeDeleteModal" class="flex-1 justify-center py-3 font-black text-xs uppercase text-white tracking-widest bg-slate-400">
-                CANCELAR
-            </AppButton>
-            <AppButton variant="danger" @click="deleteClient" class="flex-1 justify-center py-3 font-black text-xs uppercase tracking-widest shadow-lg shadow-red-500/20">
-                SÍ, ELIMINAR
-            </AppButton>
         </div>
-    </template>
-</AppModal>
+
+        <!-- Modal Eliminar Limpio TailAdmin -->
+        <Teleport to="body">
+            <AppModal :show="showDeleteModal" type="danger" maxWidth="sm" title="Eliminar afiliado" @close="closeDeleteModal">
+                <template #icon>
+                    <svg class="size-6 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                </template>
+
+                <div class="space-y-3 text-sm text-gray-600">
+                    <p>Vas a eliminar de forma permanente a:</p>
+                    <div class="rounded-xl border border-rose-200 bg-rose-50/60 px-3.5 py-2.5">
+                        <p class="font-bold text-gray-900">{{ clientToDelete?.razon_social }}</p>
+                        <p v-if="clientToDelete?.rfc" class="font-mono text-xs text-gray-500 mt-0.5">{{ clientToDelete.rfc }}</p>
+                    </div>
+                    <p class="text-xs text-gray-500">Esta acción no se puede deshacer y eliminará su expediente e historial asociado.</p>
+                </div>
+
+                <template #footer>
+                    <div class="flex justify-end gap-2.5 w-full">
+                        <button
+                            type="button"
+                            @click="closeDeleteModal"
+                            class="px-4 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="button"
+                            @click="deleteClient"
+                            class="px-4 py-2 rounded-lg bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700"
+                        >
+                            Sí, eliminar
+                        </button>
+                    </div>
+                </template>
+            </AppModal>
         </Teleport>
 
-        <!-- FLOATING ACTION BUTTON (MOBILE) -->
-        <Link 
+        <!-- Botón Flotante Móvil en color TailAdmin -->
+        <Link
             v-if="$page.props.auth.permissions?.includes('clients.create')"
-            :href="route('clients.create')" 
-            class="lg:hidden fixed bottom-24 right-6 w-16 h-16 bg-[#E30613] text-white rounded-full flex items-center justify-center shadow-2xl shadow-red-600/40 z-[90] active:scale-90 transition-all duration-200 border-4 border-white/20"
+            :href="route('clients.create')"
+            class="md:hidden fixed bottom-6 right-5 size-13 bg-[#465FFF] text-white rounded-2xl flex items-center justify-center shadow-lg shadow-[#465FFF]/30 z-40 active:scale-95 transition-transform"
+            title="Nuevo Afiliado"
         >
-            <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
         </Link>
     </AuthenticatedLayout>
 </template>
-
-<style scoped>
-.custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
-.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-.animate-fade-in { animation: fadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-@keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-</style>
