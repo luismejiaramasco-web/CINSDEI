@@ -10,53 +10,57 @@ const props = defineProps({
     sat_credentials: Object,
 });
 
-const form = useForm({ 
-    content: '', 
-    file: null 
-});
+// === NAVEGACIÓN PRINCIPAL DE PESTAÑAS ===
+const initialTab = (() => {
+    if (typeof window !== 'undefined') {
+        const t = new URLSearchParams(window.location.search).get('tab');
+        if (['expediente', 'bancos', 'datos', 'bitacora'].includes(t)) return t;
+    }
+    return 'expediente';
+})();
+const activeTab = ref(initialTab);
 
+// === BITÁCORA Y CALENDARIO ===
+const form = useForm({
+    content: '',
+    file: null,
+});
 const showCalendar = ref(false);
-const fileInput = ref(null); 
-const activeMobileTab = ref('expediente'); 
+const fileInput = ref(null);
+const bitacoraFilter = ref('todo'); // 'todo' | 'movimientos' | 'notas'
 
 const googleMapsQuery = computed(() => {
     const c = props.client;
-    const parts = [
+    return [
         c.calle,
         c.numero_ext ? `#${c.numero_ext}` : null,
         c.colonia,
         c.municipio,
         c.estado,
-        c.cp ? `CP ${c.cp}` : null
-    ].filter(Boolean);
-    
-    return parts.join(', ');
+        c.cp ? `CP ${c.cp}` : null,
+    ].filter(Boolean).join(', ');
 });
 
-const googleMapsUrl = computed(() => {
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(googleMapsQuery.value)}`;
-});
+const googleMapsUrl = computed(() => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(googleMapsQuery.value)}`);
+const googleMapsEmbedUrl = computed(() => `https://maps.google.com/maps?q=${encodeURIComponent(googleMapsQuery.value)}&t=&z=15&ie=UTF8&iwloc=B&output=embed`);
 
-const googleMapsEmbedUrl = computed(() => {
-    return `https://maps.google.com/maps?q=${encodeURIComponent(googleMapsQuery.value)}&t=&z=15&ie=UTF8&iwloc=B&output=embed`;
-});
-
-// Lógica Calendario
 const currentDate = ref(new Date());
 const selectedDate = ref(null);
 const year = computed(() => currentDate.value.getFullYear());
 const month = computed(() => currentDate.value.getMonth());
-const monthNames = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const shortMonths = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
 const calendarDays = computed(() => {
     const daysInMonth = new Date(year.value, month.value + 1, 0).getDate();
     const firstDayOfWeek = new Date(year.value, month.value, 1).getDay();
-    let days = [];
+    const days = [];
     for (let i = 0; i < firstDayOfWeek; i++) days.push(null);
     for (let i = 1; i <= daysInMonth; i++) days.push(new Date(year.value, month.value, i));
     return days;
 });
-const prevMonth = () => currentDate.value = new Date(year.value, month.value - 1, 1);
-const nextMonth = () => currentDate.value = new Date(year.value, month.value + 1, 1);
+const prevMonth = () => { currentDate.value = new Date(year.value, month.value - 1, 1); };
+const nextMonth = () => { currentDate.value = new Date(year.value, month.value + 1, 1); };
 
 const toLocalISO = (date) => {
     if (!date) return '';
@@ -67,35 +71,40 @@ const toLocalISO = (date) => {
 const hasNotes = (date) => {
     if (!date) return false;
     const dateStr = toLocalISO(date);
-    const inComments = (props.client.comments || []).some(comment => toLocalISO(comment.created_at) === dateStr);
-    const inLogs = (props.client.activity_logs || []).some(log => toLocalISO(log.created_at) === dateStr);
+    const inComments = (props.client.comments || []).some((c) => toLocalISO(c.created_at) === dateStr);
+    const inLogs = (props.client.activity_logs || []).some((l) => toLocalISO(l.created_at) === dateStr);
     return inComments || inLogs;
 };
+
 const selectDay = (date) => {
     if (!date) return;
     if (selectedDate.value && date.getTime() === selectedDate.value.getTime()) {
-        selectedDate.value = null; 
+        selectedDate.value = null;
     } else {
         selectedDate.value = date;
     }
 };
 
-const triggerFileInput = () => fileInput.value.click();
-const handleFileChange = (e) => { if (e.target.files[0]) form.file = e.target.files[0]; };
+const triggerFileInput = () => fileInput.value?.click();
+const handleFileChange = (e) => { if (e.target.files?.[0]) form.file = e.target.files[0]; };
 const removeFile = () => { form.file = null; if (fileInput.value) fileInput.value.value = null; };
 
 const submitComment = () => {
     form.post(route('clients.comments.store', props.client.id), {
         onSuccess: () => {
             form.reset();
-            removeFile(); 
-            selectedDate.value = null; 
+            removeFile();
+            selectedDate.value = null;
         },
-        preserveScroll: true
+        preserveScroll: true,
     });
 };
 
-const bitacoraFilter = ref('todo'); // 'todo' | 'movimientos' | 'notas'
+const totalActivityCount = computed(() => {
+    const comments = (props.client.comments || []).length;
+    const logs = (props.client.activity_logs || []).filter((l) => l.action !== 'comentar').length;
+    return comments + logs;
+});
 
 const filteredTimeline = computed(() => {
     const selStr = selectedDate.value ? toLocalISO(selectedDate.value) : null;
@@ -111,7 +120,6 @@ const filteredTimeline = computed(() => {
 
     if (bitacoraFilter.value !== 'notas') {
         (props.client.activity_logs || []).forEach((l) => {
-            // Las notas manuales ya se muestran completas en comments
             if (l.action === 'comentar') return;
             if (!selStr || toLocalISO(l.created_at) === selStr) {
                 items.push({ kind: 'log', sortTs: new Date(l.created_at).getTime(), data: l });
@@ -124,29 +132,28 @@ const filteredTimeline = computed(() => {
 
 const formatDate = (dateString) => {
     if (!dateString) return '';
-    return new Intl.DateTimeFormat('es-MX', { 
-        day: 'numeric', 
-        month: 'short', 
-        hour: '2-digit', 
+    return new Intl.DateTimeFormat('es-MX', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
         minute: '2-digit',
-        hour12: true 
+        hour12: true,
     }).format(new Date(dateString));
 };
+
 const formatJustDate = (date) => {
-    if(!date) return '';
-    return new Intl.DateTimeFormat('es-MX', { 
+    if (!date) return '';
+    return new Intl.DateTimeFormat('es-MX', {
         weekday: 'short',
-        day: 'numeric', 
+        day: 'numeric',
         month: 'short',
-        year: 'numeric'
+        year: 'numeric',
     }).format(date);
 };
-const getInitials = (name) => name ? name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : '??';
-const isImage = (path) => {
-    if (!path) return false;
-    const ext = path.split('.').pop().toLowerCase();
-    return ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
-};
+
+const formatMoney = (val) => Number(val || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const getInitials = (name) => name ? name.split(' ').map((n) => n[0]).join('').substring(0, 2).toUpperCase() : '??';
+const isImage = (path) => !!path && ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(path.split('.').pop().toLowerCase());
 const getFileUrl = (path) => `/storage/${path}`;
 
 const processingSummary = ref(false);
@@ -154,19 +161,30 @@ const refreshSummary = () => {
     processingSummary.value = true;
     form.post(route('clients.summary.generate', props.client.id), {
         preserveScroll: true,
-        onFinish: () => {
-            processingSummary.value = false;
-        }
+        onFinish: () => { processingSummary.value = false; },
     });
 };
+
 const copied = ref(false);
 const copyToClipboard = async () => {
     try {
         await navigator.clipboard.writeText(googleMapsUrl.value);
         copied.value = true;
-        setTimeout(() => copied.value = false, 2000);
-    } catch (err) {
-        console.error('Error al copiar: ', err);
+        setTimeout(() => { copied.value = false; }, 2000);
+    } catch {
+        // Silencioso
+    }
+};
+
+const copiedTextKey = ref('');
+const copyValue = async (text, key) => {
+    if (!text) return;
+    try {
+        await navigator.clipboard.writeText(String(text));
+        copiedTextKey.value = key;
+        setTimeout(() => { if (copiedTextKey.value === key) copiedTextKey.value = ''; }, 1800);
+    } catch {
+        // Silencioso
     }
 };
 
@@ -176,8 +194,7 @@ const renderCommentText = (text) => {
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
-    const urlRegex = /(https?:\/\/[^\s]+)/g;
-    return escaped.replace(urlRegex, (url) => {
+    return escaped.replace(/(https?:\/\/[^\s]+)/g, (url) => {
         return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="text-[#465FFF] font-semibold underline underline-offset-2 hover:text-[#3641F5] break-all">${url}</a>`;
     });
 };
@@ -188,11 +205,9 @@ const initialDocPeriod = (() => {
     const docs = props.client.documents || [];
     const curY = nowDoc.getFullYear();
     const curM = nowDoc.getMonth() + 1;
-    const hasCurrent = docs.some(d => Number(d.year) === curY && Number(d.month) === curM);
-    if (hasCurrent || docs.length === 0) {
+    if (docs.some((d) => Number(d.year) === curY && Number(d.month) === curM) || docs.length === 0) {
         return { year: curY, month: curM };
     }
-    // Si el mes actual está vacío, abrir en el mes más reciente con documentos cargados
     const sorted = [...docs].sort((a, b) => (Number(b.year) * 100 + Number(b.month)) - (Number(a.year) * 100 + Number(a.month)));
     return { year: Number(sorted[0].year), month: Number(sorted[0].month) };
 })();
@@ -215,79 +230,63 @@ const catalogDocumentTypes = [
 const availableDocYears = computed(() => {
     const currentY = nowDoc.getFullYear();
     const years = [currentY + 1, currentY, currentY - 1, currentY - 2];
-    const docYears = (props.client.documents || []).map(d => Number(d.year));
+    const docYears = (props.client.documents || []).map((d) => Number(d.year));
     return Array.from(new Set([...years, ...docYears])).sort((a, b) => b - a);
 });
 
 const docsForSelectedPeriod = computed(() => {
-    return (props.client.documents || []).filter(d => 
-        Number(d.year) === Number(selectedDocYear.value) && 
+    return (props.client.documents || []).filter((d) =>
+        Number(d.year) === Number(selectedDocYear.value) &&
         Number(d.month) === Number(selectedDocMonth.value)
     );
 });
 
-const getDocForType = (typeKey) => {
-    return docsForSelectedPeriod.value.find(d => d.document_type === typeKey);
-};
+const getDocForType = (typeKey) => docsForSelectedPeriod.value.find((d) => d.document_type === typeKey);
 
-const hasDocsInMonth = (m) => {
-    return (props.client.documents || []).some(d => 
-        Number(d.year) === Number(selectedDocYear.value) && Number(d.month) === Number(m)
-    );
-};
+const hasDocsInMonth = (m) => (props.client.documents || []).some((d) =>
+    Number(d.year) === Number(selectedDocYear.value) && Number(d.month) === Number(m)
+);
 
 const formatDocSize = (bytes) => {
     if (!bytes) return '';
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
 const selectedDocIds = ref([]);
-
 watch([selectedDocYear, selectedDocMonth, docsForSelectedPeriod], () => {
-    const currentPeriodIds = docsForSelectedPeriod.value.map(d => d.id);
-    selectedDocIds.value = selectedDocIds.value.filter(id => currentPeriodIds.includes(id));
+    const currentPeriodIds = docsForSelectedPeriod.value.map((d) => d.id);
+    selectedDocIds.value = selectedDocIds.value.filter((id) => currentPeriodIds.includes(id));
 });
 
 const isAllDocsSelected = computed(() => {
     if (docsForSelectedPeriod.value.length === 0) return false;
-    return docsForSelectedPeriod.value.every(d => selectedDocIds.value.includes(d.id));
+    return docsForSelectedPeriod.value.every((d) => selectedDocIds.value.includes(d.id));
 });
 
-const isExpedienteCompleto = computed(() => {
-    return docsForSelectedPeriod.value.length >= catalogDocumentTypes.length;
-});
+const isExpedienteCompleto = computed(() => docsForSelectedPeriod.value.length >= catalogDocumentTypes.length);
 
 const toggleSelectAllDocs = () => {
-    if (isAllDocsSelected.value) {
-        selectedDocIds.value = [];
-    } else {
-        selectedDocIds.value = docsForSelectedPeriod.value.map(d => d.id);
-    }
+    selectedDocIds.value = isAllDocsSelected.value ? [] : docsForSelectedPeriod.value.map((d) => d.id);
 };
 
 const toggleDocSelection = (docId) => {
     const idx = selectedDocIds.value.indexOf(docId);
-    if (idx > -1) {
-        selectedDocIds.value.splice(idx, 1);
-    } else {
-        selectedDocIds.value.push(docId);
-    }
+    if (idx > -1) selectedDocIds.value.splice(idx, 1);
+    else selectedDocIds.value.push(docId);
 };
 
 const downloadZipUrl = computed(() => {
     const params = new URLSearchParams();
     params.set('year', selectedDocYear.value);
     params.set('month', selectedDocMonth.value);
-    if (selectedDocIds.value.length > 0) {
-        params.set('ids', selectedDocIds.value.join(','));
-    }
-    return route('clients.documents.zip', props.client.id) + '?' + params.toString();
+    if (selectedDocIds.value.length > 0) params.set('ids', selectedDocIds.value.join(','));
+    return `${route('clients.documents.zip', props.client.id)}?${params.toString()}`;
 });
 
 const handleDocUpload = (event, docTypeKey, docTitle) => {
-    const file = event.target.files[0];
+    const file = event.target.files?.[0];
     if (!file) return;
 
     uploadingDocType.value = docTypeKey;
@@ -304,29 +303,74 @@ const handleDocUpload = (event, docTypeKey, docTitle) => {
         onFinish: () => {
             uploadingDocType.value = null;
             if (event.target) event.target.value = '';
-        }
+        },
     });
 };
 
 const handleDeleteDoc = (doc) => {
-    if (!confirm(`¿Eliminar ${doc.title || doc.file_name} del expediente?`)) {
-        return;
-    }
-    router.delete(route('clients.documents.destroy', [props.client.id, doc.id]), {
-        preserveScroll: true
-    });
+    if (!confirm(`¿Eliminar ${doc.title || doc.file_name} del expediente?`)) return;
+    router.delete(route('clients.documents.destroy', [props.client.id, doc.id]), { preserveScroll: true });
 };
 
-// === CONTRATOS POR BANCO (SUBIDA DIRECTA Y VISOR PDF/WORD) ===
+// === BANCOS: RESUMEN, FILTROS, ACORDEÓN LIMPIO, VERIFICACIÓN Y CONTRATOS ===
+const bankSearch = ref('');
+const bankFilter = ref('todas'); // 'todas' | 'listas' | 'debito' | 'tdc'
+const expandedBanks = ref({});
+
+const toggleBankExpand = (idx) => {
+    expandedBanks.value[idx] = !expandedBanks.value[idx];
+};
+
+const isBankVerified = (b) => !!(b?.verificacion_banca?.path || b?.lista_para_depositar);
+const isBankCredit = (b) => !!(b?.tiene_tdc || b?.categoria === 'tdc' || b?.categoria === 'credito');
+
+const bankSummary = computed(() => {
+    const list = props.client.bancos || [];
+    let verified = 0;
+    let totalSaldo = 0;
+    let totalAdeudo = 0;
+    let tdcCount = 0;
+    let debitoCount = 0;
+
+    list.forEach((b) => {
+        if (isBankVerified(b)) verified++;
+        if (isBankCredit(b)) tdcCount++;
+        else debitoCount++;
+        if (b.saldo !== null && b.saldo !== undefined && b.saldo !== '') totalSaldo += Number(b.saldo) || 0;
+        if (b.adeudo_pago !== null && b.adeudo_pago !== undefined && b.adeudo_pago !== '') totalAdeudo += Number(b.adeudo_pago) || 0;
+    });
+
+    return { total: list.length, verified, totalSaldo, totalAdeudo, tdcCount, debitoCount };
+});
+
+// Conserva el índice original (origIdx) porque las rutas de contratos/verificación usan el índice real en client.bancos
+const filteredBanks = computed(() => {
+    const q = bankSearch.value.trim().toLowerCase();
+    return (props.client.bancos || [])
+        .map((bank, origIdx) => ({ bank, origIdx }))
+        .filter(({ bank }) => {
+            if (bankFilter.value === 'listas' && !isBankVerified(bank)) return false;
+            if (bankFilter.value === 'tdc' && !isBankCredit(bank)) return false;
+            if (bankFilter.value === 'debito' && isBankCredit(bank)) return false;
+            if (q) {
+                const hay = [bank.banco, bank.producto, bank.cuenta_clabe, bank.numero_cuenta, bank.categoria]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+});
+
 const uploadingBankIdx = ref(null);
 const bankUploadProgress = ref(0);
 const bankContractError = ref('');
 const contractViewer = ref(null);
 
-// === VERIFICACIÓN DE ACCESO BANCA (IMAGEN -> LISTA PARA DEPOSITAR) ===
 const uploadingVerifBankIdx = ref(null);
 const bankVerifError = ref('');
-const verifImageViewer = ref(null); // { url, banco, producto, uploaded_at, verified_by }
+const verifImageViewer = ref(null);
 
 const handleBankVerificationUpload = async (event, bankIndex) => {
     const file = event.target.files?.[0];
@@ -355,9 +399,7 @@ const handleDeleteBankVerification = async (bankIndex) => {
     if (!confirm('¿Eliminar la imagen de verificación de acceso a banca de este banco?')) return;
     bankVerifError.value = '';
     try {
-        await window.axios.delete(
-            route('clients.bancos.verificacion.destroy', { client: props.client.id, bankIndex })
-        );
+        await window.axios.delete(route('clients.bancos.verificacion.destroy', { client: props.client.id, bankIndex }));
         router.reload({ only: ['client'], preserveScroll: true });
     } catch (err) {
         bankVerifError.value = err?.response?.data?.error || 'No se pudo eliminar la verificación.';
@@ -365,11 +407,7 @@ const handleDeleteBankVerification = async (bankIndex) => {
 };
 
 const getBankContractUrl = (bankIndex, contractIndex, download = false) => {
-    const base = route('clients.bancos.contratos.view', {
-        client: props.client.id,
-        bankIndex,
-        contractIndex,
-    });
+    const base = route('clients.bancos.contratos.view', { client: props.client.id, bankIndex, contractIndex });
     return download ? `${base}?download=1` : base;
 };
 
@@ -395,10 +433,9 @@ const handleBankContractUpload = async (event, bankIndex) => {
         await uploadBankContractsChunked({
             url: route('clients.bancos.contratos.chunk', { client: props.client.id, bankIndex }),
             files: selected,
-            onProgress: (pct) => {
-                bankUploadProgress.value = pct;
-            },
+            onProgress: (pct) => { bankUploadProgress.value = pct; },
         });
+        expandedBanks.value[bankIndex] = true;
         router.reload({ only: ['client'], preserveScroll: true });
     } catch (err) {
         const status = err?.response?.status;
@@ -415,13 +452,7 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
     if (!confirm(`¿Eliminar el contrato "${contrato.name}" de este banco?`)) return;
     bankContractError.value = '';
     try {
-        await window.axios.delete(
-            route('clients.bancos.contratos.destroy', {
-                client: props.client.id,
-                bankIndex,
-                contractIndex,
-            })
-        );
+        await window.axios.delete(route('clients.bancos.contratos.destroy', { client: props.client.id, bankIndex, contractIndex }));
         router.reload({ only: ['client'], preserveScroll: true });
     } catch (err) {
         bankContractError.value = err?.response?.data?.error || 'No se pudo eliminar el contrato.';
@@ -433,376 +464,885 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
     <Head :title="client.razon_social" />
 
     <AuthenticatedLayout>
-        <div class="space-y-6">
-            <!-- Header TailAdmin -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <div class="size-11 sm:size-12 rounded-xl flex items-center justify-center font-bold text-base shadow-theme-xs shrink-0"
-                        :class="client.tipo_persona === 'fisica' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-[#E8F8F0] text-[#12B76A]'">
-                        <svg v-if="client.tipo_persona === 'fisica'" class="size-5 sm:size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                        </svg>
-                        <svg v-else class="size-5 sm:size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                        </svg>
+        <div class="space-y-5">
+            <!-- Breadcrumb TailAdmin -->
+            <div class="flex items-center justify-between gap-2 text-xs text-gray-500">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <Link :href="route('clients.index')" class="hover:text-[#465FFF] font-medium shrink-0">Afiliados</Link>
+                    <span>/</span>
+                    <span class="font-semibold text-gray-700 truncate">
+                        {{ client.clave ? `${client.clave} — ` : '' }}{{ client.razon_social }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Tarjeta de Perfil TailAdmin + KPIs -->
+            <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+                <div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div class="flex items-start sm:items-center gap-4 min-w-0">
+                        <div
+                            class="size-14 rounded-2xl flex items-center justify-center font-bold text-lg shrink-0 border"
+                            :class="client.tipo_persona === 'fisica'
+                                ? 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/15'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'"
+                        >
+                            {{ getInitials(client.razon_social) }}
+                        </div>
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span
+                                    v-if="client.clave"
+                                    class="inline-flex items-center rounded-md bg-[#ECF3FF] px-2 py-0.5 text-xs font-mono font-bold text-[#465FFF]"
+                                >
+                                    {{ client.clave }}
+                                </span>
+                                <h1 class="text-lg sm:text-xl font-bold text-gray-900 tracking-tight break-words">
+                                    {{ client.razon_social }}
+                                </h1>
+                            </div>
+
+                            <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                                <span>{{ client.tipo_persona === 'fisica' ? 'Persona Física' : 'Persona Moral' }}</span>
+                                <span class="text-gray-300">|</span>
+                                <span class="font-mono text-gray-700">RFC: <strong>{{ client.rfc }}</strong></span>
+                                <template v-if="client.curp">
+                                    <span class="text-gray-300">|</span>
+                                    <span class="font-mono text-gray-600">CURP: {{ client.curp }}</span>
+                                </template>
+                                <template v-if="client.municipio || client.estado">
+                                    <span class="text-gray-300 hidden sm:inline">|</span>
+                                    <span class="hidden sm:inline text-gray-500">{{ [client.municipio, client.estado].filter(Boolean).join(', ') }}</span>
+                                </template>
+                            </div>
+                        </div>
                     </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                            <h1 class="text-lg sm:text-2xl font-bold text-gray-800 tracking-tight break-words">{{ client.razon_social }}</h1>
-                            <span v-if="client.clave" class="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] sm:text-xs font-mono font-bold text-blue-700 border border-blue-200">
-                                Clave: {{ client.clave }}
+
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <Link
+                            :href="route('clients.index')"
+                            class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                        >
+                            Volver
+                        </Link>
+                        <Link
+                            v-if="$page.props.auth.permissions?.includes('clients.edit')"
+                            :href="route('clients.edit', client.id)"
+                            class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-4 py-2 text-xs sm:text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] transition-colors"
+                        >
+                            Editar Afiliado
+                        </Link>
+                    </div>
+                </div>
+
+                <!-- Banda de 4 KPIs Limpios -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-gray-100 border-t border-gray-100 bg-gray-50/40">
+                    <button
+                        type="button"
+                        @click="activeTab = 'expediente'"
+                        class="px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
+                    >
+                        <span class="text-[11px] font-medium text-gray-500 block">
+                            Expediente ({{ shortMonths[selectedDocMonth - 1] }} {{ selectedDocYear }})
+                        </span>
+                        <div class="mt-1 flex items-baseline gap-2">
+                            <span class="text-lg font-bold text-gray-900 font-mono">
+                                {{ docsForSelectedPeriod.length }}/{{ catalogDocumentTypes.length }}
                             </span>
-                            <span class="rounded-md bg-gray-100 px-2 py-0.5 text-[11px] sm:text-xs font-mono font-medium text-gray-600 border border-gray-200">
-                                {{ client.rfc }}
-                            </span>
-                            <span v-if="client.curp" class="rounded-md bg-purple-50 px-2 py-0.5 text-[11px] sm:text-xs font-mono font-medium text-purple-700 border border-purple-200">
-                                CURP: {{ client.curp }}
+                            <span
+                                class="text-[11px] font-semibold"
+                                :class="isExpedienteCompleto ? 'text-emerald-600' : 'text-amber-600'"
+                            >
+                                {{ isExpedienteCompleto ? 'Completo' : `Faltan ${catalogDocumentTypes.length - docsForSelectedPeriod.length}` }}
                             </span>
                         </div>
-                        <p class="text-xs text-gray-500 mt-0.5">{{ client.tipo_persona === 'fisica' ? 'Persona Física' : 'Persona Moral' }}</p>
-                    </div>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="activeTab = 'bancos'"
+                        class="px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
+                    >
+                        <span class="text-[11px] font-medium text-gray-500 block">Cuentas Bancarias</span>
+                        <div class="mt-1 flex items-baseline gap-2">
+                            <span class="text-lg font-bold text-gray-900 font-mono">{{ bankSummary.total }}</span>
+                            <span class="text-[11px] font-semibold text-emerald-600">
+                                {{ bankSummary.verified }} listas para depositar
+                            </span>
+                        </div>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="activeTab = 'bancos'"
+                        class="px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
+                    >
+                        <span class="text-[11px] font-medium text-gray-500 block">Saldo / Adeudo</span>
+                        <div class="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                            <span class="text-base font-bold font-mono text-emerald-700">
+                                ${{ formatMoney(bankSummary.totalSaldo) }}
+                            </span>
+                            <span v-if="bankSummary.totalAdeudo > 0" class="text-xs font-mono font-semibold text-rose-600">
+                                -${{ formatMoney(bankSummary.totalAdeudo) }}
+                            </span>
+                        </div>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="activeTab = 'bitacora'"
+                        class="px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
+                    >
+                        <span class="text-[11px] font-medium text-gray-500 block">Bitácora de Actividad</span>
+                        <div class="mt-1 flex items-baseline gap-2">
+                            <span class="text-lg font-bold text-gray-900 font-mono">{{ totalActivityCount }}</span>
+                            <span class="text-[11px] text-gray-500">registros</span>
+                        </div>
+                    </button>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
-                    <Link :href="route('clients.index')" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 w-full sm:w-auto">
-                        Volver
-                    </Link>
-                    <Link v-if="$page.props.auth.permissions?.includes('clients.edit')" :href="route('clients.edit', client.id)" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] w-full sm:w-auto">
-                        Editar Afiliado
-                    </Link>
+                <!-- Navegación de Pestañas TailAdmin -->
+                <div class="border-t border-gray-200 px-3 sm:px-6 bg-white overflow-x-auto no-scrollbar">
+                    <nav class="flex items-center gap-1 sm:gap-6 min-w-max">
+                        <button
+                            type="button"
+                            @click="activeTab = 'expediente'"
+                            class="relative py-3.5 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                            :class="activeTab === 'expediente'
+                                ? 'border-[#465FFF] text-[#465FFF]'
+                                : 'border-transparent text-gray-500 hover:text-gray-800'"
+                        >
+                            <span>Expediente</span>
+                            <span
+                                class="px-1.5 py-0.5 rounded-full text-[11px] font-mono"
+                                :class="activeTab === 'expediente' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-600'"
+                            >
+                                {{ docsForSelectedPeriod.length }}/{{ catalogDocumentTypes.length }}
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            @click="activeTab = 'bancos'"
+                            class="relative py-3.5 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                            :class="activeTab === 'bancos'
+                                ? 'border-[#465FFF] text-[#465FFF]'
+                                : 'border-transparent text-gray-500 hover:text-gray-800'"
+                        >
+                            <span>Bancos y Cuentas</span>
+                            <span
+                                class="px-1.5 py-0.5 rounded-full text-[11px] font-mono"
+                                :class="activeTab === 'bancos' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-600'"
+                            >
+                                {{ bankSummary.total }}
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            @click="activeTab = 'datos'"
+                            class="relative py-3.5 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                            :class="activeTab === 'datos'
+                                ? 'border-[#465FFF] text-[#465FFF]'
+                                : 'border-transparent text-gray-500 hover:text-gray-800'"
+                        >
+                            <span>Datos Fiscales, SAT y Contacto</span>
+                            <span
+                                v-if="client.automotive_credits?.length"
+                                class="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-gray-100 text-gray-600"
+                            >
+                                +{{ client.automotive_credits.length }} auto
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            @click="activeTab = 'bitacora'"
+                            class="relative py-3.5 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                            :class="activeTab === 'bitacora'
+                                ? 'border-[#465FFF] text-[#465FFF]'
+                                : 'border-transparent text-gray-500 hover:text-gray-800'"
+                        >
+                            <span>Bitácora</span>
+                            <span
+                                class="px-1.5 py-0.5 rounded-full text-[11px] font-mono"
+                                :class="activeTab === 'bitacora' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-600'"
+                            >
+                                {{ totalActivityCount }}
+                            </span>
+                        </button>
+                    </nav>
                 </div>
             </div>
 
-            <!-- Segmented Control Tabs (Mobile Only) -->
-            <div class="lg:hidden flex rounded-xl bg-gray-200/80 p-1 select-none gap-1">
-                <button 
-                    type="button"
-                    @click="activeMobileTab = 'expediente'"
-                    class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1"
-                    :class="activeMobileTab === 'expediente' ? 'bg-white text-gray-900 shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
-                >
-                    <svg class="size-3.5" :class="activeMobileTab === 'expediente' ? 'text-[#12B76A]' : 'text-gray-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    Expediente
-                </button>
-                <button 
-                    type="button"
-                    @click="activeMobileTab = 'bancos'"
-                    class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1"
-                    :class="activeMobileTab === 'bancos' ? 'bg-white text-gray-900 shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
-                >
-                    <svg class="size-3.5" :class="activeMobileTab === 'bancos' ? 'text-[#465FFF]' : 'text-gray-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                    </svg>
-                    Bancos
-                    <span v-if="client.bancos?.length" class="px-1.5 py-0.2 rounded-full text-[10px] bg-[#ECF3FF] text-[#465FFF] font-bold">
-                        {{ client.bancos.length }}
-                    </span>
-                </button>
-                <button 
-                    type="button"
-                    @click="activeMobileTab = 'bitacora'"
-                    class="flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1"
-                    :class="activeMobileTab === 'bitacora' ? 'bg-white text-gray-900 shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
-                >
-                    <svg class="size-3.5" :class="activeMobileTab === 'bitacora' ? 'text-[#465FFF]' : 'text-gray-400'" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-                    </svg>
-                    Bitácora
-                    <span v-if="client.comments?.length" class="px-1.5 py-0.2 rounded-full text-[10px] bg-gray-100 text-gray-700 font-bold">
-                        {{ client.comments.length }}
-                    </span>
-                </button>
-            </div>
-
-            <!-- Contenido Principal: Grid de 2 Columnas -->
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                
-                <!-- Columna Izquierda: Expediente Digital (5 columnas) -->
-                <div 
-                    class="lg:col-span-5 space-y-6"
-                    :class="activeMobileTab === 'expediente' ? 'block' : 'hidden lg:block'"
-                >
-                    
-                    <!-- EXPEDIENTE DE DOCUMENTOS MENSUAL CARD -->
-                    <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
-                        <div class="border-b border-gray-100 pb-3 mb-4">
-                            <div class="flex items-center justify-between">
-                                <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                                    </svg>
-                                    Expediente de Documentos
-                                </h3>
-                                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#ECF3FF] text-[#465FFF]">
-                                    {{ docsForSelectedPeriod.length }} / {{ catalogDocumentTypes.length }} subidos
-                                </span>
-                            </div>
-                            <p class="text-xs text-gray-500 mt-1">
-                                Gestión de documentos por mes y año (PDF, Word o imágenes).
+            <!-- =================================================================== -->
+            <!-- PESTAÑA 1: EXPEDIENTE DIGITAL                                       -->
+            <!-- =================================================================== -->
+            <div v-if="activeTab === 'expediente'" class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+                <!-- Barra de periodo y ZIP -->
+                <div class="p-5 sm:p-6 border-b border-gray-100 space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-gray-900">
+                                Expediente de {{ monthNames[selectedDocMonth - 1] }} {{ selectedDocYear }}
+                            </h2>
+                            <p class="text-xs text-gray-500 mt-0.5">
+                                Sube, consulta o descarga en ZIP los documentos mensuales del afiliado.
                             </p>
                         </div>
 
-                        <!-- SELECTOR DE AÑO Y MES (CARPETAS) -->
-                        <div class="space-y-3 mb-5">
-                            <!-- Fila Año y Selector Rápido -->
-                            <div class="flex items-center justify-between gap-2">
-                                <label class="text-xs font-medium text-gray-500">Año del Expediente:</label>
-                                <select 
-                                    v-model="selectedDocYear" 
-                                    class="text-xs font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1 focus:ring-1 focus:ring-[#465FFF] focus:border-[#465FFF]"
-                                >
-                                    <option v-for="y in availableDocYears" :key="y" :value="y">{{ y }}</option>
-                                </select>
-                            </div>
-
-                            <!-- Barra de Meses en Miniatura (Grid 6x2 o Scroll) -->
-                            <div class="grid grid-cols-6 gap-1 sm:gap-1.5 p-1 bg-gray-50 rounded-xl border border-gray-100">
-                                <button
-                                    v-for="(mName, idx) in ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']"
-                                    :key="idx"
-                                    type="button"
-                                    @click="selectedDocMonth = idx + 1"
-                                    class="py-1 text-[11px] font-semibold rounded-lg text-center transition-all relative"
-                                    :class="selectedDocMonth === (idx + 1)
-                                        ? 'bg-[#465FFF] text-white shadow-theme-xs' 
-                                        : 'text-gray-600 hover:bg-white hover:text-gray-900'"
-                                >
-                                    {{ mName }}
-                                    <!-- Indicador de que ese mes tiene documentos subidos -->
-                                    <span 
-                                        v-if="hasDocsInMonth(idx + 1) && selectedDocMonth !== (idx + 1)" 
-                                        class="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-[#12B76A]"
-                                    ></span>
-                                </button>
-                            </div>
-
-                            <!-- Banner de Carpeta Activa -->
-                            <div class="flex items-center justify-between p-2.5 bg-gray-50/80 border border-gray-200/80 rounded-xl text-xs">
-                                <span class="font-medium text-gray-700 flex items-center gap-1.5">
-                                    <svg class="size-3.5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 19a2 2 0 01-2-2V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v1M5 19h14a2 2 0 002-2v-5a2 2 0 00-2-2H9a2 2 0 00-2 2v5a2 2 0 01-2 2z" />
-                                    </svg>
-                                    Carpeta: <strong>{{ monthNames[selectedDocMonth - 1] }} {{ selectedDocYear }}</strong>
-                                </span>
-                                <span class="text-[11px] text-gray-500">
-                                    {{ docsForSelectedPeriod.length }} archivo(s)
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- BARRA DE SELECCIÓN Y DESCARGA EN ZIP CON RFC -->
-                        <div v-if="docsForSelectedPeriod.length > 0" class="mb-4 p-3.5 bg-gradient-to-r from-[#ECF3FF] to-blue-50/50 border border-[#465FFF]/25 rounded-xl shadow-theme-xs space-y-2.5">
-                            <div class="flex items-center justify-between gap-2 flex-wrap">
-                                <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-gray-800">
-                                    <input 
-                                        type="checkbox" 
-                                        :checked="isAllDocsSelected" 
-                                        @change="toggleSelectAllDocs"
-                                        class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]/20 size-4 cursor-pointer"
-                                    />
-                                    <span>Seleccionar todos ({{ selectedDocIds.length }}/{{ docsForSelectedPeriod.length }})</span>
-                                </label>
-
-                                <span v-if="isExpedienteCompleto" class="inline-flex items-center gap-1 text-[11px] font-bold text-[#12B76A] bg-[#12B76A]/15 px-2.5 py-0.5 rounded-full border border-[#12B76A]/20">
-                                    <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" /></svg>
-                                    Expediente Completo
-                                </span>
-                            </div>
-
-                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-[#465FFF]/15">
-                                <div class="text-[11px] text-gray-500">
-                                    Nombre ZIP: <span class="font-mono font-bold text-gray-800 bg-white px-1.5 py-0.5 rounded border border-gray-200">{{ client.rfc }}_Expediente_{{ selectedDocYear }}_{{ String(selectedDocMonth).padStart(2, '0') }}.zip</span>
-                                </div>
-
-                                <a 
-                                    :href="downloadZipUrl" 
-                                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-[#465FFF] hover:bg-[#3641F5] shadow-theme-xs transition-colors shrink-0"
-                                    :title="'Descargar ' + (selectedDocIds.length > 0 ? selectedDocIds.length + ' documento(s)' : 'todo el mes') + ' en formato ZIP'"
-                                >
-                                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                                    </svg>
-                                    <span>Descargar ZIP {{ selectedDocIds.length > 0 ? `(${selectedDocIds.length})` : '(Todo el mes)' }}</span>
-                                </a>
-                            </div>
-                        </div>
-
-                        <!-- LISTA DE DOCUMENTOS CATALOGADOS -->
-                        <div class="space-y-3">
-                            <div 
-                                v-for="item in catalogDocumentTypes" 
-                                :key="item.key"
-                                class="p-3 rounded-xl border transition-all"
-                                :class="getDocForType(item.key) 
-                                    ? 'border-[#12B76A]/30 bg-[#12B76A]/5' 
-                                    : 'border-gray-200 bg-white hover:border-gray-300'"
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select
+                                v-model="selectedDocYear"
+                                class="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 focus:border-[#465FFF] focus:ring-2 focus:ring-[#465FFF]/10"
                             >
-                                <div class="flex items-start justify-between gap-2.5">
-                                    <!-- Checkbox selector para ZIP cuando el archivo está cargado -->
-                                    <div v-if="getDocForType(item.key)" class="pt-0.5 shrink-0">
-                                        <input 
-                                            type="checkbox" 
-                                            :checked="selectedDocIds.includes(getDocForType(item.key).id)"
-                                            @change="toggleDocSelection(getDocForType(item.key).id)"
-                                            class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]/20 size-4 cursor-pointer"
-                                            title="Seleccionar para descargar en ZIP"
-                                        />
-                                    </div>
+                                <option v-for="y in availableDocYears" :key="y" :value="y">{{ y }}</option>
+                            </select>
 
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex items-center gap-1.5">
-                                            <span class="text-xs font-bold text-gray-800">{{ item.label }}</span>
-                                            <span 
-                                                v-if="getDocForType(item.key)"
-                                                class="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-[#12B76A]/15 text-[#12B76A]"
-                                            >
-                                                Cargado
-                                            </span>
-                                            <span 
-                                                v-else
-                                                class="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-gray-100 text-gray-500"
-                                            >
-                                                Pendiente
-                                            </span>
-                                        </div>
-                                        <p class="text-[11px] text-gray-400 mt-0.5 truncate">{{ item.desc }}</p>
-
-                                        <!-- Detalles del archivo cargado -->
-                                        <div v-if="getDocForType(item.key)" class="mt-2 text-[11px] text-gray-600 flex flex-wrap items-center gap-2">
-                                            <span class="font-mono text-gray-500 truncate max-w-[180px]">
-                                                {{ getDocForType(item.key).file_name }}
-                                            </span>
-                                            <span class="text-gray-400">•</span>
-                                            <span class="uppercase text-gray-500 font-semibold text-[10px]">
-                                                {{ getDocForType(item.key).file_extension || 'FILE' }}
-                                            </span>
-                                            <span v-if="getDocForType(item.key).file_size" class="text-gray-400">
-                                                ({{ formatDocSize(getDocForType(item.key).file_size) }})
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <!-- Acciones por documento -->
-                                    <div class="shrink-0 flex items-center gap-1 mt-0.5">
-                                        <!-- Documento Cargado: Ver, Reemplazar, Eliminar -->
-                                        <template v-if="getDocForType(item.key)">
-                                            <a 
-                                                :href="'/storage/' + getDocForType(item.key).file_path" 
-                                                target="_blank"
-                                                class="p-1.5 rounded-lg text-gray-600 hover:text-[#465FFF] hover:bg-[#ECF3FF] transition-colors"
-                                                title="Ver / Descargar"
-                                            >
-                                                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                                                </svg>
-                                            </a>
-                                            
-                                            <!-- Botón Reemplazar -->
-                                            <label 
-                                                class="p-1.5 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-gray-100 cursor-pointer transition-colors"
-                                                title="Reemplazar archivo"
-                                            >
-                                                <input 
-                                                    type="file" 
-                                                    class="hidden" 
-                                                    accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp,image/jpg" 
-                                                    @change="handleDocUpload($event, item.key, item.label)" 
-                                                    :disabled="uploadingDocType === item.key"
-                                                />
-                                                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                                                </svg>
-                                            </label>
-
-                                            <!-- Botón Eliminar -->
-                                            <button 
-                                                type="button" 
-                                                @click="handleDeleteDoc(getDocForType(item.key))" 
-                                                class="p-1.5 rounded-lg text-gray-400 hover:text-[#F04438] hover:bg-red-50 transition-colors"
-                                                title="Eliminar archivo"
-                                            >
-                                                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                </svg>
-                                            </button>
-                                        </template>
-
-                                        <!-- Documento Pendiente: Botón Subir -->
-                                        <template v-else>
-                                            <label 
-                                                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-gray-300 text-gray-700 hover:bg-[#ECF3FF] hover:border-[#465FFF] hover:text-[#465FFF] cursor-pointer shadow-theme-xs transition-colors"
-                                            >
-                                                <input 
-                                                    type="file" 
-                                                    class="hidden" 
-                                                    accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp,image/jpg" 
-                                                    @change="handleDocUpload($event, item.key, item.label)" 
-                                                    :disabled="uploadingDocType === item.key"
-                                                />
-                                                <svg v-if="uploadingDocType !== item.key" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                                                </svg>
-                                                <span>{{ uploadingDocType === item.key ? 'Subiendo...' : 'Subir' }}</span>
-                                            </label>
-                                        </template>
-                                    </div>
-                                </div>
-                            </div>
+                            <a
+                                v-if="docsForSelectedPeriod.length > 0"
+                                :href="downloadZipUrl"
+                                class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] transition-colors"
+                                :title="`${client.rfc}_Expediente_${selectedDocYear}_${String(selectedDocMonth).padStart(2, '0')}.zip`"
+                            >
+                                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
+                                <span>Descargar ZIP {{ selectedDocIds.length > 0 ? `(${selectedDocIds.length})` : `(${docsForSelectedPeriod.length})` }}</span>
+                            </a>
                         </div>
                     </div>
 
-                    <!-- FIEL y CSD (Credenciales SAT Privadas) -->
+                    <!-- Selector horizontal de 12 meses -->
+                    <div class="grid grid-cols-6 sm:grid-cols-12 gap-1 p-1 bg-gray-100/80 rounded-xl">
+                        <button
+                            v-for="(mName, idx) in shortMonths"
+                            :key="idx"
+                            type="button"
+                            @click="selectedDocMonth = idx + 1"
+                            class="py-1.5 text-xs font-semibold rounded-lg text-center transition-all relative"
+                            :class="selectedDocMonth === (idx + 1)
+                                ? 'bg-white text-[#465FFF] shadow-theme-xs'
+                                : 'text-gray-600 hover:text-gray-900'"
+                        >
+                            {{ mName }}
+                            <span
+                                v-if="hasDocsInMonth(idx + 1) && selectedDocMonth !== (idx + 1)"
+                                class="absolute top-1 right-1 size-1.5 rounded-full bg-emerald-500"
+                            ></span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabla limpia TailAdmin de los 9 documentos -->
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-100 text-sm">
+                        <thead class="bg-gray-50/75 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                            <tr>
+                                <th class="w-10 px-4 py-3 text-center">
+                                    <input
+                                        v-if="docsForSelectedPeriod.length > 0"
+                                        type="checkbox"
+                                        :checked="isAllDocsSelected"
+                                        @change="toggleSelectAllDocs"
+                                        class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]/20 size-4 cursor-pointer"
+                                        title="Seleccionar todos para ZIP"
+                                    />
+                                </th>
+                                <th class="px-4 py-3 text-left">Documento</th>
+                                <th class="px-4 py-3 text-left">Estado</th>
+                                <th class="px-4 py-3 text-left">Archivo</th>
+                                <th class="px-5 py-3 text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100 bg-white">
+                            <tr
+                                v-for="item in catalogDocumentTypes"
+                                :key="item.key"
+                                class="hover:bg-gray-50/60 transition-colors"
+                            >
+                                <td class="px-4 py-3.5 text-center">
+                                    <input
+                                        v-if="getDocForType(item.key)"
+                                        type="checkbox"
+                                        :checked="selectedDocIds.includes(getDocForType(item.key).id)"
+                                        @change="toggleDocSelection(getDocForType(item.key).id)"
+                                        class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]/20 size-4 cursor-pointer"
+                                    />
+                                    <span v-else class="text-gray-300">—</span>
+                                </td>
+                                <td class="px-4 py-3.5">
+                                    <span class="font-semibold text-gray-900 text-xs sm:text-sm block">{{ item.label }}</span>
+                                    <span class="text-xs text-gray-400">{{ item.desc }}</span>
+                                </td>
+                                <td class="px-4 py-3.5 whitespace-nowrap">
+                                    <span
+                                        v-if="getDocForType(item.key)"
+                                        class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
+                                    >
+                                        <span class="size-1.5 rounded-full bg-emerald-500"></span>
+                                        Cargado
+                                    </span>
+                                    <span
+                                        v-else
+                                        class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-500"
+                                    >
+                                        <span class="size-1.5 rounded-full bg-gray-400"></span>
+                                        Pendiente
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3.5 text-xs text-gray-600">
+                                    <template v-if="getDocForType(item.key)">
+                                        <span class="font-mono text-gray-700 block truncate max-w-[260px]" :title="getDocForType(item.key).file_name">
+                                            {{ getDocForType(item.key).file_name }}
+                                        </span>
+                                        <span class="text-[11px] text-gray-400 uppercase">
+                                            {{ getDocForType(item.key).file_extension || 'FILE' }}
+                                            <template v-if="getDocForType(item.key).file_size"> · {{ formatDocSize(getDocForType(item.key).file_size) }}</template>
+                                        </span>
+                                    </template>
+                                    <span v-else class="text-gray-400 text-xs">Sin archivo</span>
+                                </td>
+                                <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                    <div v-if="getDocForType(item.key)" class="inline-flex items-center gap-1.5">
+                                        <a
+                                            :href="'/storage/' + getDocForType(item.key).file_path"
+                                            target="_blank"
+                                            class="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF] transition-colors"
+                                        >
+                                            Ver
+                                        </a>
+                                        <label class="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:bg-gray-50 cursor-pointer transition-colors">
+                                            <input
+                                                type="file"
+                                                class="hidden"
+                                                accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp,image/jpg"
+                                                :disabled="uploadingDocType === item.key"
+                                                @change="handleDocUpload($event, item.key, item.label)"
+                                            />
+                                            <span>{{ uploadingDocType === item.key ? 'Subiendo...' : 'Reemplazar' }}</span>
+                                        </label>
+                                        <button
+                                            type="button"
+                                            @click="handleDeleteDoc(getDocForType(item.key))"
+                                            class="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                            title="Eliminar archivo"
+                                        >
+                                            <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                    <label
+                                        v-else
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF] cursor-pointer transition-colors"
+                                    >
+                                        <input
+                                            type="file"
+                                            class="hidden"
+                                            accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp,image/jpg"
+                                            :disabled="uploadingDocType === item.key"
+                                            @change="handleDocUpload($event, item.key, item.label)"
+                                        />
+                                        <span>{{ uploadingDocType === item.key ? 'Subiendo...' : 'Subir archivo' }}</span>
+                                    </label>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- =================================================================== -->
+            <!-- PESTAÑA 2: BANCOS Y CUENTAS (LISTA EXPANDIBLE LIMPIA TAILADMIN)     -->
+            <!-- =================================================================== -->
+            <div v-else-if="activeTab === 'bancos'" class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+                <!-- Barra superior con filtros y búsqueda -->
+                <div class="p-5 sm:p-6 border-b border-gray-100 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <h2 class="text-base font-semibold text-gray-900">Cuentas Bancarias, Tarjetas y Créditos</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">
+                                Haz clic en cualquier cuenta para desplegar accesos, tarjetas, verificación de banca y contratos.
+                            </p>
+                        </div>
+                        <Link
+                            v-if="$page.props.auth.permissions?.includes('clients.edit')"
+                            :href="route('clients.edit', client.id)"
+                            class="inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50 shrink-0"
+                        >
+                            Gestionar Cuentas
+                        </Link>
+                    </div>
+
+                    <div v-if="bankSummary.total > 0" class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button
+                                v-for="f in [
+                                    { key: 'todas', label: `Todas (${bankSummary.total})` },
+                                    { key: 'listas', label: `Listas para depositar (${bankSummary.verified})` },
+                                    { key: 'debito', label: `Débito / Empresarial (${bankSummary.debitoCount})` },
+                                    { key: 'tdc', label: `TDC / Crédito (${bankSummary.tdcCount})` },
+                                ]"
+                                :key="f.key"
+                                type="button"
+                                @click="bankFilter = f.key"
+                                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border"
+                                :class="bankFilter === f.key
+                                    ? 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/30 font-semibold'
+                                    : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
+                            >
+                                {{ f.label }}
+                            </button>
+                        </div>
+
+                        <input
+                            v-model="bankSearch"
+                            type="text"
+                            placeholder="Buscar banco, producto o CLABE..."
+                            class="w-full md:w-64 h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs text-gray-800 placeholder:text-gray-400 focus:border-[#465FFF] focus:ring-2 focus:ring-[#465FFF]/10"
+                        />
+                    </div>
+
+                    <p v-if="bankContractError" class="text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{{ bankContractError }}</p>
+                    <p v-if="bankVerifError" class="text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{{ bankVerifError }}</p>
+                </div>
+
+                <!-- Lista vacía -->
+                <div v-if="filteredBanks.length === 0" class="p-10 text-center text-sm text-gray-400">
+                    {{ bankSummary.total === 0 ? 'No hay cuentas bancarias registradas para este afiliado.' : 'Ninguna cuenta coincide con el filtro actual.' }}
+                </div>
+
+                <!-- Filas limpias expandibles -->
+                <div v-else class="divide-y divide-gray-100">
+                    <div
+                        v-for="{ bank: b, origIdx: idx } in filteredBanks"
+                        :key="idx"
+                        class="transition-colors"
+                    >
+                        <!-- Fila Resumen Compacta -->
+                        <div class="px-5 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-gray-50/70">
+                            <!-- Banco + Producto + Estatus -->
+                            <div
+                                class="flex items-start gap-3 min-w-0 lg:w-[30%] cursor-pointer"
+                                @click="toggleBankExpand(idx)"
+                            >
+                                <span
+                                    class="mt-1.5 size-2.5 rounded-full shrink-0"
+                                    :class="isBankVerified(b) ? 'bg-emerald-500' : 'bg-gray-300'"
+                                    :title="isBankVerified(b) ? 'Lista para depositar' : 'Verificación pendiente'"
+                                ></span>
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-sm font-bold text-gray-900 uppercase tracking-tight">
+                                            {{ b.banco || 'BANCO NO ESPECIFICADO' }}
+                                        </span>
+                                        <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-gray-100 text-gray-600 uppercase">
+                                            {{ b.categoria || (b.tiene_tdc ? 'tdc' : 'debito') }}
+                                        </span>
+                                    </div>
+                                    <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                                        <span v-if="b.producto">{{ b.producto }}</span>
+                                        <span v-if="isBankVerified(b)" class="text-emerald-700 font-semibold">
+                                            · Lista para depositar
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- CLABE / Cuenta con Copiar -->
+                            <div class="lg:w-[26%] text-xs space-y-1">
+                                <div v-if="b.cuenta_clabe" class="flex items-center gap-1.5">
+                                    <span class="text-gray-400">CLABE:</span>
+                                    <span class="font-mono text-gray-800 font-medium">{{ b.cuenta_clabe }}</span>
+                                    <button
+                                        type="button"
+                                        @click.stop="copyValue(b.cuenta_clabe, `clabe-${idx}`)"
+                                        class="text-[11px] font-semibold text-[#465FFF] hover:underline ml-1"
+                                    >
+                                        {{ copiedTextKey === `clabe-${idx}` ? 'Copiada' : 'Copiar' }}
+                                    </button>
+                                </div>
+                                <div v-if="b.numero_cuenta && b.numero_cuenta !== b.cuenta_clabe" class="flex items-center gap-1.5">
+                                    <span class="text-gray-400">Cuenta:</span>
+                                    <span class="font-mono text-gray-700">{{ b.numero_cuenta }}</span>
+                                    <button
+                                        type="button"
+                                        @click.stop="copyValue(b.numero_cuenta, `cta-${idx}`)"
+                                        class="text-[11px] font-semibold text-[#465FFF] hover:underline ml-1"
+                                    >
+                                        {{ copiedTextKey === `cta-${idx}` ? 'Copiada' : 'Copiar' }}
+                                    </button>
+                                </div>
+                                <span v-if="!b.cuenta_clabe && !b.numero_cuenta" class="text-gray-400">Sin CLABE/Cuenta</span>
+                            </div>
+
+                            <!-- Saldo / Adeudo / Corte -->
+                            <div class="lg:w-[20%] text-xs">
+                                <div v-if="b.saldo !== null && b.saldo !== undefined && b.saldo !== ''" class="font-mono font-bold text-emerald-700 text-sm">
+                                    ${{ formatMoney(b.saldo) }}
+                                    <span class="text-[11px] font-sans font-normal text-gray-400">disp.</span>
+                                </div>
+                                <div v-if="b.adeudo_pago !== null && b.adeudo_pago !== undefined && b.adeudo_pago !== ''" class="font-mono font-bold text-rose-600 text-sm">
+                                    ${{ formatMoney(b.adeudo_pago) }}
+                                    <span class="text-[11px] font-sans font-normal text-gray-400">adeudo</span>
+                                </div>
+                                <div v-if="b.fecha_corte || b.fecha_pago" class="text-[11px] text-gray-500 mt-0.5">
+                                    Corte: <strong>{{ b.fecha_corte_exacta || ('Día ' + (b.fecha_corte || '-')) }}</strong>
+                                    · Pago: <strong>{{ b.fecha_pago_exacta || ('Día ' + (b.fecha_pago || '-')) }}</strong>
+                                </div>
+                            </div>
+
+                            <!-- Acciones rápidas y botón expandir -->
+                            <div class="flex flex-wrap items-center justify-end gap-2 lg:w-[24%] shrink-0">
+                                <span
+                                    v-if="b.contratos?.length"
+                                    class="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-[11px] font-medium"
+                                >
+                                    {{ b.contratos.length }} contrato{{ b.contratos.length === 1 ? '' : 's' }}
+                                </span>
+
+                                <button
+                                    type="button"
+                                    @click="toggleBankExpand(idx)"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors"
+                                    :class="expandedBanks[idx]
+                                        ? 'border-[#465FFF] bg-[#ECF3FF] text-[#465FFF]'
+                                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'"
+                                >
+                                    <span>{{ expandedBanks[idx] ? 'Ocultar' : 'Detalles' }}</span>
+                                    <svg
+                                        class="size-3.5 transition-transform"
+                                        :class="expandedBanks[idx] ? 'rotate-180' : ''"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                    >
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Barra de progreso si está subiendo contrato en esta cuenta -->
+                        <div v-if="uploadingBankIdx === idx" class="px-6 pb-3">
+                            <div class="flex items-center justify-between text-[11px] font-semibold text-[#465FFF] mb-1">
+                                <span>Subiendo contrato...</span>
+                                <span>{{ bankUploadProgress }}%</span>
+                            </div>
+                            <div class="w-full h-1.5 rounded-full bg-gray-200 overflow-hidden">
+                                <div class="h-full bg-[#465FFF] transition-all duration-200" :style="{ width: `${bankUploadProgress}%` }"></div>
+                            </div>
+                        </div>
+
+                        <!-- Panel Expandido Limpio en 3 Columnas -->
+                        <div v-if="expandedBanks[idx]" class="px-5 sm:px-6 py-5 bg-gray-50/70 border-t border-gray-100 grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs">
+                            <!-- Columna 1: Accesos, Tarjetas y Detalles Financieros -->
+                            <div class="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">Accesos y Tarjetas</h4>
+
+                                <div v-if="b.limite !== null || b.disponible !== null || b.pago_minimo !== null" class="grid grid-cols-2 gap-2 pb-2 border-b border-gray-100">
+                                    <div v-if="b.limite !== null && b.limite !== undefined">
+                                        <span class="text-[11px] text-gray-400 block">Límite</span>
+                                        <span class="font-mono font-semibold text-gray-800">${{ formatMoney(b.limite) }}</span>
+                                    </div>
+                                    <div v-if="b.disponible !== null && b.disponible !== undefined">
+                                        <span class="text-[11px] text-gray-400 block">Disponible</span>
+                                        <span class="font-mono font-semibold text-emerald-700">${{ formatMoney(b.disponible) }}</span>
+                                    </div>
+                                    <div v-if="b.pago_minimo !== null && b.pago_minimo !== undefined">
+                                        <span class="text-[11px] text-gray-400 block">Pago mínimo</span>
+                                        <span class="font-mono font-semibold text-gray-800">${{ formatMoney(b.pago_minimo) }}</span>
+                                    </div>
+                                </div>
+
+                                <dl class="space-y-1.5">
+                                    <div v-if="b.usuario" class="flex justify-between gap-2">
+                                        <dt class="text-gray-400">Usuario</dt>
+                                        <dd class="font-mono text-gray-800">{{ b.usuario }}</dd>
+                                    </div>
+                                    <div v-if="b.password" class="flex justify-between gap-2">
+                                        <dt class="text-gray-400">Contraseña</dt>
+                                        <dd class="font-mono text-gray-800">{{ b.password }}</dd>
+                                    </div>
+                                    <div v-if="b.nip_app" class="flex justify-between gap-2">
+                                        <dt class="text-gray-400">NIP App</dt>
+                                        <dd class="font-mono text-gray-800">{{ b.nip_app }}</dd>
+                                    </div>
+                                    <div v-if="b.token_app" class="flex justify-between gap-2">
+                                        <dt class="text-gray-400">Token</dt>
+                                        <dd class="font-mono text-gray-800">{{ b.token_app }}</dd>
+                                    </div>
+                                    <div v-if="b.cliente_banco" class="flex justify-between gap-2">
+                                        <dt class="text-gray-400">No. Cliente</dt>
+                                        <dd class="font-mono text-gray-800">{{ b.cliente_banco }}</dd>
+                                    </div>
+                                    <div v-if="b.sucursal" class="flex justify-between gap-2">
+                                        <dt class="text-gray-400">Sucursal</dt>
+                                        <dd class="font-mono text-gray-800">{{ b.sucursal }}</dd>
+                                    </div>
+                                    <div v-if="b.fecha_apertura" class="flex justify-between gap-2">
+                                        <dt class="text-gray-400">Apertura</dt>
+                                        <dd class="text-gray-800">{{ b.fecha_apertura }}</dd>
+                                    </div>
+                                </dl>
+
+                                <div v-if="b.tarjeta_fisica" class="pt-2 border-t border-gray-100">
+                                    <span class="text-[11px] font-semibold text-gray-500 block">Tarjeta Física</span>
+                                    <div class="font-mono text-gray-800 mt-0.5">{{ b.tarjeta_fisica.numero || '-' }}</div>
+                                    <div class="text-[11px] font-mono text-gray-500">
+                                        Vig: {{ b.tarjeta_fisica.vigencia || '-' }} · CVV: {{ b.tarjeta_fisica.cvv || '-' }} · NIP: {{ b.tarjeta_fisica.nip || '-' }}
+                                    </div>
+                                </div>
+
+                                <div v-if="b.tarjeta_digital" class="pt-2 border-t border-gray-100">
+                                    <span class="text-[11px] font-semibold text-gray-500 block">Tarjeta Digital</span>
+                                    <div class="font-mono text-gray-800 mt-0.5">{{ b.tarjeta_digital.numero || '-' }}</div>
+                                    <div class="text-[11px] font-mono text-gray-500">
+                                        Vig: {{ b.tarjeta_digital.vigencia || '-' }} · CVV: {{ b.tarjeta_digital.cvv || '-' }} · NIP: {{ b.tarjeta_digital.nip || '-' }}
+                                    </div>
+                                </div>
+
+                                <div v-if="b.banca_linea && Object.keys(b.banca_linea).length > 0" class="pt-2 border-t border-gray-100 space-y-1">
+                                    <span class="text-[11px] font-semibold text-gray-500 block">Banca en Línea</span>
+                                    <div v-for="(val, key) in b.banca_linea" :key="key" class="flex justify-between gap-2 text-[11px]">
+                                        <span class="text-gray-400 capitalize">{{ String(key).replace(/_/g, ' ') }}</span>
+                                        <span class="font-mono text-gray-800">{{ val }}</span>
+                                    </div>
+                                </div>
+
+                                <p v-if="b.observaciones" class="pt-2 border-t border-gray-100 text-gray-500 italic">{{ b.observaciones }}</p>
+                                <p v-if="!b.usuario && !b.password && !b.tarjeta_fisica && !b.tarjeta_digital && !b.observaciones && !b.cliente_banco" class="text-gray-400 italic">
+                                    Sin credenciales o tarjetas adicionales registradas.
+                                </p>
+                            </div>
+
+                            <!-- Columna 2: Verificación de Acceso Banca -->
+                            <div class="rounded-xl border border-gray-200 bg-white p-4 flex flex-col justify-between gap-3">
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">Verificación de Banca</h4>
+                                        <label
+                                            v-if="$page.props.auth.permissions?.includes('clients.edit')"
+                                            class="inline-flex items-center px-2.5 py-1 rounded-lg border border-gray-300 bg-white text-[11px] font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-700 cursor-pointer transition-colors"
+                                            :class="uploadingVerifBankIdx === idx ? 'opacity-60 pointer-events-none' : ''"
+                                        >
+                                            <input
+                                                type="file"
+                                                class="hidden"
+                                                accept="image/jpeg,image/png,image/webp,image/*"
+                                                :disabled="uploadingVerifBankIdx === idx"
+                                                @change="handleBankVerificationUpload($event, idx)"
+                                            />
+                                            <span>{{ uploadingVerifBankIdx === idx ? 'Subiendo...' : (b.verificacion_banca?.path ? 'Cambiar' : '+ Subir captura') }}</span>
+                                        </label>
+                                    </div>
+
+                                    <div v-if="b.verificacion_banca?.path" class="space-y-2.5">
+                                        <button
+                                            type="button"
+                                            @click="verifImageViewer = { url: '/storage/' + b.verificacion_banca.path, banco: b.banco, producto: b.producto, uploaded_at: b.verificacion_banca.uploaded_at, verified_by: b.verificacion_banca.verified_by }"
+                                            class="block w-full h-36 rounded-lg overflow-hidden border border-gray-200 bg-gray-100 hover:opacity-90 transition-opacity"
+                                        >
+                                            <img :src="'/storage/' + b.verificacion_banca.path" class="w-full h-full object-cover" alt="Verificación de acceso banca" />
+                                        </button>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <p class="text-xs font-semibold text-emerald-700">Lista para depositar</p>
+                                                <p class="text-[11px] text-gray-400 truncate">
+                                                    {{ b.verificacion_banca.uploaded_at || '' }}
+                                                    <span v-if="b.verificacion_banca.verified_by"> · {{ b.verificacion_banca.verified_by }}</span>
+                                                </p>
+                                            </div>
+                                            <button
+                                                v-if="$page.props.auth.permissions?.includes('clients.edit')"
+                                                type="button"
+                                                @click="handleDeleteBankVerification(idx)"
+                                                class="text-xs font-medium text-rose-600 hover:underline shrink-0"
+                                            >
+                                                Quitar
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <p v-else class="text-xs text-gray-400 py-4 text-center border border-dashed border-gray-200 rounded-lg">
+                                        Sube una captura del acceso a la banca para marcar esta cuenta como lista para depositar.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Columna 3: Contratos PDF / Word -->
+                            <div class="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">
+                                        Contratos ({{ b.contratos?.length || 0 }})
+                                    </h4>
+                                    <label
+                                        class="inline-flex items-center px-2.5 py-1 rounded-lg border border-[#465FFF]/30 bg-[#ECF3FF] text-[11px] font-semibold text-[#465FFF] hover:bg-[#DDE9FF] cursor-pointer transition-colors"
+                                        :class="uploadingBankIdx === idx ? 'opacity-60 pointer-events-none' : ''"
+                                    >
+                                        <input
+                                            type="file"
+                                            class="hidden"
+                                            accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                                            multiple
+                                            :disabled="uploadingBankIdx === idx"
+                                            @change="handleBankContractUpload($event, idx)"
+                                        />
+                                        <span>{{ uploadingBankIdx === idx ? `${bankUploadProgress}%` : '+ Subir Contrato' }}</span>
+                                    </label>
+                                </div>
+
+                                <div v-if="b.contratos && b.contratos.length > 0" class="divide-y divide-gray-100 border border-gray-100 rounded-lg">
+                                    <div
+                                        v-for="(contrato, cIdx) in b.contratos"
+                                        :key="contrato.path || cIdx"
+                                        class="p-2.5 flex items-center justify-between gap-2"
+                                    >
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <span
+                                                class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0"
+                                                :class="(contrato.ext || '').toLowerCase() === 'pdf' ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-blue-700'"
+                                            >
+                                                {{ contrato.ext || 'DOC' }}
+                                            </span>
+                                            <div class="min-w-0">
+                                                <p class="truncate text-xs font-medium text-gray-800" :title="contrato.name">{{ contrato.name }}</p>
+                                                <p v-if="contrato.size" class="text-[10px] text-gray-400">{{ formatDocSize(contrato.size) }}</p>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <button
+                                                type="button"
+                                                @click="openBankContractViewer(idx, cIdx, contrato)"
+                                                class="px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-[11px] font-semibold hover:text-[#465FFF]"
+                                            >
+                                                Ver
+                                            </button>
+                                            <a
+                                                :href="getBankContractUrl(idx, cIdx, true)"
+                                                class="px-2 py-1 rounded-md text-gray-500 text-[11px] hover:bg-gray-100"
+                                                title="Descargar"
+                                            >
+                                                Desc.
+                                            </a>
+                                            <button
+                                                type="button"
+                                                @click="handleDeleteBankContract(idx, cIdx, contrato)"
+                                                class="px-1.5 py-1 rounded-md text-rose-500 hover:bg-rose-50"
+                                                title="Eliminar"
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p v-else class="text-xs text-gray-400 py-4 text-center border border-dashed border-gray-200 rounded-lg">
+                                    Sin contratos PDF o Word cargados.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =================================================================== -->
+            <!-- PESTAÑA 3: DATOS FISCALES, SAT, CRÉDITOS Y CONTACTO                 -->
+            <!-- =================================================================== -->
+            <div v-else-if="activeTab === 'datos'" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Columna Principal (7 col) -->
+                <div class="lg:col-span-7 space-y-6">
+                    <!-- Información Fiscal y Padrón -->
+                    <div class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs">
+                        <div class="flex items-center justify-between border-b border-gray-100 pb-3.5 mb-4">
+                            <h2 class="text-base font-semibold text-gray-900">Información Fiscal y Padrón</h2>
+                            <a
+                                v-if="client.constancia_path"
+                                :href="'/storage/' + client.constancia_path"
+                                target="_blank"
+                                class="inline-flex items-center gap-1.5 rounded-lg bg-[#ECF3FF] px-3 py-1.5 text-xs font-semibold text-[#465FFF] hover:bg-[#DCE7FF]"
+                            >
+                                Descargar Constancia PDF
+                            </a>
+                        </div>
+
+                        <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                            <div>
+                                <dt class="text-xs text-gray-400">Clave Padrón</dt>
+                                <dd class="font-mono font-semibold text-gray-900 mt-0.5">{{ client.clave || '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-gray-400">RFC</dt>
+                                <dd class="font-mono font-semibold text-gray-900 mt-0.5">{{ client.rfc }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-gray-400">CURP</dt>
+                                <dd class="font-mono text-gray-800 mt-0.5">{{ client.curp || '—' }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-gray-400">Tipo de Persona</dt>
+                                <dd class="text-gray-800 mt-0.5">{{ client.tipo_persona === 'fisica' ? 'Persona Física' : 'Persona Moral' }}</dd>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <dt class="text-xs text-gray-400">Régimen Fiscal</dt>
+                                <dd class="text-gray-800 font-medium mt-0.5">{{ client.regimen_fiscal || 'Sin régimen especificado' }}</dd>
+                            </div>
+                            <div v-if="client.especialidades" class="sm:col-span-2">
+                                <dt class="text-xs text-gray-400">Especialidades en Padrón de Proveedores</dt>
+                                <dd class="text-xs text-gray-700 mt-1 whitespace-pre-line bg-gray-50 p-3 rounded-xl border border-gray-100">{{ client.especialidades }}</dd>
+                            </div>
+                            <div v-if="client.actividades_padron" class="sm:col-span-2">
+                                <dt class="text-xs text-gray-400">Actividades en Constancia de Situación Fiscal</dt>
+                                <dd class="text-xs text-gray-700 mt-1 whitespace-pre-line bg-gray-50 p-3 rounded-xl border border-gray-100">{{ client.actividades_padron }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+
+                    <!-- FIEL y CSD -->
                     <ClientSatCredentialsCard
                         v-if="$page.props.auth.permissions?.includes('clients.sat_credentials') && sat_credentials"
                         :client-id="client.id"
                         :credentials="sat_credentials"
-                        :compact="true"
+                        :compact="false"
                     />
 
-                    <!-- Créditos Automotrices Anexados al Afiliado -->
+                    <!-- Créditos Automotrices -->
                     <div
                         v-if="client.automotive_credits && client.automotive_credits.length > 0"
-                        class="rounded-2xl border border-violet-200 bg-white p-5 md:p-6 shadow-theme-xs space-y-4"
+                        class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs space-y-4"
                     >
-                        <div class="border-b border-gray-100 pb-3 flex items-center justify-between gap-2">
-                            <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
-                                <svg class="w-4 h-4 text-violet-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l1.5-4.5A2 2 0 018.4 7h7.2a2 2 0 011.9 1.5L19 13m-14 0h14m-14 0v5a1 1 0 001 1h1a1 1 0 001-1v-1h8v1a1 1 0 001 1h1a1 1 0 001-1v-5M7.5 16h.01M16.5 16h.01" />
-                                </svg>
+                        <div class="border-b border-gray-100 pb-3.5 flex items-center justify-between">
+                            <h2 class="text-base font-semibold text-gray-900">
                                 Créditos Automotrices ({{ client.automotive_credits.length }})
-                            </h3>
+                            </h2>
                             <Link
                                 v-if="$page.props.auth.permissions?.includes('concentrados.creditos_automotrices')"
                                 :href="route('concentrados.creditos-automotrices')"
-                                class="text-xs font-semibold text-violet-700 hover:underline"
+                                class="text-xs font-semibold text-[#465FFF] hover:underline"
                             >
-                                Ver reporte
+                                Ver concentrado
                             </Link>
                         </div>
 
                         <div
                             v-for="credit in client.automotive_credits"
                             :key="credit.id"
-                            class="rounded-xl border border-violet-100 bg-violet-50/40 p-4 space-y-3 text-xs"
+                            class="rounded-xl border border-gray-200 bg-gray-50/50 p-4 space-y-3 text-xs"
                         >
                             <div class="flex flex-wrap items-start justify-between gap-2">
                                 <div>
                                     <p class="font-bold text-gray-900 text-sm">
                                         {{ credit.vehiculo_marca }} {{ credit.vehiculo_linea }}
-                                        <span v-if="credit.vehiculo_modelo" class="text-gray-500 font-semibold">({{ credit.vehiculo_modelo }})</span>
+                                        <span v-if="credit.vehiculo_modelo" class="text-gray-500 font-medium">({{ credit.vehiculo_modelo }})</span>
                                     </p>
-                                    <p v-if="credit.vehiculo_serie" class="font-mono text-[11px] text-gray-500 mt-0.5">
-                                        Serie: {{ credit.vehiculo_serie }}
-                                    </p>
+                                    <p v-if="credit.vehiculo_serie" class="font-mono text-[11px] text-gray-500 mt-0.5">Serie: {{ credit.vehiculo_serie }}</p>
                                 </div>
-                                <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 font-semibold">
+                                <span class="px-2.5 py-0.5 rounded-full bg-[#ECF3FF] text-[#465FFF] font-semibold">
                                     {{ credit.plazo_meses }} meses
                                 </span>
                             </div>
 
-                            <div class="grid grid-cols-2 gap-2 bg-white rounded-lg p-2.5 border border-violet-100">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white rounded-lg p-3 border border-gray-100">
                                 <div>
                                     <span class="text-gray-400 block">Acreedor</span>
                                     <span class="font-semibold text-gray-800">{{ credit.acreedor }}</span>
@@ -813,755 +1353,302 @@ const handleDeleteBankContract = async (bankIndex, contractIndex, contrato) => {
                                 </div>
                                 <div>
                                     <span class="text-gray-400 block">Monto Crédito</span>
-                                    <span class="font-semibold text-gray-800">${{ Number(credit.monto_credito || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
+                                    <span class="font-mono font-semibold text-gray-800">${{ formatMoney(credit.monto_credito) }}</span>
                                 </div>
                                 <div>
                                     <span class="text-gray-400 block">Total a Pagar</span>
-                                    <span class="font-bold text-[#465FFF]">${{ Number(credit.monto_total_pagar || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
+                                    <span class="font-mono font-bold text-[#465FFF]">${{ formatMoney(credit.monto_total_pagar) }}</span>
                                 </div>
                             </div>
 
                             <div class="space-y-1">
-                                <p class="font-semibold text-violet-800">{{ credit.fecha_pago_texto }}</p>
-                                <div v-if="credit.pago_inicial_fecha" class="flex justify-between bg-amber-50 border border-amber-200 rounded px-2.5 py-1">
+                                <p class="font-semibold text-gray-700">{{ credit.fecha_pago_texto }}</p>
+                                <div v-if="credit.pago_inicial_fecha" class="flex justify-between bg-amber-50/70 border border-amber-200/70 rounded px-3 py-1.5">
                                     <span>{{ credit.pago_inicial_concepto || 'Pago Inicial' }} ({{ String(credit.pago_inicial_fecha).slice(0, 10) }})</span>
-                                    <strong>${{ Number(credit.pago_inicial_importe || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</strong>
+                                    <strong class="font-mono">${{ formatMoney(credit.pago_inicial_importe) }}</strong>
                                 </div>
-                                <div v-for="(tier, tIdx) in credit.pagos_detalle || []" :key="tIdx" class="flex justify-between bg-white border border-gray-200 rounded px-2.5 py-1">
+                                <div v-for="(tier, tIdx) in credit.pagos_detalle || []" :key="tIdx" class="flex justify-between bg-white border border-gray-200 rounded px-3 py-1.5">
                                     <span class="text-gray-700">{{ tier.etiqueta }}</span>
-                                    <strong class="text-gray-900">${{ Number(tier.importe || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</strong>
+                                    <strong class="font-mono text-gray-900">${{ formatMoney(tier.importe) }}</strong>
                                 </div>
                             </div>
 
                             <div v-if="(credit.instituciones_pago || []).length" class="space-y-1">
-                                <p class="font-semibold text-gray-600">Instituciones de Pago:</p>
-                                <p v-for="(inst, iIdx) in credit.instituciones_pago" :key="iIdx" class="bg-white border border-gray-200 rounded px-2.5 py-1 text-gray-700">
+                                <p class="font-semibold text-gray-500">Instituciones de Pago:</p>
+                                <p v-for="(inst, iIdx) in credit.instituciones_pago" :key="iIdx" class="bg-white border border-gray-200 rounded px-3 py-1.5 text-gray-700">
                                     {{ inst }}
                                 </p>
                             </div>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Datos Fiscales Card -->
-                    <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
-                        <div class="border-b border-gray-100 pb-3 mb-4">
-                            <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
-                                <svg class="w-4 h-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                </svg>
-                                Información Fiscal y Padrón
-                            </h3>
-                        </div>
-                        <dl class="space-y-3 text-sm">
-                            <div v-if="client.clave">
-                                <dt class="text-xs font-medium text-gray-400">Clave Padrón</dt>
-                                <dd class="text-gray-800 font-semibold font-mono mt-0.5">{{ client.clave }}</dd>
-                            </div>
-                            <div v-if="client.curp">
-                                <dt class="text-xs font-medium text-gray-400">CURP</dt>
-                                <dd class="text-gray-800 font-medium font-mono mt-0.5">{{ client.curp }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-medium text-gray-400">Régimen Fiscal</dt>
-                                <dd class="text-gray-800 font-medium mt-0.5">{{ client.regimen_fiscal || 'Sin régimen especificado' }}</dd>
-                            </div>
-                            <div v-if="client.especialidades">
-                                <dt class="text-xs font-medium text-gray-400">Especialidades en Padrón de Proveedores</dt>
-                                <dd class="text-gray-800 font-medium mt-0.5 text-xs whitespace-pre-line bg-gray-50 p-2.5 rounded-lg border border-gray-100">{{ client.especialidades }}</dd>
-                            </div>
-                            <div v-if="client.actividades_padron">
-                                <dt class="text-xs font-medium text-gray-400">Actividades en Constancia de Situación Fiscal</dt>
-                                <dd class="text-gray-800 font-medium mt-0.5 text-xs whitespace-pre-line bg-gray-50 p-2.5 rounded-lg border border-gray-100">{{ client.actividades_padron }}</dd>
-                            </div>
-                            <div>
-                                <dt class="text-xs font-medium text-gray-400">Constancia del SAT</dt>
-                                <dd class="mt-1">
-                                    <a v-if="client.constancia_path" :href="'/storage/' + client.constancia_path" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg bg-[#ECF3FF] px-3 py-1.5 text-xs font-semibold text-[#465FFF] hover:bg-[#d8e6ff]">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                                        Descargar Constancia (PDF)
-                                    </a>
-                                    <span v-else class="text-xs text-gray-400 italic">No cargada</span>
-                                </dd>
-                            </div>
-                        </dl>
-                    </div>
-
-                    <!-- Domicilio y Mapa Card -->
-                    <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
-                        <div class="border-b border-gray-100 pb-3 mb-4 flex items-center justify-between">
-                            <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
-                                <svg class="w-4 h-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                </svg>
-                                Ubicación
-                            </h3>
-                            <div class="flex items-center gap-2">
-                                <a 
-                                    :href="googleMapsUrl" 
-                                    target="_blank" 
-                                    class="text-xs text-[#12B76A] hover:text-[#0e9a59] font-medium inline-flex items-center gap-1"
-                                    title="Abrir en app de Mapas"
-                                >
-                                    <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                                    </svg>
-                                    <span>Abrir Mapa</span>
-                                </a>
-                                <button 
-                                    type="button"
-                                    @click="copyToClipboard" 
-                                    class="text-xs text-[#465FFF] hover:text-[#3641F5] font-medium inline-flex items-center gap-1"
-                                    title="Copiar enlace"
-                                >
-                                    <svg class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
-                                    <span>{{ copied ? 'Copiado' : 'Copiar' }}</span>
+                <!-- Columna Secundaria: Domicilio y Contactos (5 col) -->
+                <div class="lg:col-span-5 space-y-6">
+                    <!-- Domicilio -->
+                    <div class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs space-y-3">
+                        <div class="border-b border-gray-100 pb-3.5 flex items-center justify-between">
+                            <h2 class="text-base font-semibold text-gray-900">Domicilio</h2>
+                            <div class="flex items-center gap-3 text-xs">
+                                <a :href="googleMapsUrl" target="_blank" class="font-semibold text-[#465FFF] hover:underline">Abrir Mapa</a>
+                                <button type="button" @click="copyToClipboard" class="font-medium text-gray-500 hover:text-gray-800">
+                                    {{ copied ? 'Copiado' : 'Copiar' }}
                                 </button>
                             </div>
                         </div>
 
-                        <div class="space-y-3">
-                            <p class="text-sm font-medium text-gray-800">
-                                {{ client.calle }} <span v-if="client.numero_ext">#{{ client.numero_ext }}</span>
-                            </p>
+                        <div class="text-sm text-gray-800 space-y-0.5">
+                            <p class="font-medium">{{ client.calle }} <span v-if="client.numero_ext">#{{ client.numero_ext }}</span></p>
                             <p class="text-xs text-gray-500">Col. {{ client.colonia }}, CP {{ client.cp }}</p>
-                            <p class="text-xs font-semibold text-gray-700 uppercase">{{ client.municipio }}, {{ client.estado }}</p>
+                            <p class="text-xs font-semibold text-gray-600 uppercase">{{ client.municipio }}, {{ client.estado }}</p>
+                        </div>
 
-                            <div class="rounded-xl overflow-hidden border border-gray-200 h-44 relative mt-3">
-                                <iframe 
-                                    width="100%" 
-                                    height="100%" 
-                                    frameborder="0" 
-                                    style="border:0" 
-                                    :src="googleMapsEmbedUrl" 
-                                    allowfullscreen
-                                    loading="lazy"
-                                    referrerpolicy="no-referrer-when-downgrade">
-                                </iframe>
-                            </div>
+                        <div class="rounded-xl overflow-hidden border border-gray-200 h-48">
+                            <iframe
+                                width="100%"
+                                height="100%"
+                                frameborder="0"
+                                style="border:0"
+                                :src="googleMapsEmbedUrl"
+                                allowfullscreen
+                                loading="lazy"
+                                referrerpolicy="no-referrer-when-downgrade"
+                            ></iframe>
                         </div>
                     </div>
 
-                    <!-- Contactos Card -->
-                    <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
-                        <div class="border-b border-gray-100 pb-3 mb-4">
-                            <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
-                                <svg class="w-4 h-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                                </svg>
-                                Contactos Clave
-                            </h3>
-                        </div>
-                        <div v-if="client.contactos && client.contactos.length > 0" class="space-y-3">
-                            <div v-for="(contact, idx) in client.contactos" :key="idx" class="rounded-xl border border-gray-100 bg-gray-50/75 p-3.5 space-y-2">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-sm font-semibold text-gray-800">{{ contact.nombre }}</span>
-                                    <span class="text-[11px] font-medium text-gray-500">{{ contact.puesto || 'Contacto' }}</span>
+                    <!-- Contactos Clave -->
+                    <div class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs">
+                        <h2 class="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3.5 mb-3">Contactos Clave</h2>
+                        <div v-if="client.contactos && client.contactos.length > 0" class="divide-y divide-gray-100">
+                            <div v-for="(contact, idx) in client.contactos" :key="idx" class="py-3 first:pt-0 last:pb-0 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-sm font-semibold text-gray-900">{{ contact.nombre }}</span>
+                                    <span class="text-xs text-gray-500">{{ contact.puesto || 'Contacto' }}</span>
                                 </div>
-                                <div v-if="contact.email">
-                                    <a :href="'mailto:' + contact.email" class="text-xs text-gray-600 hover:text-[#465FFF] flex items-center gap-1.5 truncate">
-                                        <svg class="size-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-                                        {{ contact.email }}
-                                    </a>
-                                </div>
-                                <div v-if="contact.whatsapp || contact.telefono" class="flex flex-wrap items-center gap-2 pt-0.5">
-                                    <a 
-                                        v-if="contact.telefono" 
-                                        :href="'tel:' + contact.telefono" 
-                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-xs text-gray-700 hover:text-[#465FFF] shadow-theme-xs font-medium"
-                                    >
-                                        <svg class="size-3.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" /></svg>
+                                <a v-if="contact.email" :href="'mailto:' + contact.email" class="block text-xs text-gray-600 hover:text-[#465FFF] truncate">
+                                    {{ contact.email }}
+                                </a>
+                                <div v-if="contact.telefono || contact.whatsapp" class="flex flex-wrap gap-2 pt-1">
+                                    <a v-if="contact.telefono" :href="'tel:' + contact.telefono" class="px-2.5 py-1 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-[#465FFF]">
                                         {{ contact.telefono }}
                                     </a>
-                                    <a 
-                                        v-if="contact.whatsapp" 
-                                        :href="'https://wa.me/52' + contact.whatsapp.replace(/\D/g, '')" 
-                                        target="_blank" 
-                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8F8F0] border border-[#12B76A]/20 text-xs text-[#12B76A] hover:bg-[#d0f2df] shadow-theme-xs font-semibold"
-                                    >
+                                    <a v-if="contact.whatsapp" :href="'https://wa.me/52' + contact.whatsapp.replace(/\D/g, '')" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100">
                                         WhatsApp
                                     </a>
                                 </div>
                             </div>
                         </div>
-                        <p v-else class="text-xs text-gray-400 italic">No hay contactos registrados.</p>
+                        <p v-else class="text-xs text-gray-400">No hay contactos registrados.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- =================================================================== -->
+            <!-- PESTAÑA 4: BITÁCORA DE ACTIVIDAD                                    -->
+            <!-- =================================================================== -->
+            <div v-else class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base font-semibold text-gray-900">Bitácora de Actividad</h2>
+                        <span v-if="selectedDate" class="inline-flex items-center gap-1 rounded-full bg-[#ECF3FF] px-2.5 py-0.5 text-xs font-semibold text-[#465FFF]">
+                            {{ formatJustDate(selectedDate) }}
+                            <button type="button" @click="selectedDate = null" class="hover:text-rose-600 font-bold ml-1">×</button>
+                        </span>
                     </div>
 
-                </div>
-
-                <!-- Columna Derecha: Cuentas Bancarias, Tarjetas y Créditos (7 columnas) -->
-                <div 
-                    class="lg:col-span-7"
-                    :class="activeMobileTab === 'bancos' ? 'block' : 'hidden lg:block'"
-                >
-                    <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs">
-                        <div class="border-b border-gray-100 pb-3 mb-4 flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
-                                    <svg class="w-4 h-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                                    </svg>
-                                    Cuentas Bancarias, Tarjetas y Créditos
-                                </h3>
-                                <span v-if="client.bancos?.length" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#ECF3FF] text-[#465FFF]">
-                                    {{ client.bancos.length }}
-                                </span>
-                            </div>
-                            <Link :href="route('clients.edit', client.id)" class="text-xs font-semibold text-[#465FFF] hover:underline">
-                                Gestionar
-                            </Link>
-                        </div>
-                        <div v-if="client.bancos && client.bancos.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div
-                                v-for="(b, idx) in client.bancos"
-                                :key="idx"
-                                class="rounded-xl border p-3.5 space-y-2 transition-colors"
-                                :class="b.verificacion_banca?.path || b.lista_para_depositar ? 'border-emerald-300 bg-emerald-50/25' : 'border-gray-100 bg-gray-50/75'"
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-medium">
+                            <button
+                                v-for="tab in [{ k: 'todo', l: 'Todo' }, { k: 'movimientos', l: 'Movimientos' }, { k: 'notas', l: 'Notas' }]"
+                                :key="tab.k"
+                                type="button"
+                                @click="bitacoraFilter = tab.k"
+                                class="px-3 py-1 rounded-md transition-colors"
+                                :class="bitacoraFilter === tab.k ? 'bg-white text-[#465FFF] font-semibold shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
                             >
-                                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                                    <div>
-                                        <span class="text-xs font-bold text-gray-900 uppercase">{{ b.banco || 'BANCO NO ESPECIFICADO' }}</span>
-                                        <span v-if="b.producto" class="block text-[11px] font-medium text-gray-600">{{ b.producto }}</span>
-                                    </div>
-                                    <div class="flex flex-wrap items-center gap-1">
-                                        <span
-                                            v-if="b.verificacion_banca?.path || b.lista_para_depositar"
-                                            class="inline-flex items-center gap-1 text-[10px] bg-emerald-600 text-white font-bold px-2 py-0.5 rounded-full shadow-xs"
-                                        >
-                                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                                            </svg>
-                                            Lista para depositar
-                                        </span>
-                                        <span v-if="b.abierta" class="text-[10px] bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded-full">Abierta</span>
-                                        <span class="text-[10px] bg-blue-50 text-[#465FFF] font-semibold px-2 py-0.5 rounded-full uppercase">
-                                            {{ b.categoria || (b.tiene_tdc ? 'tdc' : 'debito') }}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div class="grid grid-cols-1 gap-1.5 text-xs text-gray-600">
-                                    <div v-if="b.cuenta_clabe">
-                                        <span class="font-medium text-gray-400">CLABE: </span>
-                                        <span class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">{{ b.cuenta_clabe }}</span>
-                                    </div>
-                                    <div v-if="b.numero_cuenta && b.numero_cuenta !== b.cuenta_clabe">
-                                        <span class="font-medium text-gray-400">Cuenta: </span>
-                                        <span class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">{{ b.numero_cuenta }}</span>
-                                    </div>
-                                    <div v-if="b.saldo !== null && b.saldo !== undefined && b.saldo !== ''" class="bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                                        <span class="text-[11px] font-medium text-emerald-800">Saldo Disponible</span>
-                                        <span class="font-mono font-bold text-emerald-900">${{ Number(b.saldo).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
-                                    </div>
-                                    <div v-if="b.usuario || b.password" class="flex flex-wrap gap-2 pt-0.5">
-                                        <span v-if="b.usuario" class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">Usr: {{ b.usuario }}</span>
-                                        <span v-if="b.password" class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">Pass: {{ b.password }}</span>
-                                        <span v-if="b.nip_app" class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">NIP: {{ b.nip_app }}</span>
-                                        <span v-if="b.token_app" class="font-mono bg-white px-2 py-0.5 rounded border border-gray-200 text-[11px]">Token: {{ b.token_app }}</span>
-                                    </div>
-                                </div>
-
-                                <div v-if="b.tiene_tdc || b.categoria === 'tdc' || b.categoria === 'credito'" class="pt-2 border-t border-gray-200/60 space-y-2">
-                                    <div v-if="b.limite !== null || b.disponible !== null || b.adeudo_pago !== null || b.pago_minimo !== null" class="grid grid-cols-2 gap-1.5 text-[11px]">
-                                        <div v-if="b.limite !== null && b.limite !== undefined" class="bg-white p-1.5 rounded border border-gray-200">
-                                            <span class="text-gray-400 block">Límite</span>
-                                            <span class="font-mono font-semibold text-gray-800">${{ Number(b.limite).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
-                                        </div>
-                                        <div v-if="b.disponible !== null && b.disponible !== undefined" class="bg-white p-1.5 rounded border border-gray-200">
-                                            <span class="text-gray-400 block">Disponible</span>
-                                            <span class="font-mono font-semibold text-emerald-700">${{ Number(b.disponible).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
-                                        </div>
-                                        <div v-if="b.adeudo_pago !== null && b.adeudo_pago !== undefined" class="bg-red-50/70 p-1.5 rounded border border-red-200/70">
-                                            <span class="text-red-700 block">Adeudo / Pago</span>
-                                            <span class="font-mono font-bold text-red-900">${{ Number(b.adeudo_pago).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
-                                        </div>
-                                        <div v-if="b.pago_minimo !== null && b.pago_minimo !== undefined" class="bg-white p-1.5 rounded border border-gray-200">
-                                            <span class="text-gray-400 block">Mínimo</span>
-                                            <span class="font-mono font-semibold text-gray-800">${{ Number(b.pago_minimo).toLocaleString('es-MX', { minimumFractionDigits: 2 }) }}</span>
-                                        </div>
-                                    </div>
-                                    <div v-if="b.fecha_corte || b.fecha_pago" class="grid grid-cols-2 gap-2 text-xs">
-                                        <div class="bg-amber-50 p-2 rounded-lg border border-amber-200/60">
-                                            <span class="text-[10px] text-amber-700 font-medium block">Corte:</span>
-                                            <span class="font-bold text-amber-900">{{ b.fecha_corte_exacta || ('Día ' + (b.fecha_corte || 'N/A')) }}</span>
-                                        </div>
-                                        <div class="bg-red-50 p-2 rounded-lg border border-red-200/60">
-                                            <span class="text-[10px] text-red-700 font-medium block">Pago:</span>
-                                            <span class="font-bold text-red-900">{{ b.fecha_pago_exacta || ('Día ' + (b.fecha_pago || 'N/A')) }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <details v-if="b.tarjeta_fisica || b.tarjeta_digital || b.banca_linea || b.cliente_banco || b.sucursal || b.observaciones" class="pt-1.5 border-t border-gray-200/60">
-                                    <summary class="cursor-pointer text-[11px] font-semibold text-[#465FFF] select-none">
-                                        Ver tarjetas y detalles
-                                    </summary>
-                                    <div class="mt-2 space-y-1.5 text-[11px] text-gray-600">
-                                        <div v-if="b.cliente_banco || b.sucursal || b.fecha_apertura" class="flex flex-wrap gap-2">
-                                            <span v-if="b.cliente_banco">Cliente: <strong class="font-mono">{{ b.cliente_banco }}</strong></span>
-                                            <span v-if="b.sucursal">Suc: <strong class="font-mono">{{ b.sucursal }}</strong></span>
-                                            <span v-if="b.fecha_apertura">Apertura: <strong>{{ b.fecha_apertura }}</strong></span>
-                                        </div>
-                                        <div v-if="b.tarjeta_fisica" class="bg-white p-2 rounded border border-gray-200 font-mono">
-                                            <span class="font-sans font-semibold text-gray-500 block mb-0.5">Tarjeta Física:</span>
-                                            <div>{{ b.tarjeta_fisica.numero || '-' }}</div>
-                                            <div class="text-[10px] text-gray-500">
-                                                Vig: {{ b.tarjeta_fisica.vigencia || '-' }} | CVV: {{ b.tarjeta_fisica.cvv || '-' }} | NIP: {{ b.tarjeta_fisica.nip || '-' }}
-                                            </div>
-                                        </div>
-                                        <div v-if="b.tarjeta_digital" class="bg-white p-2 rounded border border-gray-200 font-mono">
-                                            <span class="font-sans font-semibold text-gray-500 block mb-0.5">Tarjeta Digital:</span>
-                                            <div>{{ b.tarjeta_digital.numero || '-' }}</div>
-                                            <div class="text-[10px] text-gray-500">
-                                                Vig: {{ b.tarjeta_digital.vigencia || '-' }} | CVV: {{ b.tarjeta_digital.cvv || '-' }} | NIP: {{ b.tarjeta_digital.nip || '-' }}
-                                            </div>
-                                        </div>
-                                        <div v-if="b.banca_linea && Object.keys(b.banca_linea).length > 0" class="bg-white p-2 rounded border border-gray-200">
-                                            <span class="font-semibold text-gray-500 block mb-0.5">Banca en Línea:</span>
-                                            <div v-for="(val, key) in b.banca_linea" :key="key" class="flex justify-between gap-2 text-[10px]">
-                                                <span class="text-gray-400 capitalize">{{ String(key).replace(/_/g, ' ') }}:</span>
-                                                <span class="font-mono text-gray-800">{{ val }}</span>
-                                            </div>
-                                        </div>
-                                        <div v-if="b.observaciones" class="text-gray-500 italic">{{ b.observaciones }}</div>
-                                    </div>
-                                </details>
-
-                                <!-- Verificación de Acceso Banca (Imagen -> Lista para depositar) -->
-                                <div class="pt-2 border-t border-gray-200/70 space-y-2">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[11px] font-bold text-gray-700 flex items-center gap-1.5">
-                                            <svg
-                                                class="w-3.5 h-3.5"
-                                                :class="b.verificacion_banca?.path ? 'text-emerald-600' : 'text-gray-400'"
-                                                fill="none"
-                                                viewBox="0 0 24 24"
-                                                stroke="currentColor"
-                                                stroke-width="2.2"
-                                            >
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                            </svg>
-                                            Verificación de acceso banca
-                                        </span>
-                                        <label
-                                            v-if="$page.props.auth.permissions?.includes('clients.edit')"
-                                            class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 cursor-pointer transition-colors"
-                                            :class="uploadingVerifBankIdx === idx ? 'opacity-60 pointer-events-none' : ''"
-                                        >
-                                            <input
-                                                type="file"
-                                                class="hidden"
-                                                accept="image/jpeg,image/png,image/webp,image/*"
-                                                :disabled="uploadingVerifBankIdx === idx"
-                                                @change="handleBankVerificationUpload($event, idx)"
-                                            />
-                                            <span>{{ uploadingVerifBankIdx === idx ? 'Subiendo...' : (b.verificacion_banca?.path ? 'Cambiar imagen' : '+ Subir imagen') }}</span>
-                                        </label>
-                                    </div>
-
-                                    <div
-                                        v-if="b.verificacion_banca?.path"
-                                        class="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white p-2"
-                                    >
-                                        <div class="flex items-center gap-2.5 min-w-0">
-                                            <button
-                                                type="button"
-                                                @click="verifImageViewer = { url: '/storage/' + b.verificacion_banca.path, banco: b.banco, producto: b.producto, uploaded_at: b.verificacion_banca.uploaded_at, verified_by: b.verificacion_banca.verified_by }"
-                                                class="h-10 w-10 rounded-md overflow-hidden border border-emerald-200 shrink-0 bg-gray-100 hover:opacity-85 transition-opacity"
-                                                title="Ver imagen de verificación"
-                                            >
-                                                <img :src="'/storage/' + b.verificacion_banca.path" class="h-full w-full object-cover" alt="Verificación banca" />
-                                            </button>
-                                            <div class="min-w-0">
-                                                <p class="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
-                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                                                    </svg>
-                                                    Lista para depositar
-                                                </p>
-                                                <p class="text-[10px] text-gray-400 truncate">
-                                                    {{ b.verificacion_banca.uploaded_at || '' }}
-                                                    <span v-if="b.verificacion_banca.verified_by"> · {{ b.verificacion_banca.verified_by }}</span>
-                                                </p>
-                                            </div>
-                                        </div>
-                                        <div class="flex items-center gap-1 shrink-0">
-                                            <button
-                                                type="button"
-                                                @click="verifImageViewer = { url: '/storage/' + b.verificacion_banca.path, banco: b.banco, producto: b.producto, uploaded_at: b.verificacion_banca.uploaded_at, verified_by: b.verificacion_banca.verified_by }"
-                                                class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[11px] font-semibold hover:bg-emerald-100"
-                                            >
-                                                Ver
-                                            </button>
-                                            <button
-                                                v-if="$page.props.auth.permissions?.includes('clients.edit')"
-                                                type="button"
-                                                @click="handleDeleteBankVerification(idx)"
-                                                class="px-1.5 py-0.5 rounded text-rose-500 text-[11px] hover:bg-rose-50"
-                                                title="Quitar verificación"
-                                            >
-                                                ×
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <p v-else class="text-[11px] text-gray-400 italic">
-                                        Pendiente: sube la captura de acceso a la banca para marcarla lista para depositar.
-                                    </p>
-                                </div>
-
-                                <!-- Contratos del Banco (PDF / Word pesados) -->
-                                <div class="pt-2 border-t border-gray-200/70 space-y-2">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[11px] font-bold text-gray-700 flex items-center gap-1">
-                                            Contratos (PDF / Word)
-                                            <span v-if="b.contratos?.length" class="px-1.5 py-0.2 rounded-full text-[10px] bg-[#ECF3FF] text-[#465FFF]">
-                                                {{ b.contratos.length }}
-                                            </span>
-                                        </span>
-                                        <label
-                                            class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-white border border-[#465FFF]/30 text-[#465FFF] hover:bg-[#ECF3FF] cursor-pointer transition-colors"
-                                            :class="uploadingBankIdx === idx ? 'opacity-60 pointer-events-none' : ''"
-                                        >
-                                            <input
-                                                type="file"
-                                                class="hidden"
-                                                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                                                multiple
-                                                :disabled="uploadingBankIdx === idx"
-                                                @change="handleBankContractUpload($event, idx)"
-                                            />
-                                            <span>{{ uploadingBankIdx === idx ? `Subiendo ${bankUploadProgress}%` : '+ Subir Contrato' }}</span>
-                                        </label>
-                                    </div>
-
-                                    <div v-if="uploadingBankIdx === idx" class="w-full h-1.5 rounded-full bg-gray-200 overflow-hidden">
-                                        <div class="h-full bg-[#465FFF] transition-all duration-200" :style="{ width: `${bankUploadProgress}%` }"></div>
-                                    </div>
-
-                                    <div v-if="b.contratos && b.contratos.length > 0" class="space-y-1.5">
-                                        <div
-                                            v-for="(contrato, cIdx) in b.contratos"
-                                            :key="contrato.path || cIdx"
-                                            class="flex items-center justify-between gap-1.5 bg-white rounded-lg border border-gray-200 px-2.5 py-1.5 text-[11px]"
-                                        >
-                                            <div class="flex items-center gap-1.5 min-w-0">
-                                                <span
-                                                    class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0"
-                                                    :class="(contrato.ext || '').toLowerCase() === 'pdf' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'"
-                                                >
-                                                    {{ contrato.ext || 'DOC' }}
-                                                </span>
-                                                <span class="truncate text-gray-800 font-medium" :title="contrato.name">{{ contrato.name }}</span>
-                                                <span v-if="contrato.size" class="text-[10px] text-gray-400 shrink-0">({{ formatDocSize(contrato.size) }})</span>
-                                            </div>
-                                            <div class="flex items-center gap-1 shrink-0">
-                                                <button
-                                                    type="button"
-                                                    @click="openBankContractViewer(idx, cIdx, contrato)"
-                                                    class="px-2 py-0.5 rounded bg-[#ECF3FF] text-[#465FFF] font-semibold hover:bg-[#DDE9FF]"
-                                                >
-                                                    Ver
-                                                </button>
-                                                <a
-                                                    :href="getBankContractUrl(idx, cIdx, true)"
-                                                    class="px-1.5 py-0.5 rounded border border-gray-200 text-gray-600 hover:bg-gray-50"
-                                                    title="Descargar contrato"
-                                                >
-                                                    Desc.
-                                                </a>
-                                                <button
-                                                    type="button"
-                                                    @click="handleDeleteBankContract(idx, cIdx, contrato)"
-                                                    class="px-1.5 py-0.5 rounded text-rose-500 hover:bg-rose-50"
-                                                    title="Eliminar contrato"
-                                                >
-                                                    ×
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <p v-else class="text-[11px] text-gray-400 italic">Sin contratos cargados.</p>
-                                </div>
-                            </div>
+                                {{ tab.l }}
+                            </button>
                         </div>
-                        <p v-if="bankContractError" class="mt-3 text-xs text-rose-600 font-medium">{{ bankContractError }}</p>
-                        <p v-if="bankVerifError" class="mt-2 text-xs text-rose-600 font-medium">{{ bankVerifError }}</p>
-                        <p v-else-if="!client.bancos || client.bancos.length === 0" class="text-xs text-gray-400 italic">No hay cuentas bancarias registradas.</p>
+                        <button
+                            type="button"
+                            @click="showCalendar = true"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        >
+                            Filtrar por Fecha
+                        </button>
                     </div>
                 </div>
 
-            </div>
+                <!-- Resumen IA opcional -->
+                <div v-if="client.ai_summary" class="px-5 sm:px-6 py-4 border-b border-gray-100 bg-gray-50/70">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-[#465FFF]">Resumen con IA</span>
+                        <button type="button" @click="refreshSummary" :disabled="processingSummary" class="text-xs text-gray-500 hover:text-[#465FFF] disabled:opacity-50">
+                            {{ processingSummary ? 'Actualizando...' : 'Actualizar' }}
+                        </button>
+                    </div>
+                    <p class="text-xs text-gray-600 leading-relaxed whitespace-pre-line">{{ client.ai_summary }}</p>
+                </div>
 
-            <!-- Bloque Inferior Ancho Completo: Bitácora de Actividad -->
-            <div 
-                class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs flex-col"
-                :class="activeMobileTab === 'bitacora' ? 'flex' : 'hidden lg:flex'"
-            >
-                    <!-- Encabezado Bitácora -->
-                    <div class="p-3.5 sm:p-5 border-b border-gray-100 flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
-                                <svg class="w-5 h-5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-                                </svg>
-                                Bitácora de Actividad
-                            </h3>
-                            <span v-if="selectedDate" class="inline-flex items-center gap-1 rounded-full bg-[#ECF3FF] px-2.5 py-0.5 text-xs font-semibold text-[#465FFF]">
-                                {{ formatJustDate(selectedDate) }}
-                                <button @click="selectedDate = null" class="hover:text-red-600 font-bold ml-1">✕</button>
-                            </span>
-                        </div>
+                <!-- Formulario rápido para publicar nota -->
+                <div class="p-5 sm:p-6 border-b border-gray-100 bg-gray-50/40">
+                    <div v-if="form.file" class="flex items-center justify-between bg-[#ECF3FF] px-3 py-1.5 rounded-lg mb-2 text-xs text-[#465FFF]">
+                        <span class="truncate">{{ form.file.name }}</span>
+                        <button type="button" @click="removeFile" class="text-gray-500 hover:text-rose-600 font-bold ml-2">×</button>
+                    </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
-                            <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-[11px] font-semibold">
-                                <button
-                                    v-for="tab in [{k:'todo',l:'Todo'},{k:'movimientos',l:'Movimientos'},{k:'notas',l:'Notas'}]"
-                                    :key="tab.k"
-                                    type="button"
-                                    @click="bitacoraFilter = tab.k"
-                                    class="px-2.5 py-1 rounded-md transition-colors"
-                                    :class="bitacoraFilter === tab.k ? 'bg-white text-[#465FFF] shadow-xs' : 'text-gray-600 hover:text-gray-900'"
-                                >
-                                    {{ tab.l }}
-                                </button>
-                            </div>
-                            <button @click="showCalendar = true" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
-                                <svg class="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                                Filtrar por Fecha
+                    <form @submit.prevent="submitComment" class="space-y-2.5">
+                        <input type="file" ref="fileInput" @change="handleFileChange" class="hidden" accept="image/*,.pdf,.doc,.docx">
+                        <textarea
+                            v-model="form.content"
+                            rows="2"
+                            placeholder="Escribe una nota, seguimiento o llamada con el afiliado..."
+                            class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10 resize-none"
+                            required
+                        ></textarea>
+                        <div class="flex items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                @click="triggerFileInput"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50"
+                            >
+                                Adjuntar archivo
+                            </button>
+                            <button
+                                type="submit"
+                                :disabled="!form.content && !form.file"
+                                class="inline-flex items-center px-4 py-1.5 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5] disabled:opacity-50"
+                            >
+                                Publicar Nota
                             </button>
                         </div>
+                    </form>
+                </div>
+
+                <!-- Línea de tiempo limpia -->
+                <div class="divide-y divide-gray-100 max-h-[600px] overflow-y-auto">
+                    <div v-if="filteredTimeline.length === 0" class="py-12 text-center text-sm text-gray-400">
+                        No hay actividad registrada para este filtro.
                     </div>
 
-                    <!-- Resumen IA opcional -->
-                    <div v-if="client.ai_summary" class="p-3.5 sm:p-5 border-b border-gray-100 bg-[#F9FAFB]">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-[#465FFF] flex items-center gap-1.5">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                                Resumen con IA
-                            </span>
-                            <button @click="refreshSummary" :disabled="processingSummary" class="text-xs text-gray-400 hover:text-[#465FFF] disabled:opacity-50">
-                                <span v-if="processingSummary">Actualizando...</span>
-                                <span v-else>Actualizar</span>
-                            </button>
-                        </div>
-                        <p class="text-xs text-gray-600 leading-relaxed whitespace-pre-line">{{ client.ai_summary }}</p>
-                    </div>
-
-                    <!-- Lista Combinada: Movimientos Automáticos + Comentarios -->
-                    <div class="flex-1 p-3.5 sm:p-5 space-y-3.5 overflow-y-auto max-h-[55vh] sm:max-h-[520px] lg:max-h-[600px] no-scrollbar">
-                        <div v-if="filteredTimeline.length === 0" class="py-12 text-center">
-                            <svg class="w-12 h-12 text-gray-300 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                            </svg>
-                            <p class="text-sm font-medium text-gray-500">No hay actividad registrada.</p>
-                        </div>
-
-                        <template v-for="entry in filteredTimeline" :key="entry.kind + '-' + entry.data.id">
-                            <!-- Movimiento automático del sistema -->
-                            <div v-if="entry.kind === 'log'" class="flex gap-2.5 sm:gap-3">
-                                <div class="size-8 sm:size-9 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center text-[11px] font-bold text-[#465FFF] shrink-0 overflow-hidden mt-0.5">
-                                    <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
-                                    <span v-else>{{ getInitials(entry.data.user_name) }}</span>
-                                </div>
-                                <div class="flex-1 min-w-0 rounded-xl bg-blue-50/40 px-3.5 py-2.5 border border-blue-100 space-y-1">
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <div class="flex items-center gap-1.5 min-w-0">
-                                            <span class="text-xs font-bold text-gray-900 truncate">{{ entry.data.user_name }}</span>
-                                            <span class="px-1.5 py-0.2 rounded bg-white border border-blue-200 text-[10px] font-semibold text-[#465FFF]">
-                                                {{ entry.data.module }}
-                                            </span>
-                                            <span class="px-1.5 py-0.2 rounded bg-gray-100 text-[10px] font-semibold uppercase text-gray-600">
-                                                {{ entry.data.action }}
-                                            </span>
-                                        </div>
-                                        <span class="text-[11px] text-gray-400 font-medium shrink-0">{{ formatDate(entry.data.created_at) }}</span>
-                                    </div>
-                                    <p class="text-xs text-gray-800 leading-snug">{{ entry.data.description }}</p>
-                                </div>
+                    <template v-for="entry in filteredTimeline" :key="entry.kind + '-' + entry.data.id">
+                        <!-- Movimiento automático -->
+                        <div v-if="entry.kind === 'log'" class="px-5 sm:px-6 py-3.5 flex items-start gap-3">
+                            <div class="size-8 rounded-full bg-[#ECF3FF] text-[#465FFF] flex items-center justify-center text-[11px] font-bold shrink-0 overflow-hidden">
+                                <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
+                                <span v-else>{{ getInitials(entry.data.user_name) }}</span>
                             </div>
-
-                            <!-- Nota manual -->
-                            <div v-else class="flex gap-2.5 sm:gap-3">
-                                <div class="size-8 sm:size-9 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-xs font-semibold text-gray-700 shrink-0 overflow-hidden mt-0.5">
-                                    <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
-                                    <span v-else>{{ getInitials(entry.data.user?.name) }}</span>
-                                </div>
-                                <div class="flex-1 min-w-0 rounded-2xl bg-gray-50/80 p-3 sm:p-4 border border-gray-200/80 space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-xs sm:text-sm font-bold text-gray-900 truncate">{{ entry.data.user?.name }}</span>
-                                        <span class="text-[11px] text-gray-400 font-medium shrink-0">{{ formatDate(entry.data.created_at) }}</span>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="text-xs font-semibold text-gray-900 truncate">{{ entry.data.user_name }}</span>
+                                        <span class="px-2 py-0.5 rounded bg-gray-100 text-[10px] font-medium text-gray-600">{{ entry.data.module }}</span>
                                     </div>
-                                    <div class="text-xs sm:text-sm text-gray-800 leading-relaxed whitespace-pre-wrap break-words" v-html="renderCommentText(entry.data.content)"></div>
-                                    <div v-if="entry.data.file_path" class="mt-2.5 pt-1">
-                                        <img v-if="isImage(entry.data.file_path)" :src="getFileUrl(entry.data.file_path)" class="max-w-full sm:max-w-xs rounded-xl border border-gray-200 shadow-theme-xs cursor-pointer hover:opacity-95" onclick="window.open(this.src)" />
-                                        <a v-else :href="getFileUrl(entry.data.file_path)" target="_blank" class="inline-flex items-center gap-2 rounded-lg bg-white border border-gray-200 px-3 py-1.5 text-xs font-medium text-[#465FFF] shadow-theme-xs hover:bg-gray-50">
-                                            <svg class="size-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" /></svg>
-                                            Descargar archivo adjunto
-                                        </a>
-                                    </div>
+                                    <span class="text-[11px] text-gray-400 shrink-0">{{ formatDate(entry.data.created_at) }}</span>
                                 </div>
+                                <p class="text-xs text-gray-600 mt-1">{{ entry.data.description }}</p>
                             </div>
-                        </template>
-                    </div>
-
-                    <!-- Input / Formulario de Envío Ergonómico -->
-                    <div class="p-3 sm:p-4 border-t border-gray-100 bg-gray-50/40 rounded-b-2xl">
-                        <div v-if="form.file" class="flex items-center justify-between bg-[#ECF3FF] px-3 py-1.5 rounded-lg mb-2 text-xs text-[#465FFF]">
-                            <div class="flex items-center gap-1.5 truncate">
-                                <svg class="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-                                </svg>
-                                <span class="truncate">{{ form.file.name }}</span>
-                            </div>
-                            <button type="button" @click="removeFile" class="text-gray-400 hover:text-red-500 font-bold ml-2">✕</button>
                         </div>
 
-                        <form @submit.prevent="submitComment" class="space-y-2.5">
-                            <input type="file" ref="fileInput" @change="handleFileChange" class="hidden" accept="image/*,.pdf,.doc,.docx">
-                            
-                            <textarea 
-                                v-model="form.content" 
-                                rows="2" 
-                                placeholder="Escribe un comentario, nota o llamada con el cliente..." 
-                                class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm text-gray-800 placeholder:text-gray-400 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10 resize-none transition-all"
-                                required
-                            ></textarea>
-
-                            <div class="flex items-center justify-between gap-2">
-                                <button 
-                                    type="button" 
-                                    @click="triggerFileInput" 
-                                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50 shadow-theme-xs transition-colors" 
-                                    title="Adjuntar archivo o imagen"
-                                >
-                                    <svg class="size-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-                                    </svg>
-                                    <span>Adjuntar</span>
-                                </button>
-
-                                <button 
-                                    type="submit" 
-                                    :disabled="!form.content && !form.file" 
-                                    class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#465FFF] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50 transition-colors"
-                                >
-                                    <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                                    </svg>
-                                    <span>Publicar Nota</span>
-                                </button>
+                        <!-- Nota manual -->
+                        <div v-else class="px-5 sm:px-6 py-4 flex items-start gap-3">
+                            <div class="size-8 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center text-[11px] font-bold shrink-0 overflow-hidden">
+                                <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
+                                <span v-else>{{ getInitials(entry.data.user?.name) }}</span>
                             </div>
-                        </form>
-                    </div>
+                            <div class="flex-1 min-w-0 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs sm:text-sm font-semibold text-gray-900 truncate">{{ entry.data.user?.name }}</span>
+                                    <span class="text-[11px] text-gray-400 shrink-0">{{ formatDate(entry.data.created_at) }}</span>
+                                </div>
+                                <div class="text-xs sm:text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words" v-html="renderCommentText(entry.data.content)"></div>
+                                <div v-if="entry.data.file_path" class="pt-1">
+                                    <img v-if="isImage(entry.data.file_path)" :src="getFileUrl(entry.data.file_path)" class="max-w-full sm:max-w-xs rounded-xl border border-gray-200 cursor-pointer hover:opacity-95" onclick="window.open(this.src)" />
+                                    <a v-else :href="getFileUrl(entry.data.file_path)" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#465FFF] hover:bg-gray-50">
+                                        Descargar archivo adjunto
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
                 </div>
             </div>
+        </div>
 
-        <!-- Modal Calendario -->
+        <!-- MODALES -->
         <Teleport to="body">
-            <div v-if="showCalendar" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm">
+            <!-- Calendario -->
+            <div v-if="showCalendar" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm" @click.self="showCalendar = false">
                 <div class="bg-white rounded-2xl shadow-theme-lg border border-gray-200 max-w-sm w-full p-6">
                     <div class="flex justify-between items-center mb-4">
                         <span class="text-xs font-semibold text-gray-500 uppercase">{{ monthNames[month] }} {{ year }}</span>
                         <div class="flex items-center gap-1">
-                            <button @click="prevMonth" class="p-1 text-gray-500 hover:text-gray-800 rounded">‹</button>
-                            <button @click="nextMonth" class="p-1 text-gray-500 hover:text-gray-800 rounded">›</button>
+                            <button type="button" @click="prevMonth" class="p-1 text-gray-500 hover:text-gray-800 rounded">‹</button>
+                            <button type="button" @click="nextMonth" class="p-1 text-gray-500 hover:text-gray-800 rounded">›</button>
                         </div>
                     </div>
                     <div class="grid grid-cols-7 gap-1 text-center text-xs">
                         <span v-for="d in ['D','L','M','M','J','V','S']" :key="d" class="font-semibold text-gray-400 py-1">{{ d }}</span>
                         <div v-for="(date, i) in calendarDays" :key="i" class="p-1">
-                            <button v-if="date" @click="selectDay(date)" class="w-8 h-8 rounded-lg flex items-center justify-center text-xs transition-colors"
+                            <button
+                                v-if="date"
+                                type="button"
+                                @click="selectDay(date)"
+                                class="w-8 h-8 rounded-lg flex items-center justify-center text-xs transition-colors"
                                 :class="[
                                     selectedDate && date.getTime() === selectedDate.getTime() ? 'bg-[#465FFF] text-white font-bold' : 'hover:bg-gray-100 text-gray-700',
                                     hasNotes(date) && (!selectedDate || date.getTime() !== selectedDate.getTime()) ? 'border border-[#465FFF] text-[#465FFF] font-semibold' : ''
-                                ]">
+                                ]"
+                            >
                                 {{ date.getDate() }}
                             </button>
                         </div>
                     </div>
                     <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end">
-                        <button @click="showCalendar = false" class="text-xs font-semibold text-gray-600 hover:text-gray-800">
-                            Cerrar
-                        </button>
+                        <button type="button" @click="showCalendar = false" class="text-xs font-semibold text-gray-600 hover:text-gray-800">Cerrar</button>
                     </div>
                 </div>
             </div>
 
-            <!-- Visor Modal de Imagen de Verificación de Acceso Banca -->
-            <div
-                v-if="verifImageViewer"
-                class="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-gray-900/75 backdrop-blur-xs"
-                @click.self="verifImageViewer = null"
-            >
+            <!-- Visor Imagen Verificación Banca -->
+            <div v-if="verifImageViewer" class="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-gray-900/75 backdrop-blur-xs" @click.self="verifImageViewer = null">
                 <div class="w-full max-w-2xl rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-                    <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between gap-3 bg-emerald-50/70">
+                    <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between gap-3 bg-gray-50">
                         <div class="min-w-0">
-                            <p class="text-xs font-bold text-emerald-700 flex items-center gap-1">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                                </svg>
-                                Verificación de acceso banca · Lista para depositar
-                            </p>
+                            <p class="text-xs font-semibold text-emerald-700">Verificación de acceso banca · Lista para depositar</p>
                             <h3 class="text-sm font-bold text-gray-900 truncate">
                                 {{ verifImageViewer.banco }} <span v-if="verifImageViewer.producto">— {{ verifImageViewer.producto }}</span>
                             </h3>
                         </div>
-                        <button
-                            type="button"
-                            @click="verifImageViewer = null"
-                            class="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 hover:bg-gray-100"
-                        >
+                        <button type="button" @click="verifImageViewer = null" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-100">
                             Cerrar
                         </button>
                     </div>
                     <div class="flex-1 overflow-auto bg-gray-950/5 p-4 flex items-center justify-center">
                         <img :src="verifImageViewer.url" class="max-h-[70vh] w-auto rounded-lg shadow-sm border border-gray-200" alt="Verificación de acceso banca" />
                     </div>
-                    <div v-if="verifImageViewer.uploaded_at || verifImageViewer.verified_by" class="px-4 py-2.5 border-t border-gray-100 text-xs text-gray-500 flex justify-between">
+                    <div v-if="verifImageViewer.uploaded_at || verifImageViewer.verified_by" class="px-5 py-2.5 border-t border-gray-100 text-xs text-gray-500 flex justify-between">
                         <span>Verificado: {{ verifImageViewer.uploaded_at || '-' }}</span>
                         <span v-if="verifImageViewer.verified_by">Por: {{ verifImageViewer.verified_by }}</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Visor Modal de Contratos PDF / Word -->
-            <div
-                v-if="contractViewer"
-                class="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-gray-900/70 backdrop-blur-xs"
-                @click.self="contractViewer = null"
-            >
+            <!-- Visor Contratos PDF / Word -->
+            <div v-if="contractViewer" class="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-gray-900/70 backdrop-blur-xs" @click.self="contractViewer = null">
                 <div class="w-full max-w-5xl h-[90vh] rounded-2xl bg-white border border-gray-200 shadow-2xl flex flex-col overflow-hidden">
                     <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between gap-3 bg-gray-50">
                         <div class="flex items-center gap-2 min-w-0">
-                            <span
-                                class="px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0"
-                                :class="contractViewer.ext === 'pdf' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'"
-                            >
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0" :class="contractViewer.ext === 'pdf' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'">
                                 {{ contractViewer.ext || 'DOC' }}
                             </span>
                             <h3 class="text-sm font-bold text-gray-900 truncate">{{ contractViewer.name }}</h3>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
-                            <a
-                                :href="contractViewer.viewUrl"
-                                target="_blank"
-                                class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-100"
-                            >
-                                Abrir en pestaña
-                            </a>
-                            <a
-                                :href="contractViewer.downloadUrl"
-                                class="px-3 py-1.5 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]"
-                            >
-                                Descargar
-                            </a>
-                            <button
-                                type="button"
-                                @click="contractViewer = null"
-                                class="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 hover:bg-gray-100"
-                            >
-                                Cerrar
-                            </button>
+                            <a :href="contractViewer.viewUrl" target="_blank" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-100">Abrir en pestaña</a>
+                            <a :href="contractViewer.downloadUrl" class="px-3 py-1.5 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]">Descargar</a>
+                            <button type="button" @click="contractViewer = null" class="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 hover:bg-gray-100">Cerrar</button>
                         </div>
                     </div>
                     <div class="flex-1 bg-gray-100">
