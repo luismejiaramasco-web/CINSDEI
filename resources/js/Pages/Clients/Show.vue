@@ -285,10 +285,14 @@ const downloadZipUrl = computed(() => {
     return `${route('clients.documents.zip', props.client.id)}?${params.toString()}`;
 });
 
-const handleDocUpload = (event, docTypeKey, docTitle) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+const countDocsInMonth = (m) => (props.client.documents || []).filter((d) =>
+    Number(d.year) === Number(selectedDocYear.value) && Number(d.month) === Number(m)
+).length;
 
+const dragOverDocKey = ref(null);
+
+const uploadDocFile = (file, docTypeKey, docTitle, inputEl = null) => {
+    if (!file) return;
     uploadingDocType.value = docTypeKey;
     const formData = new FormData();
     formData.append('document_type', docTypeKey);
@@ -302,9 +306,53 @@ const handleDocUpload = (event, docTypeKey, docTitle) => {
         forceFormData: true,
         onFinish: () => {
             uploadingDocType.value = null;
-            if (event.target) event.target.value = '';
+            dragOverDocKey.value = null;
+            if (inputEl) inputEl.value = '';
         },
     });
+};
+
+const handleDocUpload = (event, docTypeKey, docTitle) => {
+    uploadDocFile(event.target.files?.[0], docTypeKey, docTitle, event.target);
+};
+
+const handleDocDrop = (event, docTypeKey, docTitle) => {
+    dragOverDocKey.value = null;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) uploadDocFile(file, docTypeKey, docTitle);
+};
+
+const docExtStyle = (doc) => {
+    const ext = String(doc?.file_extension || doc?.file_name?.split('.').pop() || '').toLowerCase();
+    if (ext === 'pdf') return { label: 'PDF', cls: 'bg-rose-50 text-rose-600 border-rose-100' };
+    if (['doc', 'docx'].includes(ext)) return { label: ext.toUpperCase(), cls: 'bg-blue-50 text-blue-600 border-blue-100' };
+    if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) return { label: 'IMG', cls: 'bg-indigo-50 text-indigo-600 border-indigo-100' };
+    return { label: (ext || 'DOC').toUpperCase().slice(0, 4), cls: 'bg-gray-100 text-gray-600 border-gray-200' };
+};
+
+const openDocPreview = (doc, label) => {
+    const url = `/storage/${doc.file_path}`;
+    const ext = String(doc.file_extension || doc.file_name?.split('.').pop() || '').toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
+        verifImageViewer.value = {
+            url,
+            banco: label || doc.title || 'Documento',
+            producto: doc.file_name,
+            uploaded_at: doc.created_at ? formatDate(doc.created_at) : null,
+            verified_by: doc.user?.name || null,
+        };
+        return;
+    }
+    if (ext === 'pdf') {
+        contractViewer.value = {
+            name: `${label} — ${doc.file_name}`,
+            ext: 'pdf',
+            viewUrl: url,
+            downloadUrl: url,
+        };
+        return;
+    }
+    window.open(url, '_blank', 'noopener');
 };
 
 const handleDeleteDoc = (doc) => {
@@ -775,22 +823,50 @@ const bankBrand = (rawName) => {
             </div>
 
             <!-- =================================================================== -->
-            <!-- PESTAÑA 1: EXPEDIENTE DIGITAL                                       -->
+            <!-- PESTAÑA 1: EXPEDIENTE DIGITAL (GESTOR DE CARPETAS TAILADMIN)        -->
             <!-- =================================================================== -->
             <div v-if="activeTab === 'expediente'" class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
-                <!-- Barra de periodo y ZIP -->
+                <!-- Barra superior de carpeta, progreso y acciones -->
                 <div class="p-5 sm:p-6 border-b border-gray-100 space-y-4">
-                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                        <div>
-                            <h2 class="text-base font-semibold text-gray-900">
-                                Expediente de {{ monthNames[selectedDocMonth - 1] }} {{ selectedDocYear }}
-                            </h2>
-                            <p class="text-xs text-gray-500 mt-0.5">
-                                Sube, consulta o descarga en ZIP los documentos mensuales del afiliado.
-                            </p>
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                        <div class="flex items-start gap-3.5 min-w-0">
+                            <div
+                                class="size-11 rounded-xl border flex items-center justify-center shrink-0"
+                                :class="isExpedienteCompleto
+                                    ? 'bg-emerald-50 text-emerald-600 border-emerald-200/70'
+                                    : 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/15'"
+                            >
+                                <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                </svg>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2 class="text-base font-semibold text-gray-900">
+                                        {{ monthNames[selectedDocMonth - 1] }} {{ selectedDocYear }}
+                                    </h2>
+                                    <span
+                                        class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                                        :class="isExpedienteCompleto ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
+                                    >
+                                        {{ docsForSelectedPeriod.length }} de {{ catalogDocumentTypes.length }} documentos
+                                        <template v-if="isExpedienteCompleto"> · Completo</template>
+                                    </span>
+                                </div>
+                                <div class="mt-2 flex items-center gap-3 max-w-md">
+                                    <div class="h-1.5 flex-1 rounded-full bg-gray-100 overflow-hidden">
+                                        <div
+                                            class="h-full rounded-full transition-all duration-300"
+                                            :class="isExpedienteCompleto ? 'bg-emerald-500' : 'bg-[#465FFF]'"
+                                            :style="{ width: `${expedientePct}%` }"
+                                        ></div>
+                                    </div>
+                                    <span class="text-[11px] font-mono font-semibold text-gray-500 shrink-0">{{ expedientePct }}%</span>
+                                </div>
+                            </div>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <select
                                 v-model="selectedDocYear"
                                 class="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 focus:border-[#465FFF] focus:ring-2 focus:ring-[#465FFF]/10"
@@ -798,10 +874,23 @@ const bankBrand = (rawName) => {
                                 <option v-for="y in availableDocYears" :key="y" :value="y">{{ y }}</option>
                             </select>
 
+                            <label
+                                v-if="docsForSelectedPeriod.length > 0"
+                                class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 bg-gray-50 text-xs font-medium text-gray-700 cursor-pointer select-none hover:bg-gray-100"
+                            >
+                                <input
+                                    type="checkbox"
+                                    :checked="isAllDocsSelected"
+                                    @change="toggleSelectAllDocs"
+                                    class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]/20 size-3.5 cursor-pointer"
+                                />
+                                <span>Seleccionar todos</span>
+                            </label>
+
                             <a
                                 v-if="docsForSelectedPeriod.length > 0"
                                 :href="downloadZipUrl"
-                                class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] transition-colors"
+                                class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] shadow-theme-xs transition-colors"
                                 :title="`${client.rfc}_Expediente_${selectedDocYear}_${String(selectedDocMonth).padStart(2, '0')}.zip`"
                             >
                                 <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -820,16 +909,20 @@ const bankBrand = (rawName) => {
                                 :key="idx"
                                 type="button"
                                 @click="selectedDocMonth = idx + 1"
-                                class="py-1.5 text-xs font-semibold rounded-lg text-center transition-all relative"
+                                class="py-1.5 px-1 text-xs font-semibold rounded-lg text-center transition-all flex flex-col items-center justify-center leading-tight"
                                 :class="selectedDocMonth === (idx + 1)
                                     ? 'bg-white text-[#465FFF] shadow-theme-xs'
                                     : 'text-gray-600 hover:text-gray-900'"
                             >
-                                {{ mName }}
+                                <span>{{ mName }}</span>
                                 <span
-                                    v-if="hasDocsInMonth(idx + 1) && selectedDocMonth !== (idx + 1)"
-                                    class="absolute top-1 right-1 size-1.5 rounded-full bg-emerald-500"
-                                ></span>
+                                    v-if="countDocsInMonth(idx + 1) > 0"
+                                    class="text-[9px] font-mono mt-0.5"
+                                    :class="countDocsInMonth(idx + 1) >= catalogDocumentTypes.length ? 'text-emerald-600 font-bold' : 'text-gray-400'"
+                                >
+                                    {{ countDocsInMonth(idx + 1) }}/{{ catalogDocumentTypes.length }}
+                                </span>
+                                <span v-else class="text-[9px] text-transparent mt-0.5">0</span>
                             </button>
                         </div>
 
@@ -852,90 +945,114 @@ const bankBrand = (rawName) => {
                     </div>
                 </div>
 
-                <!-- Tabla limpia TailAdmin de los documentos -->
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-100 text-sm">
-                        <thead class="bg-gray-50/75 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                            <tr>
-                                <th class="w-10 px-4 py-3 text-center">
-                                    <input
-                                        v-if="docsForSelectedPeriod.length > 0"
-                                        type="checkbox"
-                                        :checked="isAllDocsSelected"
-                                        @change="toggleSelectAllDocs"
-                                        class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]/20 size-4 cursor-pointer"
-                                        title="Seleccionar todos para ZIP"
-                                    />
-                                </th>
-                                <th class="px-4 py-3 text-left">Documento</th>
-                                <th class="px-4 py-3 text-left">Estado</th>
-                                <th class="px-4 py-3 text-left">Archivo</th>
-                                <th class="px-5 py-3 text-right">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100 bg-white">
-                            <tr v-if="filteredDocumentTypes.length === 0">
-                                <td colspan="5" class="px-5 py-8 text-center text-xs text-gray-400">
-                                    {{ docStatusFilter === 'pendientes' ? 'Todos los documentos del mes están completos.' : 'No hay documentos en este filtro.' }}
-                                </td>
-                            </tr>
-                            <tr
-                                v-for="item in filteredDocumentTypes"
-                                :key="item.key"
-                                class="hover:bg-gray-50/60 transition-colors"
-                            >
-                                <td class="px-4 py-3.5 text-center">
+                <!-- Grid 3x3 de Tarjetas de Documentos con Drag & Drop y Vista Previa -->
+                <div class="p-5 sm:p-6 bg-gray-50/40">
+                    <div v-if="filteredDocumentTypes.length === 0" class="py-12 text-center text-sm text-gray-400">
+                        {{ docStatusFilter === 'pendientes' ? 'Todos los documentos de este mes están completos.' : 'No hay documentos en este filtro.' }}
+                    </div>
+
+                    <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                        <div
+                            v-for="item in filteredDocumentTypes"
+                            :key="item.key"
+                            @dragover.prevent="dragOverDocKey = item.key"
+                            @dragleave.prevent="if (dragOverDocKey === item.key) dragOverDocKey = null"
+                            @drop.prevent="handleDocDrop($event, item.key, item.label)"
+                            class="group rounded-2xl border bg-white p-4 flex flex-col justify-between gap-3.5 transition-all"
+                            :class="[
+                                dragOverDocKey === item.key
+                                    ? 'border-[#465FFF] ring-2 ring-[#465FFF]/20 bg-[#ECF3FF]/20'
+                                    : getDocForType(item.key)
+                                        ? 'border-gray-200 hover:border-gray-300 shadow-theme-xs'
+                                        : 'border-gray-200/80 hover:border-gray-300'
+                            ]"
+                        >
+                            <!-- Cabecera de la tarjeta -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-start gap-3 min-w-0">
+                                    <div
+                                        v-if="getDocForType(item.key)"
+                                        class="size-10 rounded-xl border flex items-center justify-center font-mono font-bold text-[11px] shrink-0"
+                                        :class="docExtStyle(getDocForType(item.key)).cls"
+                                    >
+                                        {{ docExtStyle(getDocForType(item.key)).label }}
+                                    </div>
+                                    <div
+                                        v-else
+                                        class="size-10 rounded-xl border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center text-gray-400 shrink-0"
+                                    >
+                                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                        </svg>
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm font-semibold text-gray-900 leading-snug">{{ item.label }}</h3>
+                                        <p class="text-[11px] text-gray-400 mt-0.5 line-clamp-1">{{ item.desc }}</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-2 shrink-0">
                                     <input
                                         v-if="getDocForType(item.key)"
                                         type="checkbox"
                                         :checked="selectedDocIds.includes(getDocForType(item.key).id)"
                                         @change="toggleDocSelection(getDocForType(item.key).id)"
                                         class="rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]/20 size-4 cursor-pointer"
+                                        title="Incluir en ZIP"
                                     />
-                                    <span v-else class="text-gray-300">—</span>
-                                </td>
-                                <td class="px-4 py-3.5">
-                                    <span class="font-semibold text-gray-900 text-xs sm:text-sm block">{{ item.label }}</span>
-                                    <span class="text-xs text-gray-400">{{ item.desc }}</span>
-                                </td>
-                                <td class="px-4 py-3.5 whitespace-nowrap">
-                                    <span
-                                        v-if="getDocForType(item.key)"
-                                        class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
-                                    >
-                                        <span class="size-1.5 rounded-full bg-emerald-500"></span>
-                                        Cargado
-                                    </span>
                                     <span
                                         v-else
-                                        class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-500"
+                                        class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500"
                                     >
-                                        <span class="size-1.5 rounded-full bg-gray-400"></span>
                                         Pendiente
                                     </span>
-                                </td>
-                                <td class="px-4 py-3.5 text-xs text-gray-600">
-                                    <template v-if="getDocForType(item.key)">
-                                        <span class="font-mono text-gray-700 block truncate max-w-[260px]" :title="getDocForType(item.key).file_name">
-                                            {{ getDocForType(item.key).file_name }}
+                                </div>
+                            </div>
+
+                            <!-- Cuerpo: Archivo cargado -->
+                            <template v-if="getDocForType(item.key)">
+                                <div class="rounded-xl bg-gray-50/80 border border-gray-100 px-3 py-2 text-xs">
+                                    <p
+                                        class="font-mono text-gray-800 truncate text-[11px]"
+                                        :title="getDocForType(item.key).file_name"
+                                    >
+                                        {{ getDocForType(item.key).file_name }}
+                                    </p>
+                                    <div class="mt-1 flex items-center justify-between text-[11px] text-gray-400">
+                                        <span class="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                                            <span class="size-1.5 rounded-full bg-emerald-500"></span>
+                                            Cargado
                                         </span>
-                                        <span class="text-[11px] text-gray-400 uppercase">
-                                            {{ getDocForType(item.key).file_extension || 'FILE' }}
-                                            <template v-if="getDocForType(item.key).file_size"> · {{ formatDocSize(getDocForType(item.key).file_size) }}</template>
-                                        </span>
-                                    </template>
-                                    <span v-else class="text-gray-400 text-xs">Sin archivo</span>
-                                </td>
-                                <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                                    <div v-if="getDocForType(item.key)" class="inline-flex items-center gap-1.5">
+                                        <span v-if="getDocForType(item.key).file_size">{{ formatDocSize(getDocForType(item.key).file_size) }}</span>
+                                    </div>
+                                </div>
+
+                                <!-- Acciones -->
+                                <div class="flex items-center justify-between gap-2 pt-1 border-t border-gray-100">
+                                    <div class="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            @click="openDocPreview(getDocForType(item.key), item.label)"
+                                            class="px-3 py-1.5 rounded-lg bg-[#ECF3FF] text-[#465FFF] text-xs font-semibold hover:bg-[#DCE7FF] transition-colors"
+                                        >
+                                            Vista previa
+                                        </button>
                                         <a
                                             :href="'/storage/' + getDocForType(item.key).file_path"
                                             target="_blank"
-                                            class="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF] transition-colors"
+                                            class="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+                                            title="Abrir en nueva pestaña"
                                         >
-                                            Ver
+                                            Abrir
                                         </a>
-                                        <label class="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:bg-gray-50 cursor-pointer transition-colors">
+                                    </div>
+
+                                    <div class="flex items-center gap-1">
+                                        <label
+                                            class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-500 hover:text-gray-900 hover:bg-gray-100 cursor-pointer transition-colors"
+                                            title="Reemplazar archivo (también puedes arrastrar aquí)"
+                                        >
                                             <input
                                                 type="file"
                                                 class="hidden"
@@ -943,36 +1060,45 @@ const bankBrand = (rawName) => {
                                                 :disabled="uploadingDocType === item.key"
                                                 @change="handleDocUpload($event, item.key, item.label)"
                                             />
-                                            <span>{{ uploadingDocType === item.key ? 'Subiendo...' : 'Reemplazar' }}</span>
+                                            <span>{{ uploadingDocType === item.key ? 'Subiendo...' : 'Cambiar' }}</span>
                                         </label>
                                         <button
                                             type="button"
                                             @click="handleDeleteDoc(getDocForType(item.key))"
                                             class="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                            title="Eliminar archivo"
+                                            title="Eliminar documento"
                                         >
                                             <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                             </svg>
                                         </button>
                                     </div>
-                                    <label
-                                        v-else
-                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF] cursor-pointer transition-colors"
-                                    >
-                                        <input
-                                            type="file"
-                                            class="hidden"
-                                            accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp,image/jpg"
-                                            :disabled="uploadingDocType === item.key"
-                                            @change="handleDocUpload($event, item.key, item.label)"
-                                        />
-                                        <span>{{ uploadingDocType === item.key ? 'Subiendo...' : 'Subir archivo' }}</span>
-                                    </label>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                </div>
+                            </template>
+
+                            <!-- Cuerpo: Zona Drag & Drop para documento pendiente -->
+                            <template v-else>
+                                <label
+                                    class="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50/50 px-3 py-4 text-center cursor-pointer hover:border-[#465FFF] hover:bg-[#ECF3FF]/30 transition-colors"
+                                >
+                                    <input
+                                        type="file"
+                                        class="hidden"
+                                        accept=".pdf,.doc,.docx,image/png,image/jpeg,image/webp,image/jpg"
+                                        :disabled="uploadingDocType === item.key"
+                                        @change="handleDocUpload($event, item.key, item.label)"
+                                    />
+                                    <svg class="size-5 text-gray-400 group-hover:text-[#465FFF] transition-colors mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                    </svg>
+                                    <span class="text-xs font-semibold text-gray-700 group-hover:text-[#465FFF]">
+                                        {{ uploadingDocType === item.key ? 'Subiendo archivo...' : 'Subir o arrastrar archivo' }}
+                                    </span>
+                                    <span class="text-[10px] text-gray-400 mt-0.5">PDF, Word o Imagen</span>
+                                </label>
+                            </template>
+                        </div>
+                    </div>
                 </div>
             </div>
 
