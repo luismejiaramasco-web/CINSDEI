@@ -186,4 +186,62 @@ class ChecadorTest extends TestCase
             ->assertOk()
             ->assertJsonPath('employee.nombre', 'Ana Ruiz');
     }
+
+    public function test_weekly_report_calculates_gross_lunch_and_net_hours_for_all_employees_and_exports_csv(): void
+    {
+        $empA = Employee::create([
+            'nombre' => 'Ana Ruiz',
+            'puesto' => 'Caja',
+            'pin' => '1111',
+            'hora_entrada' => '09:00',
+            'tolerancia_minutos' => 10,
+            'activo' => true,
+        ]);
+        Employee::create([
+            'nombre' => 'Beto Diaz',
+            'puesto' => 'Soporte',
+            'pin' => '2222',
+            'hora_entrada' => '09:00',
+            'tolerancia_minutos' => 10,
+            'activo' => true,
+        ]);
+
+        // Lunes 2026-12-21: 09:00 a 18:30 con comida 14:00-15:00 => 9h 30m brutas - 1h comida = 8h 30m netas
+        Attendance::create(['employee_id' => $empA->id, 'tipo' => Attendance::TIPO_ENTRADA, 'checked_at' => '2026-12-21 09:00:00']);
+        Attendance::create(['employee_id' => $empA->id, 'tipo' => Attendance::TIPO_COMIDA_INICIO, 'checked_at' => '2026-12-21 14:00:00']);
+        Attendance::create(['employee_id' => $empA->id, 'tipo' => Attendance::TIPO_COMIDA_FIN, 'checked_at' => '2026-12-21 15:00:00']);
+        Attendance::create(['employee_id' => $empA->id, 'tipo' => Attendance::TIPO_SALIDA, 'checked_at' => '2026-12-21 18:30:00']);
+
+        // Martes 2026-12-22: 09:00 a 17:00 sin comida => 8h 00m netas
+        Attendance::create(['employee_id' => $empA->id, 'tipo' => Attendance::TIPO_ENTRADA, 'checked_at' => '2026-12-22 09:00:00']);
+        Attendance::create(['employee_id' => $empA->id, 'tipo' => Attendance::TIPO_SALIDA, 'checked_at' => '2026-12-22 17:00:00']);
+
+        // Miércoles 2026-12-23: solo entrada (jornada incompleta, no suma horas pero cuenta día e incompleta)
+        Attendance::create(['employee_id' => $empA->id, 'tipo' => Attendance::TIPO_ENTRADA, 'checked_at' => '2026-12-23 09:00:00']);
+
+        $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
+
+        $this->actingAs($admin)
+            ->get(route('asistencias.index', ['semana' => '2026-12-23']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('reporteSemanal.semana_inicio', '2026-12-21')
+                ->where('reporteSemanal.semana_fin', '2026-12-27')
+                ->has('reporteSemanal.empleados', 2)
+                ->where('reporteSemanal.empleados.0.empleado', 'Ana Ruiz')
+                ->where('reporteSemanal.empleados.0.horas_brutas', '17h 30m')
+                ->where('reporteSemanal.empleados.0.horas_comida', '1h 00m')
+                ->where('reporteSemanal.empleados.0.horas_netas', '16h 30m')
+                ->where('reporteSemanal.empleados.0.horas_decimal', 16.5)
+                ->where('reporteSemanal.empleados.0.dias_trabajados', 3)
+                ->where('reporteSemanal.empleados.0.dias_incompletos', 1)
+                ->where('reporteSemanal.empleados.1.empleado', 'Beto Diaz')
+                ->where('reporteSemanal.empleados.1.horas_netas', '0h 00m')
+                ->where('reporteSemanal.empleados.1.dias_trabajados', 0)
+            );
+
+        $this->actingAs($admin)
+            ->get(route('asistencias.export', ['tipo' => 'semanal', 'semana' => '2026-12-23']))
+            ->assertOk();
+    }
 }

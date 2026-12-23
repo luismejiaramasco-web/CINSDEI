@@ -7,15 +7,17 @@ const props = defineProps({
     employees: { type: Array, default: () => [] },
     attendances: { type: Array, default: () => [] },
     resumenDiario: { type: Array, default: () => [] },
+    reporteSemanal: { type: Object, default: () => ({ dias: [], empleados: [], totales: {} }) },
     filters: { type: Object, default: () => ({}) },
     kioskUrl: { type: String, required: true },
     tipos: { type: Object, default: () => ({}) },
 });
 
-const activeTab = ref('asistencias'); // 'asistencias' | 'personal'
+const activeTab = ref('semanal'); // 'semanal' | 'asistencias' | 'personal'
 const fechaInicio = ref(props.filters.fecha_inicio || '');
 const fechaFin = ref(props.filters.fecha_fin || '');
 const employeeFilter = ref(props.filters.employee_id || '');
+const semanaRef = ref(props.filters.semana || props.reporteSemanal?.semana_inicio || '');
 const copiedKiosk = ref(false);
 const revealedPins = ref({});
 const lightboxPhoto = ref(null);
@@ -27,9 +29,22 @@ const applyFilters = () => {
             fecha_inicio: fechaInicio.value,
             fecha_fin: fechaFin.value,
             employee_id: employeeFilter.value || undefined,
+            semana: semanaRef.value || undefined,
         },
         { preserveState: true, preserveScroll: true }
     );
+};
+
+const changeWeek = (targetDate) => {
+    semanaRef.value = targetDate;
+    applyFilters();
+};
+
+const goCurrentWeek = () => {
+    const today = new Date();
+    const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    semanaRef.value = fmt(today);
+    applyFilters();
 };
 
 const setQuickRange = (mode) => {
@@ -53,8 +68,13 @@ const setQuickRange = (mode) => {
 
 const exportUrl = computed(() => {
     const params = new URLSearchParams();
-    if (fechaInicio.value) params.set('fecha_inicio', fechaInicio.value);
-    if (fechaFin.value) params.set('fecha_fin', fechaFin.value);
+    if (activeTab.value === 'semanal') {
+        params.set('tipo', 'semanal');
+        if (semanaRef.value) params.set('semana', semanaRef.value);
+    } else {
+        if (fechaInicio.value) params.set('fecha_inicio', fechaInicio.value);
+        if (fechaFin.value) params.set('fecha_fin', fechaFin.value);
+    }
     if (employeeFilter.value) params.set('employee_id', employeeFilter.value);
     return `${route('asistencias.export')}?${params.toString()}`;
 });
@@ -232,7 +252,15 @@ const tipoBadgeClass = (tipo) => {
             </div>
 
             <!-- Pestañas -->
-            <div class="flex items-center gap-2 border-b border-gray-200">
+            <div class="flex flex-wrap items-center gap-2 border-b border-gray-200">
+                <button
+                    type="button"
+                    @click="activeTab = 'semanal'"
+                    class="px-4 py-2.5 text-sm font-bold border-b-2 transition-colors"
+                    :class="activeTab === 'semanal' ? 'border-[#465FFF] text-[#465FFF]' : 'border-transparent text-gray-500 hover:text-gray-800'"
+                >
+                    Reporte Semanal de Horas
+                </button>
                 <button
                     type="button"
                     @click="activeTab = 'asistencias'"
@@ -251,8 +279,179 @@ const tipoBadgeClass = (tipo) => {
                 </button>
             </div>
 
+            <!-- PESTAÑA 0: REPORTE SEMANAL DE HORAS -->
+            <div v-if="activeTab === 'semanal'" class="space-y-4">
+                <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            @click="changeWeek(reporteSemanal.semana_anterior)"
+                            class="px-3 py-2 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700"
+                        >
+                            &laquo; Semana anterior
+                        </button>
+                        <button
+                            type="button"
+                            @click="goCurrentWeek"
+                            class="px-3 py-2 rounded-lg border border-[#465FFF]/30 bg-[#465FFF]/5 hover:bg-[#465FFF]/10 text-xs font-bold text-[#465FFF]"
+                        >
+                            Semana actual
+                        </button>
+                        <button
+                            type="button"
+                            @click="changeWeek(reporteSemanal.semana_siguiente)"
+                            class="px-3 py-2 rounded-lg border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-semibold text-gray-700"
+                        >
+                            Semana siguiente &raquo;
+                        </button>
+                        <input
+                            v-model="semanaRef"
+                            type="date"
+                            @change="applyFilters"
+                            class="h-9 rounded-lg border-gray-300 text-xs"
+                            title="Elegir cualquier fecha de la semana"
+                        />
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-semibold text-gray-600">
+                            Del <strong class="font-mono text-gray-900">{{ reporteSemanal.semana_inicio }}</strong> al <strong class="font-mono text-gray-900">{{ reporteSemanal.semana_fin }}</strong>
+                        </span>
+                        <a
+                            :href="exportUrl"
+                            class="inline-flex items-center px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+                        >
+                            Exportar CSV Semanal
+                        </a>
+                    </div>
+                </div>
+
+                <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+                    <div class="px-4 py-3 border-b border-gray-100 bg-gray-50/70 flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-600">
+                            Horas Trabajadas por Semana (Entrada a Salida menos Comida) — {{ reporteSemanal.empleados?.length || 0 }} empleados
+                        </h2>
+                        <span class="text-[11px] text-gray-500">
+                            Total equipo: <strong class="text-gray-900 font-mono">{{ reporteSemanal.totales?.horas_netas || '0h 00m' }}</strong>
+                            ({{ reporteSemanal.totales?.horas_decimal ?? 0 }} hrs)
+                        </span>
+                    </div>
+
+                    <div v-if="!reporteSemanal.empleados?.length" class="p-8 text-center text-xs text-gray-400">
+                        No hay empleados registrados en el reloj checador.
+                    </div>
+
+                    <div v-else class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200 text-xs">
+                            <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500">
+                                <tr>
+                                    <th class="px-4 py-3 text-left sticky left-0 bg-gray-50 z-10">Empleado</th>
+                                    <th
+                                        v-for="d in reporteSemanal.dias"
+                                        :key="d.fecha"
+                                        class="px-2.5 py-3 text-center whitespace-nowrap"
+                                    >
+                                        {{ d.etiqueta }}
+                                    </th>
+                                    <th class="px-3 py-3 text-center whitespace-nowrap">Brutas</th>
+                                    <th class="px-3 py-3 text-center whitespace-nowrap">Comida</th>
+                                    <th class="px-4 py-3 text-center whitespace-nowrap bg-[#465FFF]/5 text-[#465FFF]">Horas Semana</th>
+                                    <th class="px-3 py-3 text-center whitespace-nowrap">Días / Ret.</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 bg-white">
+                                <tr v-for="emp in reporteSemanal.empleados" :key="emp.employee_id" class="hover:bg-gray-50/70">
+                                    <td class="px-4 py-3 sticky left-0 bg-white z-10 whitespace-nowrap">
+                                        <span class="font-bold text-gray-900 block">{{ emp.empleado }}</span>
+                                        <span v-if="emp.puesto" class="text-[11px] text-gray-400">{{ emp.puesto }}</span>
+                                    </td>
+                                    <td
+                                        v-for="d in reporteSemanal.dias"
+                                        :key="d.fecha"
+                                        class="px-2.5 py-2.5 text-center whitespace-nowrap"
+                                    >
+                                        <template v-if="emp.dias[d.fecha]">
+                                            <span
+                                                v-if="emp.dias[d.fecha].horas_netas"
+                                                class="font-mono font-bold text-gray-900 block"
+                                            >
+                                                {{ emp.dias[d.fecha].horas_netas }}
+                                            </span>
+                                            <span
+                                                v-else-if="emp.dias[d.fecha].incompleta"
+                                                class="inline-flex px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold"
+                                                title="Tiene entrada pero falta checada de salida"
+                                            >
+                                                Sin salida
+                                            </span>
+                                            <span
+                                                v-if="emp.dias[d.fecha].entrada || emp.dias[d.fecha].salida"
+                                                class="text-[10px] font-mono text-gray-400 block"
+                                            >
+                                                {{ emp.dias[d.fecha].entrada || '--:--' }}–{{ emp.dias[d.fecha].salida || '--:--' }}
+                                            </span>
+                                            <span
+                                                v-if="emp.dias[d.fecha].minutos_comida > 0"
+                                                class="text-[10px] font-mono text-amber-600 block"
+                                            >
+                                                -{{ emp.dias[d.fecha].minutos_comida }}m com.
+                                            </span>
+                                        </template>
+                                        <span v-else class="text-gray-300">—</span>
+                                    </td>
+                                    <td class="px-3 py-3 text-center font-mono text-gray-600 whitespace-nowrap">
+                                        {{ emp.horas_brutas }}
+                                    </td>
+                                    <td class="px-3 py-3 text-center font-mono text-amber-700 whitespace-nowrap">
+                                        {{ emp.minutos_comida > 0 ? '-' + emp.horas_comida : '0h 00m' }}
+                                    </td>
+                                    <td class="px-4 py-3 text-center whitespace-nowrap bg-[#465FFF]/5">
+                                        <span class="font-mono font-extrabold text-sm text-[#465FFF] block">
+                                            {{ emp.horas_netas }}
+                                        </span>
+                                        <span class="text-[10px] font-mono text-gray-500">
+                                            {{ Number(emp.horas_decimal).toFixed(2) }} hrs
+                                        </span>
+                                    </td>
+                                    <td class="px-3 py-3 text-center whitespace-nowrap">
+                                        <span class="font-bold text-gray-800">{{ emp.dias_trabajados }}d</span>
+                                        <span
+                                            v-if="emp.retardos > 0"
+                                            class="ml-1 inline-flex px-1.5 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-bold"
+                                        >
+                                            {{ emp.retardos }} ret
+                                        </span>
+                                        <span
+                                            v-if="emp.dias_incompletos > 0"
+                                            class="block text-[10px] text-amber-600 font-semibold"
+                                        >
+                                            {{ emp.dias_incompletos }} sin salida
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot class="bg-gray-50 font-bold text-gray-800 border-t-2 border-gray-200">
+                                <tr>
+                                    <td :colspan="(reporteSemanal.dias?.length || 7) + 1" class="px-4 py-3 text-right uppercase text-[11px] text-gray-500">
+                                        Totales de la Semana
+                                    </td>
+                                    <td class="px-3 py-3 text-center font-mono">{{ reporteSemanal.totales?.horas_brutas }}</td>
+                                    <td class="px-3 py-3 text-center font-mono text-amber-700">-{{ reporteSemanal.totales?.horas_comida }}</td>
+                                    <td class="px-4 py-3 text-center font-mono text-[#465FFF] bg-[#465FFF]/10">
+                                        {{ reporteSemanal.totales?.horas_netas }}
+                                        <span class="block text-[10px] font-normal text-gray-600">
+                                            {{ Number(reporteSemanal.totales?.horas_decimal || 0).toFixed(2) }} hrs
+                                        </span>
+                                    </td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
             <!-- PESTAÑA 1: ASISTENCIAS -->
-            <div v-if="activeTab === 'asistencias'" class="space-y-5">
+            <div v-else-if="activeTab === 'asistencias'" class="space-y-5">
                 <!-- Filtros -->
                 <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs flex flex-col lg:flex-row lg:items-end justify-between gap-3">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">

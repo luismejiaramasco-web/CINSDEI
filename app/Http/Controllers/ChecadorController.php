@@ -30,6 +30,9 @@ class ChecadorController extends Controller
         $fechaInicio = $request->input('fecha_inicio') ?: now()->toDateString();
         $fechaFin = $request->input('fecha_fin') ?: now()->toDateString();
         $employeeId = $request->input('employee_id');
+        $semanaRef = $request->input('semana') ?: now()->toDateString();
+        $weekStart = Carbon::parse($semanaRef)->startOfWeek(Carbon::MONDAY);
+        $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
 
         $employees = Employee::orderByDesc('activo')
             ->orderBy('nombre')
@@ -47,8 +50,63 @@ class ChecadorController extends Controller
         }
 
         $attendances = $query->get();
+        $resumenDiario = $this->buildDailySummary($attendances);
 
-        // Resumen diario por empleado (Entrada, Comida, Salida, Horas Netas, Retardo)
+        $weekAttendances = Attendance::with('employee:id,nombre,puesto')
+            ->whereBetween('checked_at', [
+                $weekStart->copy()->startOfDay(),
+                $weekEnd->copy()->endOfDay(),
+            ])
+            ->when($employeeId !== null && $employeeId !== '', fn ($q) => $q->where('employee_id', (int) $employeeId))
+            ->orderBy('checked_at')
+            ->get();
+
+        $reporteSemanal = $this->buildWeeklyReport(
+            $employees,
+            $this->buildDailySummary($weekAttendances),
+            $weekStart,
+            $weekEnd,
+            $employeeId !== null && $employeeId !== '' ? (int) $employeeId : null
+        );
+
+        $kioskToken = $this->resolveKioskToken();
+
+        return Inertia::render('Checador/Index', [
+            'employees' => $employees,
+            'attendances' => $attendances->map(static fn (Attendance $a): array => [
+                'id' => $a->id,
+                'employee_id' => $a->employee_id,
+                'empleado' => $a->employee?->nombre ?? 'Eliminado',
+                'puesto' => $a->employee?->puesto ?? '',
+                'tipo' => $a->tipo,
+                'tipo_label' => Attendance::TIPOS[$a->tipo] ?? $a->tipo,
+                'fecha' => $a->checked_at->format('Y-m-d'),
+                'hora' => $a->checked_at->format('H:i:s'),
+                'foto_path' => $a->foto_path,
+                'es_retardo' => (bool) $a->es_retardo,
+                'minutos_retardo' => (int) $a->minutos_retardo,
+            ])->values(),
+            'resumenDiario' => $resumenDiario,
+            'reporteSemanal' => $reporteSemanal,
+            'filters' => [
+                'fecha_inicio' => $fechaInicio,
+                'fecha_fin' => $fechaFin,
+                'employee_id' => $employeeId ? (string) $employeeId : '',
+                'semana' => $weekStart->format('Y-m-d'),
+            ],
+            'kioskUrl' => route('checador.kiosk', ['k' => $kioskToken]),
+            'tipos' => Attendance::TIPOS,
+        ]);
+    }
+
+    /**
+     * Agrupa checadas por día/empleado y calcula minutos brutos, comida y netos.
+     *
+     * @param \Illuminate\Support\Collection<int, Attendance> $attendances
+     * @return list<array<string, mixed>>
+     */
+    private function buildDailySummary(\Illuminate\Support\Collection $attendances): array
+    {
         $dailyGroups = [];
         foreach ($attendances->sortBy('checked_at') as $att) {
             $day = $att->checked_at->format('Y-m-d');
@@ -103,50 +161,163 @@ class ChecadorController extends Controller
 
         $resumenDiario = [];
         foreach ($dailyGroups as $g) {
+            $grossMinutes = null;
+            $lunchMinutes = 0;
             $netMinutes = null;
+
+            if ($g['_ci_dt'] && $g['_cf_dt'] && $g['_cf_dt']->greaterThan($g['_ci_dt'])) {
+                $lunchMinutes = (int) $g['_ci_dt']->diffInMinutes($g['_cf_dt']);
+            }
+
             if ($g['_entrada_dt'] && $g['_salida_dt'] && $g['_salida_dt']->greaterThan($g['_entrada_dt'])) {
-                $totalMins = (int) $g['_entrada_dt']->diffInMinutes($g['_salida_dt']);
-                if ($g['_ci_dt'] && $g['_cf_dt'] && $g['_cf_dt']->greaterThan($g['_ci_dt'])) {
-                    $totalMins = max(0, $totalMins - (int) $g['_ci_dt']->diffInMinutes($g['_cf_dt']));
-                }
-                $netMinutes = $totalMins;
+                $grossMinutes = (int) $g['_entrada_dt']->diffInMinutes($g['_salida_dt']);
+                $lunchMinutes = min($lunchMinutes, $grossMinutes);
+                $netMinutes = max(0, $grossMinutes - $lunchMinutes);
             }
 
             unset($g['_entrada_dt'], $g['_ci_dt'], $g['_cf_dt'], $g['_salida_dt']);
-            $g['horas_netas'] = $netMinutes !== null
-                ? sprintf('%dh %02dm', intdiv($netMinutes, 60), $netMinutes % 60)
-                : null;
+            $g['minutos_brutos'] = $grossMinutes;
+            $g['minutos_comida'] = $lunchMinutes;
+            $g['minutos_netos'] = $netMinutes;
+            $g['horas_netas'] = $netMinutes !== null ? $this->formatMinutes($netMinutes) : null;
+            $g['incompleta'] = $g['entrada'] !== null && $netMinutes === null;
             $resumenDiario[] = $g;
         }
 
         usort($resumenDiario, static fn (array $a, array $b): int => strcmp($b['fecha'], $a['fecha']) ?: strcmp($a['empleado'], $b['empleado']));
 
-        $kioskToken = $this->resolveKioskToken();
+        return $resumenDiario;
+    }
 
-        return Inertia::render('Checador/Index', [
-            'employees' => $employees,
-            'attendances' => $attendances->map(static fn (Attendance $a): array => [
-                'id' => $a->id,
-                'employee_id' => $a->employee_id,
-                'empleado' => $a->employee?->nombre ?? 'Eliminado',
-                'puesto' => $a->employee?->puesto ?? '',
-                'tipo' => $a->tipo,
-                'tipo_label' => Attendance::TIPOS[$a->tipo] ?? $a->tipo,
-                'fecha' => $a->checked_at->format('Y-m-d'),
-                'hora' => $a->checked_at->format('H:i:s'),
-                'foto_path' => $a->foto_path,
-                'es_retardo' => (bool) $a->es_retardo,
-                'minutos_retardo' => (int) $a->minutos_retardo,
-            ])->values(),
-            'resumenDiario' => $resumenDiario,
-            'filters' => [
-                'fecha_inicio' => $fechaInicio,
-                'fecha_fin' => $fechaFin,
-                'employee_id' => $employeeId ? (string) $employeeId : '',
+    /**
+     * Construye el reporte semanal (Lun–Dom) de horas trabajadas por empleado:
+     * Entrada -> Salida menos tiempo de comida.
+     *
+     * @param \Illuminate\Support\Collection<int, Employee> $employees
+     * @param list<array<string, mixed>> $dailySummary
+     * @return array<string, mixed>
+     */
+    private function buildWeeklyReport(
+        \Illuminate\Support\Collection $employees,
+        array $dailySummary,
+        Carbon $weekStart,
+        Carbon $weekEnd,
+        ?int $employeeFilterId = null
+    ): array {
+        $dayLabels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+        $days = [];
+        for ($i = 0; $i < 7; $i++) {
+            $d = $weekStart->copy()->addDays($i);
+            $days[] = [
+                'fecha' => $d->format('Y-m-d'),
+                'dia' => $dayLabels[$i],
+                'etiqueta' => $dayLabels[$i] . ' ' . $d->format('d/m'),
+            ];
+        }
+
+        $dailyByEmp = [];
+        foreach ($dailySummary as $row) {
+            $dailyByEmp[$row['employee_id']][$row['fecha']] = $row;
+        }
+
+        $targetEmployees = $employees->filter(static function (Employee $emp) use ($employeeFilterId, $dailyByEmp): bool {
+            if ($employeeFilterId !== null) {
+                return $emp->id === $employeeFilterId;
+            }
+            return (bool) $emp->activo || isset($dailyByEmp[$emp->id]);
+        })->sortBy('nombre', SORT_NATURAL | SORT_FLAG_CASE)->values();
+
+        $rows = [];
+        $teamGross = 0;
+        $teamLunch = 0;
+        $teamNet = 0;
+
+        foreach ($targetEmployees as $emp) {
+            $empDays = [];
+            $grossMins = 0;
+            $lunchMins = 0;
+            $netMins = 0;
+            $diasTrabajados = 0;
+            $diasIncompletos = 0;
+            $retardos = 0;
+
+            foreach ($days as $dayInfo) {
+                $f = $dayInfo['fecha'];
+                $d = $dailyByEmp[$emp->id][$f] ?? null;
+                if ($d) {
+                    if ($d['entrada'] !== null || $d['salida'] !== null) {
+                        $diasTrabajados++;
+                    }
+                    if (!empty($d['incompleta'])) {
+                        $diasIncompletos++;
+                    }
+                    if (!empty($d['es_retardo'])) {
+                        $retardos++;
+                    }
+                    if ($d['minutos_brutos'] !== null) {
+                        $grossMins += (int) $d['minutos_brutos'];
+                        $lunchMins += (int) $d['minutos_comida'];
+                        $netMins += (int) $d['minutos_netos'];
+                    }
+                    $empDays[$f] = [
+                        'entrada' => $d['entrada'],
+                        'salida' => $d['salida'],
+                        'comida_inicio' => $d['comida_inicio'],
+                        'comida_fin' => $d['comida_fin'],
+                        'minutos_comida' => (int) $d['minutos_comida'],
+                        'minutos_netos' => $d['minutos_netos'],
+                        'horas_netas' => $d['horas_netas'],
+                        'incompleta' => (bool) $d['incompleta'],
+                        'es_retardo' => (bool) $d['es_retardo'],
+                    ];
+                } else {
+                    $empDays[$f] = null;
+                }
+            }
+
+            $teamGross += $grossMins;
+            $teamLunch += $lunchMins;
+            $teamNet += $netMins;
+
+            $rows[] = [
+                'employee_id' => $emp->id,
+                'empleado' => $emp->nombre,
+                'puesto' => $emp->puesto ?? '',
+                'activo' => (bool) $emp->activo,
+                'dias' => $empDays,
+                'dias_trabajados' => $diasTrabajados,
+                'dias_incompletos' => $diasIncompletos,
+                'retardos' => $retardos,
+                'minutos_brutos' => $grossMins,
+                'horas_brutas' => $this->formatMinutes($grossMins),
+                'minutos_comida' => $lunchMins,
+                'horas_comida' => $this->formatMinutes($lunchMins),
+                'minutos_netos' => $netMins,
+                'horas_netas' => $this->formatMinutes($netMins),
+                'horas_decimal' => round($netMins / 60, 2),
+            ];
+        }
+
+        return [
+            'semana_inicio' => $weekStart->format('Y-m-d'),
+            'semana_fin' => $weekEnd->format('Y-m-d'),
+            'semana_anterior' => $weekStart->copy()->subWeek()->format('Y-m-d'),
+            'semana_siguiente' => $weekStart->copy()->addWeek()->format('Y-m-d'),
+            'dias' => $days,
+            'empleados' => $rows,
+            'totales' => [
+                'horas_brutas' => $this->formatMinutes($teamGross),
+                'horas_comida' => $this->formatMinutes($teamLunch),
+                'horas_netas' => $this->formatMinutes($teamNet),
+                'horas_decimal' => round($teamNet / 60, 2),
             ],
-            'kioskUrl' => route('checador.kiosk', ['k' => $kioskToken]),
-            'tipos' => Attendance::TIPOS,
-        ]);
+        ];
+    }
+
+    private function formatMinutes(int $minutes): string
+    {
+        $minutes = max(0, $minutes);
+        return sprintf('%dh %02dm', intdiv($minutes, 60), $minutes % 60);
     }
 
     public function storeEmployee(Request $request): RedirectResponse
@@ -230,9 +401,67 @@ class ChecadorController extends Controller
     {
         $this->authorizeAdmin($request);
 
+        $employeeId = $request->input('employee_id');
+
+        if ($request->input('tipo') === 'semanal') {
+            $semanaRef = $request->input('semana') ?: now()->toDateString();
+            $weekStart = Carbon::parse($semanaRef)->startOfWeek(Carbon::MONDAY);
+            $weekEnd = $weekStart->copy()->endOfWeek(Carbon::SUNDAY);
+
+            $employees = Employee::orderByDesc('activo')->orderBy('nombre')->get();
+            $weekAttendances = Attendance::with('employee:id,nombre,puesto')
+                ->whereBetween('checked_at', [$weekStart->copy()->startOfDay(), $weekEnd->copy()->endOfDay()])
+                ->when($employeeId !== null && $employeeId !== '', fn ($q) => $q->where('employee_id', (int) $employeeId))
+                ->orderBy('checked_at')
+                ->get();
+
+            $report = $this->buildWeeklyReport(
+                $employees,
+                $this->buildDailySummary($weekAttendances),
+                $weekStart,
+                $weekEnd,
+                $employeeId !== null && $employeeId !== '' ? (int) $employeeId : null
+            );
+
+            $fileName = "reporte_semanal_{$report['semana_inicio']}_a_{$report['semana_fin']}.csv";
+
+            return response()->streamDownload(static function () use ($report): void {
+                $out = fopen('php://output', 'w');
+                if ($out === false) {
+                    return;
+                }
+                fwrite($out, "\xEF\xBB\xBF");
+                $headers = ['Empleado', 'Puesto'];
+                foreach ($report['dias'] as $d) {
+                    $headers[] = $d['etiqueta'];
+                }
+                array_push($headers, 'Días Trabajados', 'Horas Brutas', 'Descuento Comida', 'Horas Netas Semana', 'Horas Decimal', 'Retardos', 'Jornadas Incompletas');
+                fputcsv($out, $headers);
+
+                foreach ($report['empleados'] as $emp) {
+                    $line = [$emp['empleado'], $emp['puesto']];
+                    foreach ($report['dias'] as $d) {
+                        $cell = $emp['dias'][$d['fecha']] ?? null;
+                        $line[] = $cell ? ($cell['horas_netas'] ?? ($cell['incompleta'] ? 'Sin salida' : '—')) : '—';
+                    }
+                    array_push(
+                        $line,
+                        $emp['dias_trabajados'],
+                        $emp['horas_brutas'],
+                        $emp['horas_comida'],
+                        $emp['horas_netas'],
+                        number_format((float) $emp['horas_decimal'], 2, '.', ''),
+                        $emp['retardos'],
+                        $emp['dias_incompletos']
+                    );
+                    fputcsv($out, $line);
+                }
+                fclose($out);
+            }, $fileName, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
         $fechaInicio = $request->input('fecha_inicio') ?: now()->toDateString();
         $fechaFin = $request->input('fecha_fin') ?: now()->toDateString();
-        $employeeId = $request->input('employee_id');
 
         $query = Attendance::with('employee:id,nombre,puesto')
             ->whereBetween('checked_at', [
