@@ -59,7 +59,7 @@ class AgendaController extends Controller
         $startDate = $start ? \Carbon\Carbon::parse($start)->startOfMonth() : now()->startOfMonth();
         $endDate = $end ? \Carbon\Carbon::parse($end)->endOfMonth() : now()->addMonths(2)->endOfMonth();
 
-        $clients = Client::select('id', 'razon_social', 'bancos')->whereNotNull('bancos')->get();
+        $clients = Client::select('id', 'clave', 'rfc', 'razon_social', 'bancos')->whereNotNull('bancos')->get();
         $bankEvents = [];
 
         foreach ($clients as $client) {
@@ -68,13 +68,40 @@ class AgendaController extends Controller
             }
 
             foreach ($client->bancos as $bancoIdx => $banco) {
-                if (empty($banco['tiene_tdc'])) {
+                $fechaCorte = !empty($banco['fecha_corte']) ? (int) $banco['fecha_corte'] : null;
+                $fechaPago = !empty($banco['fecha_pago']) ? (int) $banco['fecha_pago'] : null;
+                $isCreditProduct = !empty($banco['tiene_tdc']) || in_array($banco['categoria'] ?? '', ['tdc', 'credito'], true);
+
+                if (!$isCreditProduct && !$fechaCorte && !$fechaPago) {
                     continue;
                 }
 
                 $bancoNombre = !empty($banco['banco']) ? $banco['banco'] : 'TDC';
-                $fechaCorte = !empty($banco['fecha_corte']) ? (int) $banco['fecha_corte'] : null;
-                $fechaPago = !empty($banco['fecha_pago']) ? (int) $banco['fecha_pago'] : null;
+                $rawCard = (string) ($banco['tarjeta_fisica']['numero'] ?? $banco['tarjeta_digital']['numero'] ?? '');
+                $digitsCard = preg_replace('/\D/', '', $rawCard);
+                $last4 = strlen($digitsCard) >= 4 ? substr($digitsCard, -4) : null;
+
+                $bankDetails = [
+                    'clave' => $client->clave,
+                    'afiliado' => $client->razon_social,
+                    'rfc' => $client->rfc,
+                    'banco' => $bancoNombre,
+                    'producto' => $banco['producto'] ?? null,
+                    'categoria' => $banco['categoria'] ?? ($isCreditProduct ? 'tdc' : 'credito'),
+                    'cuenta_clabe' => $banco['cuenta_clabe'] ?? null,
+                    'numero_cuenta' => $banco['numero_cuenta'] ?? null,
+                    'tarjeta_last4' => $last4,
+                    'limite' => $banco['limite'] ?? null,
+                    'disponible' => $banco['disponible'] ?? null,
+                    'adeudo_pago' => $banco['adeudo_pago'] ?? null,
+                    'pago_minimo' => $banco['pago_minimo'] ?? null,
+                    'saldo' => $banco['saldo'] ?? null,
+                    'fecha_corte' => $fechaCorte,
+                    'fecha_pago' => $fechaPago,
+                    'fecha_corte_exacta' => $banco['fecha_corte_exacta'] ?? null,
+                    'fecha_pago_exacta' => $banco['fecha_pago_exacta'] ?? null,
+                    'observaciones' => $banco['observaciones'] ?? null,
+                ];
 
                 $currentMonth = $startDate->copy();
                 while ($currentMonth->lte($endDate)) {
@@ -91,10 +118,11 @@ class AgendaController extends Controller
                             'title' => "{$client->razon_social} - Fecha de Corte ({$bancoNombre})",
                             'start_time' => "{$dateStr} 00:00:00",
                             'end_time' => "{$dateStr} 23:59:59",
-                            'description' => "Día de corte de tarjeta de crédito ({$bancoNombre}) para {$client->razon_social}.",
+                            'description' => "Día de corte de tarjeta/crédito ({$bancoNombre}) para {$client->razon_social}.",
                             'client_id' => $client->id,
                             'client' => ['id' => $client->id, 'razon_social' => $client->razon_social],
                             'type' => 'corte',
+                            'bank_details' => $bankDetails,
                             'backgroundColor' => '#F59E0B', // Ambar / Naranja
                             'borderColor' => '#D97706',
                         ];
@@ -109,10 +137,11 @@ class AgendaController extends Controller
                             'title' => "{$client->razon_social} - Fecha de Pago ({$bancoNombre})",
                             'start_time' => "{$dateStr} 00:00:00",
                             'end_time' => "{$dateStr} 23:59:59",
-                            'description' => "Día límite de pago de tarjeta de crédito ({$bancoNombre}) para {$client->razon_social}.",
+                            'description' => "Día límite de pago de tarjeta/crédito ({$bancoNombre}) para {$client->razon_social}.",
                             'client_id' => $client->id,
                             'client' => ['id' => $client->id, 'razon_social' => $client->razon_social],
                             'type' => 'pago',
+                            'bank_details' => $bankDetails,
                             'backgroundColor' => '#EF4444', // Rojo / Alerta
                             'borderColor' => '#DC2626',
                         ];

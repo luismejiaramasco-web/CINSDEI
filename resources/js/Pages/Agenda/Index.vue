@@ -45,6 +45,21 @@ const mapsUrl = ref('');
 const isLoadingRoute = ref(false);
 
 const selectedAutoCreditEvent = ref(null);
+const selectedBankEvent = ref(null);
+const copiedField = ref('');
+
+const copyBankText = async (value, key) => {
+    if (!value) return;
+    try {
+        await navigator.clipboard.writeText(String(value));
+        copiedField.value = key;
+        setTimeout(() => { if (copiedField.value === key) copiedField.value = ''; }, 1600);
+    } catch {
+        // Silencioso
+    }
+};
+
+const formatMoney = (val) => Number(val || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const form = useForm({
     title: '',
@@ -77,6 +92,7 @@ async function fetchEvents(info, successCallback, failureCallback) {
                 assigned_name: event.assigned_user ? event.assigned_user.name : null,
                 type: event.type || 'appointment',
                 credit_details: event.credit_details || null,
+                bank_details: event.bank_details || null,
             },
             backgroundColor: event.backgroundColor || '#465FFF',
             borderColor: event.borderColor || '#3641F5',
@@ -133,9 +149,15 @@ function handleEventClick(clickInfo) {
         return;
     }
     if (event.extendedProps.type === 'corte' || event.extendedProps.type === 'pago') {
-        if (event.extendedProps.client_id) {
-            router.get(route('clients.show', event.extendedProps.client_id));
-        }
+        selectedBankEvent.value = {
+            type: event.extendedProps.type,
+            title: event.title,
+            description: event.extendedProps.description || '',
+            date: event.start ? toLocalISOString(event.start).slice(0, 10) : '',
+            client_id: event.extendedProps.client_id,
+            afiliado: event.extendedProps.client_name || '',
+            ...(event.extendedProps.bank_details || {}),
+        };
         return;
     }
 
@@ -330,6 +352,140 @@ function closeRouteModal() {
             </div>
         </div>
 
+        <!-- Modal Detalle Fecha de Corte / Pago TDC o Crédito -->
+        <div v-if="selectedBankEvent" class="fixed z-50 inset-0 overflow-y-auto" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm" aria-hidden="true" @click="selectedBankEvent = null"></div>
+                <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+                <div
+                    class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-theme-lg border transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full"
+                    :class="selectedBankEvent.type === 'pago' ? 'border-rose-200' : 'border-amber-200'"
+                >
+                    <div
+                        class="h-1.5 w-full"
+                        :class="selectedBankEvent.type === 'pago' ? 'bg-rose-500' : 'bg-amber-500'"
+                    ></div>
+                    <div class="p-6 space-y-4">
+                        <div class="flex items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span
+                                        class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                                        :class="selectedBankEvent.type === 'pago' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'"
+                                    >
+                                        {{ selectedBankEvent.type === 'pago' ? 'Fecha Límite de Pago' : 'Fecha de Corte' }}
+                                    </span>
+                                    <span v-if="selectedBankEvent.categoria" class="px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-semibold uppercase">
+                                        {{ selectedBankEvent.categoria }}
+                                    </span>
+                                </div>
+                                <h3 class="text-lg font-bold text-gray-900 mt-1.5">
+                                    {{ selectedBankEvent.banco || 'Tarjeta / Crédito' }}
+                                    <span v-if="selectedBankEvent.producto" class="text-sm font-medium text-gray-500">· {{ selectedBankEvent.producto }}</span>
+                                </h3>
+                                <p class="text-xs text-gray-600 mt-0.5">
+                                    <span v-if="selectedBankEvent.clave" class="font-mono font-bold text-[#465FFF]">{{ selectedBankEvent.clave }}</span>
+                                    <span v-if="selectedBankEvent.clave"> — </span>
+                                    <span class="font-semibold">{{ selectedBankEvent.afiliado }}</span>
+                                </p>
+                            </div>
+                            <button type="button" @click="selectedBankEvent = null" class="text-gray-400 hover:text-gray-700 text-xl font-bold leading-none">&times;</button>
+                        </div>
+
+                        <!-- Fechas clave -->
+                        <div class="grid grid-cols-3 gap-2.5 text-xs">
+                            <div class="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                                <span class="text-[11px] text-gray-400 block">Evento</span>
+                                <span class="font-mono font-bold text-gray-900 mt-0.5 block">{{ selectedBankEvent.date }}</span>
+                            </div>
+                            <div class="rounded-xl border border-amber-200/70 bg-amber-50/50 p-3">
+                                <span class="text-[11px] text-amber-700 block">Día de Corte</span>
+                                <span class="font-bold text-amber-900 mt-0.5 block">
+                                    {{ selectedBankEvent.fecha_corte_exacta || (selectedBankEvent.fecha_corte ? `Día ${selectedBankEvent.fecha_corte}` : '—') }}
+                                </span>
+                            </div>
+                            <div class="rounded-xl border border-rose-200/70 bg-rose-50/50 p-3">
+                                <span class="text-[11px] text-rose-700 block">Día de Pago</span>
+                                <span class="font-bold text-rose-900 mt-0.5 block">
+                                    {{ selectedBankEvent.fecha_pago_exacta || (selectedBankEvent.fecha_pago ? `Día ${selectedBankEvent.fecha_pago}` : '—') }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Montos -->
+                        <div
+                            v-if="selectedBankEvent.adeudo_pago != null || selectedBankEvent.pago_minimo != null || selectedBankEvent.limite != null || selectedBankEvent.disponible != null || selectedBankEvent.saldo != null"
+                            class="grid grid-cols-2 gap-3 text-xs bg-gray-50 p-3.5 rounded-xl border border-gray-100"
+                        >
+                            <div v-if="selectedBankEvent.adeudo_pago != null && selectedBankEvent.adeudo_pago !== ''">
+                                <span class="text-gray-400 block">Adeudo / Pago</span>
+                                <span class="font-mono font-bold text-rose-600 text-sm">${{ formatMoney(selectedBankEvent.adeudo_pago) }}</span>
+                            </div>
+                            <div v-if="selectedBankEvent.pago_minimo != null && selectedBankEvent.pago_minimo !== ''">
+                                <span class="text-gray-400 block">Pago Mínimo</span>
+                                <span class="font-mono font-semibold text-gray-800 text-sm">${{ formatMoney(selectedBankEvent.pago_minimo) }}</span>
+                            </div>
+                            <div v-if="selectedBankEvent.limite != null && selectedBankEvent.limite !== ''">
+                                <span class="text-gray-400 block">Límite de Crédito</span>
+                                <span class="font-mono font-semibold text-gray-800">${{ formatMoney(selectedBankEvent.limite) }}</span>
+                            </div>
+                            <div v-if="selectedBankEvent.disponible != null && selectedBankEvent.disponible !== ''">
+                                <span class="text-gray-400 block">Disponible</span>
+                                <span class="font-mono font-semibold text-emerald-700">${{ formatMoney(selectedBankEvent.disponible) }}</span>
+                            </div>
+                            <div v-if="selectedBankEvent.saldo != null && selectedBankEvent.saldo !== ''">
+                                <span class="text-gray-400 block">Saldo Cuenta</span>
+                                <span class="font-mono font-semibold text-emerald-700">${{ formatMoney(selectedBankEvent.saldo) }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Datos de pago (CLABE / Cuenta / Terminación) -->
+                        <div
+                            v-if="selectedBankEvent.cuenta_clabe || selectedBankEvent.numero_cuenta || selectedBankEvent.tarjeta_last4"
+                            class="space-y-2 text-xs rounded-xl border border-gray-200 bg-white p-3.5"
+                        >
+                            <div v-if="selectedBankEvent.cuenta_clabe" class="flex items-center justify-between gap-2">
+                                <span class="text-gray-400">CLABE</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-mono font-semibold text-gray-800">{{ selectedBankEvent.cuenta_clabe }}</span>
+                                    <button type="button" @click="copyBankText(selectedBankEvent.cuenta_clabe, 'clabe')" class="text-[11px] font-semibold text-[#465FFF] hover:underline">
+                                        {{ copiedField === 'clabe' ? 'Copiada' : 'Copiar' }}
+                                    </button>
+                                </div>
+                            </div>
+                            <div v-if="selectedBankEvent.numero_cuenta && selectedBankEvent.numero_cuenta !== selectedBankEvent.cuenta_clabe" class="flex items-center justify-between gap-2">
+                                <span class="text-gray-400">Cuenta</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-mono font-semibold text-gray-800">{{ selectedBankEvent.numero_cuenta }}</span>
+                                    <button type="button" @click="copyBankText(selectedBankEvent.numero_cuenta, 'cta')" class="text-[11px] font-semibold text-[#465FFF] hover:underline">
+                                        {{ copiedField === 'cta' ? 'Copiada' : 'Copiar' }}
+                                    </button>
+                                </div>
+                            </div>
+                            <div v-if="selectedBankEvent.tarjeta_last4" class="flex items-center justify-between gap-2">
+                                <span class="text-gray-400">Tarjeta</span>
+                                <span class="font-mono font-semibold text-gray-800">•••• {{ selectedBankEvent.tarjeta_last4 }}</span>
+                            </div>
+                        </div>
+
+                        <p v-if="selectedBankEvent.observaciones" class="text-xs text-gray-600 bg-gray-50 rounded-lg px-3 py-2 border border-gray-100">
+                            {{ selectedBankEvent.observaciones }}
+                        </p>
+
+                        <div class="flex justify-end pt-2 border-t border-gray-100">
+                            <button
+                                type="button"
+                                @click="selectedBankEvent = null"
+                                class="px-4 py-2 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]"
+                            >
+                                Cerrar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Modal Detalle Pago Crédito Automotriz -->
         <div v-if="selectedAutoCreditEvent" class="fixed z-50 inset-0 overflow-y-auto" role="dialog" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
@@ -382,27 +538,11 @@ function closeRouteModal() {
                             </p>
                         </div>
 
-                        <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-gray-100">
-                            <button
-                                v-if="selectedAutoCreditEvent.client_id"
-                                type="button"
-                                @click="router.get(route('clients.show', selectedAutoCreditEvent.client_id))"
-                                class="px-3.5 py-2 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]"
-                            >
-                                Ver Ficha del Afiliado
-                            </button>
-                            <button
-                                v-if="$page.props.auth.permissions?.includes('concentrados.creditos_automotrices')"
-                                type="button"
-                                @click="router.get(route('concentrados.creditos-automotrices'))"
-                                class="px-3.5 py-2 rounded-lg border border-violet-200 bg-violet-50 text-xs font-semibold text-violet-700 hover:bg-violet-100"
-                            >
-                                Ver Reporte
-                            </button>
+                        <div class="flex justify-end pt-3 border-t border-gray-100">
                             <button
                                 type="button"
                                 @click="selectedAutoCreditEvent = null"
-                                class="px-3.5 py-2 rounded-lg border border-gray-300 text-xs font-medium text-gray-700"
+                                class="px-4 py-2 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]"
                             >
                                 Cerrar
                             </button>
