@@ -334,6 +334,11 @@ class RecordActivityMiddleware
             'asistencias.employees.store' => ['Reloj Checador', 'crear', 'Dio de alta empleado en checador: ' . (string) $request->input('nombre')],
             'asistencias.employees.update' => ['Reloj Checador', 'editar', 'Actualizó empleado de checador: ' . ($snap['employee_name'] ?? (string) $request->input('nombre'))],
             'asistencias.employees.destroy' => ['Reloj Checador', 'eliminar', 'Eliminó empleado de checador: ' . ($snap['employee_name'] ?? '')],
+            'asistencias.store' => [
+                'Reloj Checador',
+                'crear',
+                'Agregó checada manual (' . (string) $request->input('tipo') . ') el ' . (string) $request->input('fecha') . ' ' . (string) $request->input('hora'),
+            ],
             'asistencias.destroy' => ['Reloj Checador', 'eliminar', 'Eliminó registro de asistencia'],
             'asistencias.export' => ['Reloj Checador', 'descargar', 'Exportó asistencias a CSV'],
             'agenda.store' => ['Agenda', 'crear', 'Creó cita en agenda: ' . (string) $request->input('title')],

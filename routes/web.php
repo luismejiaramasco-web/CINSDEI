@@ -184,6 +184,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/asistencias/empleados/{employee}', [ChecadorController::class, 'destroyEmployee'])
         ->middleware('permission:checador.manage')
         ->name('asistencias.employees.destroy');
+    Route::post('/asistencias', [ChecadorController::class, 'storeAttendance'])
+        ->middleware('permission:checador.manage')
+        ->name('asistencias.store');
     Route::delete('/asistencias/{attendance}', [ChecadorController::class, 'destroyAttendance'])
         ->middleware('permission:checador.manage')
         ->name('asistencias.destroy');

@@ -83,6 +83,7 @@ class ChecadorController extends Controller
                 'fecha' => $a->checked_at->format('Y-m-d'),
                 'hora' => $a->checked_at->format('H:i:s'),
                 'foto_path' => $a->foto_path,
+                'notas' => $a->notas,
                 'es_retardo' => (bool) $a->es_retardo,
                 'minutos_retardo' => (int) $a->minutos_retardo,
             ])->values(),
@@ -382,6 +383,55 @@ class ChecadorController extends Controller
         $employee->delete();
 
         return redirect()->back()->with('success', 'Empleado eliminado del reloj checador.');
+    }
+
+    public function storeAttendance(Request $request): RedirectResponse
+    {
+        $this->authorizeAdmin($request);
+
+        $validated = $request->validate([
+            'employee_id' => 'required|integer|exists:employees,id',
+            'tipo' => 'required|string|in:' . implode(',', array_keys(Attendance::TIPOS)),
+            'fecha' => 'required|date_format:Y-m-d',
+            'hora' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
+            'notas' => 'nullable|string|max:255',
+        ]);
+
+        $employee = Employee::findOrFail((int) $validated['employee_id']);
+        $hora = strlen($validated['hora']) === 5 ? $validated['hora'] . ':00' : $validated['hora'];
+        $checkedAt = Carbon::parse($validated['fecha'] . ' ' . $hora);
+
+        $esRetardo = false;
+        $minutosRetardo = 0;
+        if ($validated['tipo'] === Attendance::TIPO_ENTRADA && !empty($employee->hora_entrada)) {
+            $alreadyHasEntrada = $employee->attendances()
+                ->where('tipo', Attendance::TIPO_ENTRADA)
+                ->whereDate('checked_at', $checkedAt->toDateString())
+                ->exists();
+
+            if (!$alreadyHasEntrada) {
+                $scheduled = Carbon::parse($checkedAt->toDateString() . ' ' . $employee->hora_entrada);
+                $limit = $scheduled->copy()->addMinutes((int) $employee->tolerancia_minutos);
+                if ($checkedAt->greaterThan($limit)) {
+                    $esRetardo = true;
+                    $minutosRetardo = (int) floor($scheduled->diffInMinutes($checkedAt));
+                }
+            }
+        }
+
+        $nota = trim((string) ($validated['notas'] ?? ''));
+        $notaFinal = $nota !== '' ? "Manual: {$nota}" : 'Registro manual';
+
+        $employee->attendances()->create([
+            'tipo' => $validated['tipo'],
+            'checked_at' => $checkedAt,
+            'foto_path' => null,
+            'es_retardo' => $esRetardo,
+            'minutos_retardo' => $minutosRetardo,
+            'notas' => mb_substr($notaFinal, 0, 255),
+        ]);
+
+        return redirect()->back()->with('success', 'Checada agregada correctamente.');
     }
 
     public function destroyAttendance(Request $request, Attendance $attendance): RedirectResponse

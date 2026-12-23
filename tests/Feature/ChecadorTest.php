@@ -244,4 +244,65 @@ class ChecadorTest extends TestCase
             ->get(route('asistencias.export', ['tipo' => 'semanal', 'semana' => '2026-12-23']))
             ->assertOk();
     }
+
+    public function test_admin_can_add_missing_manual_attendance_and_updates_weekly_hours(): void
+    {
+        $emp = Employee::create([
+            'nombre' => 'Luis Gomez',
+            'puesto' => 'Operaciones',
+            'pin' => '3333',
+            'hora_entrada' => '09:00',
+            'tolerancia_minutos' => 10,
+            'activo' => true,
+        ]);
+
+        // Solo tiene entrada el miércoles 2026-12-23 (sin salida)
+        Attendance::create([
+            'employee_id' => $emp->id,
+            'tipo' => Attendance::TIPO_ENTRADA,
+            'checked_at' => '2026-12-23 09:00:00',
+        ]);
+
+        $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
+
+        // Agregar manualmente salida a comida, regreso y salida final
+        $this->actingAs($admin)->post(route('asistencias.store'), [
+            'employee_id' => $emp->id,
+            'tipo' => Attendance::TIPO_COMIDA_INICIO,
+            'fecha' => '2026-12-23',
+            'hora' => '14:00',
+            'notas' => 'Olvidó checar comida',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post(route('asistencias.store'), [
+            'employee_id' => $emp->id,
+            'tipo' => Attendance::TIPO_COMIDA_FIN,
+            'fecha' => '2026-12-23',
+            'hora' => '15:00',
+        ])->assertRedirect();
+
+        $this->actingAs($admin)->post(route('asistencias.store'), [
+            'employee_id' => $emp->id,
+            'tipo' => Attendance::TIPO_SALIDA,
+            'fecha' => '2026-12-23',
+            'hora' => '18:00',
+            'notas' => 'Olvidó checar salida',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('attendances', [
+            'employee_id' => $emp->id,
+            'tipo' => Attendance::TIPO_SALIDA,
+            'notas' => 'Manual: Olvidó checar salida',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('asistencias.index', ['semana' => '2026-12-23']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('reporteSemanal.empleados.0.horas_brutas', '9h 00m')
+                ->where('reporteSemanal.empleados.0.horas_comida', '1h 00m')
+                ->where('reporteSemanal.empleados.0.horas_netas', '8h 00m')
+                ->where('reporteSemanal.empleados.0.dias_incompletos', 0)
+            );
+    }
 }

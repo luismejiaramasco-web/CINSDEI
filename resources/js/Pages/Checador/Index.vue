@@ -98,6 +98,52 @@ const stats = computed(() => {
     return { totalPunches, totalDays, retardos, activos };
 });
 
+// Modal Agregar Checada Manual
+const showPunchModal = ref(false);
+const punchForm = useForm({
+    employee_id: '',
+    fecha: props.filters.fecha_inicio || new Date().toISOString().slice(0, 10),
+    hora: '09:00',
+    tipo: 'entrada',
+    notas: '',
+});
+
+const openAddPunch = (preset = {}) => {
+    punchForm.reset();
+    punchForm.clearErrors();
+    punchForm.employee_id = preset.employee_id ? String(preset.employee_id) : (employeeFilter.value || (props.employees[0] ? String(props.employees[0].id) : ''));
+    punchForm.fecha = preset.fecha || fechaInicio.value || new Date().toISOString().slice(0, 10);
+    punchForm.tipo = preset.tipo || 'entrada';
+    punchForm.hora = preset.hora || (punchForm.tipo === 'salida' ? '18:00' : punchForm.tipo === 'comida_inicio' ? '14:00' : punchForm.tipo === 'comida_fin' ? '15:00' : '09:00');
+    punchForm.notas = '';
+    showPunchModal.value = true;
+};
+
+const openCellPunch = (emp, fecha, cell) => {
+    let nextTipo = 'entrada';
+    if (cell) {
+        if (!cell.entrada) nextTipo = 'entrada';
+        else if (!cell.salida) nextTipo = 'salida';
+        else if (!cell.comida_inicio) nextTipo = 'comida_inicio';
+        else if (!cell.comida_fin) nextTipo = 'comida_fin';
+        else nextTipo = 'salida';
+    }
+    openAddPunch({
+        employee_id: emp.employee_id,
+        fecha,
+        tipo: nextTipo,
+    });
+};
+
+const savePunch = () => {
+    punchForm.post(route('asistencias.store'), {
+        preserveScroll: true,
+        onSuccess: () => {
+            showPunchModal.value = false;
+        },
+    });
+};
+
 // Modal Crear / Editar Empleado
 const showEmpModal = ref(false);
 const editingEmployee = ref(null);
@@ -215,6 +261,13 @@ const tipoBadgeClass = (tipo) => {
                     >
                         Exportar CSV
                     </a>
+                    <button
+                        type="button"
+                        @click="openAddPunch()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700"
+                    >
+                        + Agregar Checada
+                    </button>
                     <button
                         type="button"
                         @click="openCreateEmployee"
@@ -367,7 +420,9 @@ const tipoBadgeClass = (tipo) => {
                                     <td
                                         v-for="d in reporteSemanal.dias"
                                         :key="d.fecha"
-                                        class="px-2.5 py-2.5 text-center whitespace-nowrap"
+                                        @click="openCellPunch(emp, d.fecha, emp.dias[d.fecha])"
+                                        class="px-2.5 py-2.5 text-center whitespace-nowrap cursor-pointer hover:bg-[#465FFF]/5 transition-colors"
+                                        title="Clic para agregar checada faltante en este día"
                                     >
                                         <template v-if="emp.dias[d.fecha]">
                                             <span
@@ -379,9 +434,9 @@ const tipoBadgeClass = (tipo) => {
                                             <span
                                                 v-else-if="emp.dias[d.fecha].incompleta"
                                                 class="inline-flex px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold"
-                                                title="Tiene entrada pero falta checada de salida"
+                                                title="Falta checada de salida — clic para agregarla"
                                             >
-                                                Sin salida
+                                                + Sin salida
                                             </span>
                                             <span
                                                 v-if="emp.dias[d.fecha].entrada || emp.dias[d.fecha].salida"
@@ -396,7 +451,7 @@ const tipoBadgeClass = (tipo) => {
                                                 -{{ emp.dias[d.fecha].minutos_comida }}m com.
                                             </span>
                                         </template>
-                                        <span v-else class="text-gray-300">—</span>
+                                        <span v-else class="text-gray-300 hover:text-[#465FFF] font-semibold">—</span>
                                     </td>
                                     <td class="px-3 py-3 text-center font-mono text-gray-600 whitespace-nowrap">
                                         {{ emp.horas_brutas }}
@@ -589,7 +644,9 @@ const tipoBadgeClass = (tipo) => {
                                         >
                                             <img :src="'/storage/' + att.foto_path" :alt="att.empleado" class="h-full w-full object-cover" />
                                         </button>
-                                        <span v-else class="text-gray-400">Sin foto</span>
+                                        <span v-else class="inline-flex px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[11px] font-semibold">
+                                            {{ att.notas || 'Manual' }}
+                                        </span>
                                     </td>
                                     <td class="px-4 py-2.5 font-mono text-gray-700 whitespace-nowrap">
                                         {{ att.fecha }} <strong>{{ att.hora }}</strong>
@@ -691,6 +748,82 @@ const tipoBadgeClass = (tipo) => {
                     </table>
                 </div>
             </div>
+        </div>
+
+        <!-- MODAL AGREGAR CHECADA MANUAL -->
+        <div
+            v-if="showPunchModal"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-4"
+            @click.self="showPunchModal = false"
+        >
+            <form
+                @submit.prevent="savePunch"
+                class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-gray-200 space-y-4"
+            >
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-bold text-gray-900">Agregar Checada Manual</h3>
+                    <button type="button" @click="showPunchModal = false" class="text-xs font-bold text-gray-400 hover:text-gray-700">
+                        Cerrar
+                    </button>
+                </div>
+
+                <div class="space-y-3 text-xs">
+                    <div>
+                        <label class="block font-semibold text-gray-700 mb-1">Empleado *</label>
+                        <select v-model="punchForm.employee_id" required class="w-full rounded-lg border-gray-300 text-sm">
+                            <option value="">Selecciona un empleado...</option>
+                            <option v-for="e in employees" :key="e.id" :value="String(e.id)">
+                                {{ e.nombre }}{{ e.puesto ? ' — ' + e.puesto : '' }}
+                            </option>
+                        </select>
+                        <p v-if="punchForm.errors.employee_id" class="text-red-600 mt-1">{{ punchForm.errors.employee_id }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-gray-700 mb-1">Tipo de movimiento *</label>
+                        <select v-model="punchForm.tipo" required class="w-full rounded-lg border-gray-300 text-sm">
+                            <option v-for="(label, key) in tipos" :key="key" :value="key">
+                                {{ label }}
+                            </option>
+                        </select>
+                        <p v-if="punchForm.errors.tipo" class="text-red-600 mt-1">{{ punchForm.errors.tipo }}</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-semibold text-gray-700 mb-1">Fecha *</label>
+                            <input v-model="punchForm.fecha" type="date" required class="w-full rounded-lg border-gray-300 text-sm" />
+                            <p v-if="punchForm.errors.fecha" class="text-red-600 mt-1">{{ punchForm.errors.fecha }}</p>
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-gray-700 mb-1">Hora *</label>
+                            <input v-model="punchForm.hora" type="time" required class="w-full rounded-lg border-gray-300 text-sm font-mono" />
+                            <p v-if="punchForm.errors.hora" class="text-red-600 mt-1">{{ punchForm.errors.hora }}</p>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-gray-700 mb-1">Motivo / Nota (opcional)</label>
+                        <input
+                            v-model="punchForm.notas"
+                            type="text"
+                            maxlength="255"
+                            placeholder="Ej. Olvidó checar salida"
+                            class="w-full rounded-lg border-gray-300 text-sm"
+                        />
+                        <p v-if="punchForm.errors.notas" class="text-red-600 mt-1">{{ punchForm.errors.notas }}</p>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button type="button" @click="showPunchModal = false" class="px-4 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700">
+                        Cancelar
+                    </button>
+                    <button type="submit" :disabled="punchForm.processing" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+                        {{ punchForm.processing ? 'Guardando...' : 'Guardar Checada' }}
+                    </button>
+                </div>
+            </form>
         </div>
 
         <!-- MODAL ALTA / EDICIÓN DE EMPLEADO -->
