@@ -22,15 +22,170 @@ const activeTypes = ref({
     credito_automotriz: true,
 });
 
+const searchQuery = ref('');
+const sideTab = ref('upcoming'); // 'today' | 'upcoming' | 'period'
+const rawEvents = ref([]);
+const visibleRange = ref({ start: '', end: '' });
+let cachedRangeKey = '';
+
 const toggleEventType = (typeKey) => {
     activeTypes.value[typeKey] = !activeTypes.value[typeKey];
-    refreshCalendar();
+    refreshCalendar(false);
 };
 
 const shortPersonName = (fullName) => {
     const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
     if (parts.length <= 2) return parts.join(' ');
     return `${parts[0]} ${parts[parts.length - 2]}`;
+};
+
+const formatCompactMoney = (val) => {
+    const n = Number(val || 0);
+    if (!n || Number.isNaN(n)) return '';
+    if (n >= 10000) return `$${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+    return `$${Math.round(n).toLocaleString('es-MX')}`;
+};
+
+const toDateKey = (dateLike) => {
+    if (!dateLike) return '';
+    if (typeof dateLike === 'string') return dateLike.slice(0, 10);
+    return toLocalISOString(dateLike).slice(0, 10);
+};
+
+const todayKey = () => toLocalISOString(new Date()).slice(0, 10);
+
+const addDaysKey = (days) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return toLocalISOString(d).slice(0, 10);
+};
+
+const formatDateHeading = (isoDate) => {
+    if (!isoDate) return '';
+    const t = todayKey();
+    const tomorrow = addDaysKey(1);
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const label = dt.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+    if (isoDate === t) return `Hoy · ${label}`;
+    if (isoDate === tomorrow) return `Mañana · ${label}`;
+    return label.charAt(0).toUpperCase() + label.slice(1);
+};
+
+const matchesSearch = (event, q) => {
+    if (!q) return true;
+    const bd = event.bank_details || {};
+    const cd = event.credit_details || {};
+    const haystack = [
+        event.title,
+        event.description,
+        event.client?.razon_social,
+        bd.afiliado,
+        bd.clave,
+        bd.banco,
+        bd.producto,
+        cd.afiliado,
+        cd.vehiculo,
+        cd.acreedor,
+        cd.concepto,
+    ].filter(Boolean).join(' ').toLowerCase();
+    return haystack.includes(q);
+};
+
+const getEventAmount = (event) => {
+    const type = event.type || 'appointment';
+    if (type === 'pago' || type === 'corte') {
+        const val = Number(event.bank_details?.adeudo_pago || 0);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+    }
+    if (type === 'credito_automotriz') {
+        const val = Number(event.credit_details?.importe || 0);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+    }
+    return 0;
+};
+
+const eventsInVisibleRange = computed(() => {
+    const { start, end } = visibleRange.value;
+    const q = searchQuery.value.trim().toLowerCase();
+    return rawEvents.value.filter((ev) => {
+        const d = toDateKey(ev.start_time);
+        if (start && d < start) return false;
+        if (end && d >= end) return false;
+        return matchesSearch(ev, q);
+    });
+});
+
+const periodStats = computed(() => {
+    const stats = {
+        pago: { count: 0, amount: 0 },
+        corte: { count: 0, amount: 0 },
+        credito_automotriz: { count: 0, amount: 0 },
+        appointment: { count: 0, amount: 0 },
+    };
+    for (const ev of eventsInVisibleRange.value) {
+        const type = ev.type || 'appointment';
+        if (!stats[type]) continue;
+        stats[type].count += 1;
+        stats[type].amount += getEventAmount(ev);
+    }
+    return stats;
+});
+
+const sideAgendaGroups = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase();
+    const today = todayKey();
+    const limit7 = addDaysKey(7);
+    const { start, end } = visibleRange.value;
+
+    const filtered = rawEvents.value.filter((ev) => {
+        const type = ev.type || 'appointment';
+        if (activeTypes.value[type] === false) return false;
+        if (!matchesSearch(ev, q)) return false;
+        const d = toDateKey(ev.start_time);
+        if (sideTab.value === 'today') return d === today;
+        if (sideTab.value === 'upcoming') return d >= today && d <= limit7;
+        if (start && d < start) return false;
+        if (end && d >= end) return false;
+        return true;
+    });
+
+    const priority = { pago: 1, credito_automotriz: 2, corte: 3, appointment: 4 };
+    filtered.sort((a, b) => {
+        const da = toDateKey(a.start_time);
+        const db = toDateKey(b.start_time);
+        if (da !== db) return da.localeCompare(db);
+        const pa = priority[a.type || 'appointment'] || 9;
+        const pb = priority[b.type || 'appointment'] || 9;
+        if (pa !== pb) return pa - pb;
+        return String(a.title || '').localeCompare(String(b.title || ''));
+    });
+
+    const grouped = [];
+    const map = new Map();
+    for (const ev of filtered) {
+        const d = toDateKey(ev.start_time);
+        if (!map.has(d)) {
+            const group = { date: d, heading: formatDateHeading(d), items: [] };
+            map.set(d, group);
+            grouped.push(group);
+        }
+        map.get(d).items.push(ev);
+    }
+    return grouped;
+});
+
+const sideTotalCount = computed(() =>
+    sideAgendaGroups.value.reduce((acc, g) => acc + g.items.length, 0)
+);
+
+const onSearchInput = () => {
+    refreshCalendar(false);
+};
+
+const clearSearch = () => {
+    searchQuery.value = '';
+    refreshCalendar(false);
 };
 
 const calendarOptions = ref({
@@ -108,27 +263,49 @@ const form = useForm({
 
 async function fetchEvents(info, successCallback, failureCallback) {
     try {
-        const response = await axios.get('/agenda/events', {
-            params: {
-                start: info.startStr,
-                end: info.endStr
-            }
-        });
-        const events = response.data
-            .filter(event => activeTypes.value[event.type || 'appointment'] !== false)
+        const rangeKey = `${info.startStr}|${info.endStr}`;
+        visibleRange.value = {
+            start: String(info.startStr).slice(0, 10),
+            end: String(info.endStr).slice(0, 10),
+        };
+
+        if (rangeKey !== cachedRangeKey) {
+            const response = await axios.get('/agenda/events', {
+                params: {
+                    start: info.startStr,
+                    end: info.endStr
+                }
+            });
+            rawEvents.value = Array.isArray(response.data) ? response.data : [];
+            cachedRangeKey = rangeKey;
+        }
+
+        const q = searchQuery.value.trim().toLowerCase();
+        const events = rawEvents.value
+            .filter(event => activeTypes.value[event.type || 'appointment'] !== false && matchesSearch(event, q))
             .map(event => {
                 const type = event.type || 'appointment';
                 const isAllDay = type !== 'appointment';
                 const bd = event.bank_details || null;
                 const cd = event.credit_details || null;
                 let displayTitle = event.title;
+                let primaryLabel = event.title;
+                let secondaryLabel = event.client ? shortPersonName(event.client.razon_social) : '';
+                let badgeLabel = 'Cita';
+
                 if ((type === 'corte' || type === 'pago') && bd) {
-                    const tag = type === 'pago' ? 'Pago' : 'Corte';
-                    displayTitle = `${tag} · ${bd.banco || 'TDC'} · ${shortPersonName(bd.afiliado)}`;
-                } else if (type === 'credito_automotriz' && cd && cd.afiliado) {
-                    displayTitle = `Auto · ${shortPersonName(cd.afiliado)}`;
+                    badgeLabel = type === 'pago' ? 'Pago' : 'Corte';
+                    primaryLabel = bd.banco || 'TDC';
+                    secondaryLabel = `${bd.clave ? bd.clave + ' · ' : ''}${shortPersonName(bd.afiliado)}`;
+                    displayTitle = `${badgeLabel} · ${primaryLabel} · ${shortPersonName(bd.afiliado)}`;
+                } else if (type === 'credito_automotriz' && cd) {
+                    badgeLabel = 'Auto';
+                    primaryLabel = cd.acreedor || cd.concepto || 'Crédito Auto';
+                    secondaryLabel = shortPersonName(cd.afiliado || event.title);
+                    displayTitle = `Auto · ${secondaryLabel}`;
                 }
 
+                const amount = getEventAmount(event);
                 const textColors = {
                     corte: '#92400E',
                     pago: '#991B1B',
@@ -146,6 +323,10 @@ async function fetchEvents(info, successCallback, failureCallback) {
                     classNames: ['fc-cinsdei-event', `fc-cinsdei-${type}`],
                     extendedProps: {
                         full_title: event.title,
+                        primary_label: primaryLabel,
+                        secondary_label: secondaryLabel,
+                        badge_label: badgeLabel,
+                        amount_compact: formatCompactMoney(amount),
                         description: event.description,
                         client_id: event.client_id,
                         assigned_user_id: event.assigned_user_id,
@@ -197,11 +378,47 @@ function openNewEventModal() {
     isModalOpen.value = true;
 }
 
+function openRawEvent(ev) {
+    const type = ev.type || 'appointment';
+    if (type === 'credito_automotriz') {
+        selectedAutoCreditEvent.value = {
+            title: ev.title,
+            date: toDateKey(ev.start_time),
+            client_id: ev.client_id,
+            ...(ev.credit_details || {}),
+        };
+        return;
+    }
+    if (type === 'corte' || type === 'pago') {
+        selectedBankEvent.value = {
+            type,
+            title: ev.title,
+            description: ev.description || '',
+            date: toDateKey(ev.start_time),
+            client_id: ev.client_id,
+            afiliado: ev.client?.razon_social || '',
+            ...(ev.bank_details || {}),
+        };
+        return;
+    }
+
+    selectedEventId.value = ev.id;
+    form.title = ev.title || '';
+    form.description = ev.description || '';
+    form.start_time = String(ev.start_time || '').replace(' ', 'T').slice(0, 16);
+    form.end_time = String(ev.end_time || ev.start_time || '').replace(' ', 'T').slice(0, 16);
+    form.client_id = ev.client_id || '';
+    form.assigned_user_id = ev.assigned_user_id || '';
+
+    isEditing.value = true;
+    isModalOpen.value = true;
+}
+
 function handleEventClick(clickInfo) {
     const event = clickInfo.event;
     if (event.extendedProps.type === 'credito_automotriz') {
         selectedAutoCreditEvent.value = {
-            title: event.title,
+            title: event.extendedProps.full_title || event.title,
             date: event.start ? toLocalISOString(event.start).slice(0, 10) : '',
             client_id: event.extendedProps.client_id,
             ...(event.extendedProps.credit_details || {}),
@@ -211,7 +428,7 @@ function handleEventClick(clickInfo) {
     if (event.extendedProps.type === 'corte' || event.extendedProps.type === 'pago') {
         selectedBankEvent.value = {
             type: event.extendedProps.type,
-            title: event.title,
+            title: event.extendedProps.full_title || event.title,
             description: event.extendedProps.description || '',
             date: event.start ? toLocalISOString(event.start).slice(0, 10) : '',
             client_id: event.extendedProps.client_id,
@@ -223,7 +440,7 @@ function handleEventClick(clickInfo) {
 
     selectedEventId.value = event.id;
     
-    form.title = event.title;
+    form.title = event.extendedProps.full_title || event.title;
     form.description = event.extendedProps.description || '';
     form.start_time = toLocalISOString(event.start).slice(0, 16);
     form.end_time = event.end ? toLocalISOString(event.end).slice(0, 16) : form.start_time;
@@ -247,8 +464,7 @@ function handleEventDrop(dropInfo) {
     }, {
         preserveScroll: true,
         onSuccess: () => {
-            const calendarApi = dropInfo.view.calendar;
-            calendarApi.refetchEvents();
+            refreshCalendar(true);
         }
     });
 }
@@ -303,7 +519,10 @@ function closeModal() {
     form.reset();
 }
 
-function refreshCalendar() {
+function refreshCalendar(forceNetwork = true) {
+    if (forceNetwork) {
+        cachedRangeKey = '';
+    }
     if (fullCalendarRef.value) {
         const calendarApi = fullCalendarRef.value.getApi();
         if (calendarApi) {
@@ -361,22 +580,22 @@ function closeRouteModal() {
             <!-- Header TailAdmin -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Agenda y Calendario</h1>
-                    <p class="text-sm text-gray-500 mt-1">Organiza tus citas, visitas y genera el itinerario del día.</p>
+                    <h1 class="text-2xl font-bold text-gray-900 tracking-tight">Agenda y Calendario</h1>
+                    <p class="text-sm text-gray-500 mt-0.5">Control de citas, fechas de corte, pagos TDC y créditos automotrices.</p>
                 </div>
-                <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center">
-                    <button @click="generateRoute" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#12B76A] px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium text-white shadow-theme-xs hover:bg-[#0e9a59] transition-colors w-full sm:w-auto">
-                        <svg v-if="isLoadingRoute" class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <div class="grid grid-cols-2 gap-2.5 w-full sm:w-auto sm:flex sm:items-center">
+                    <button @click="generateRoute" class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors w-full sm:w-auto">
+                        <svg v-if="isLoadingRoute" class="animate-spin h-4 w-4 text-emerald-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
-                        <svg v-else class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <svg v-else class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                         </svg>
                         Ruta del Día
                     </button>
-                    <AppButton @click="openNewEventModal" variant="primary" class="w-full sm:w-auto justify-center text-xs sm:text-sm">
+                    <AppButton @click="openNewEventModal" variant="primary" class="w-full sm:w-auto justify-center text-xs sm:text-sm rounded-xl">
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                         </svg>
@@ -385,30 +604,183 @@ function closeRouteModal() {
                 </div>
             </div>
 
-            <!-- Calendar Card TailAdmin -->
-            <div class="rounded-2xl border border-gray-200 bg-white p-5 md:p-6 shadow-theme-xs space-y-4">
-                <!-- Leyenda interactiva (clic para filtrar por tipo) -->
-                <div class="flex flex-wrap items-center gap-2 text-xs pb-3 border-b border-gray-100">
-                    <span class="font-semibold text-gray-500 mr-1">Mostrar:</span>
-                    <button
-                        v-for="item in [
-                            { key: 'appointment', label: 'Citas y Visitas', dot: 'bg-[#465FFF]', activeCls: 'bg-[#ECF3FF] border-[#465FFF]/30 text-[#465FFF]' },
-                            { key: 'corte', label: 'Cortes TDC', dot: 'bg-[#F59E0B]', activeCls: 'bg-amber-50 border-amber-300 text-amber-800' },
-                            { key: 'pago', label: 'Pagos TDC', dot: 'bg-[#EF4444]', activeCls: 'bg-rose-50 border-rose-300 text-rose-700' },
-                            { key: 'credito_automotriz', label: 'Créditos Automotrices', dot: 'bg-[#7C3AED]', activeCls: 'bg-violet-50 border-violet-300 text-violet-700' },
-                        ]"
-                        :key="item.key"
-                        type="button"
-                        @click="toggleEventType(item.key)"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-medium transition-all"
-                        :class="activeTypes[item.key] ? item.activeCls : 'bg-white border-gray-200 text-gray-400 line-through opacity-70 hover:opacity-100'"
-                    >
-                        <span class="size-2.5 rounded-full" :class="item.dot"></span>
-                        <span>{{ item.label }}</span>
-                    </button>
+            <!-- KPIs del periodo visible (clic para activar/ocultar categoría) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <button
+                    v-for="kpi in [
+                        { key: 'pago', label: 'Pagos TDC', count: periodStats.pago.count, amount: periodStats.pago.amount, dot: 'bg-rose-500', ring: 'border-rose-200 bg-rose-50/40', text: 'text-rose-700', amtCls: 'text-rose-600' },
+                        { key: 'corte', label: 'Cortes TDC', count: periodStats.corte.count, amount: 0, dot: 'bg-amber-500', ring: 'border-amber-200 bg-amber-50/40', text: 'text-amber-800', amtCls: 'text-amber-700' },
+                        { key: 'credito_automotriz', label: 'Créditos Auto', count: periodStats.credito_automotriz.count, amount: periodStats.credito_automotriz.amount, dot: 'bg-violet-600', ring: 'border-violet-200 bg-violet-50/40', text: 'text-violet-800', amtCls: 'text-violet-700' },
+                        { key: 'appointment', label: 'Citas y Visitas', count: periodStats.appointment.count, amount: 0, dot: 'bg-[#465FFF]', ring: 'border-[#465FFF]/25 bg-[#ECF3FF]/50', text: 'text-[#3641F5]', amtCls: 'text-[#465FFF]' },
+                    ]"
+                    :key="kpi.key"
+                    type="button"
+                    @click="toggleEventType(kpi.key)"
+                    class="text-left rounded-2xl border px-4 py-3.5 transition-all shadow-theme-xs"
+                    :class="activeTypes[kpi.key] ? `${kpi.ring} hover:shadow-sm` : 'border-gray-200 bg-white opacity-55 hover:opacity-85'"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold" :class="activeTypes[kpi.key] ? kpi.text : 'text-gray-500'">
+                            <span class="size-2 rounded-full" :class="kpi.dot"></span>
+                            {{ kpi.label }}
+                        </span>
+                        <span class="text-[10px] font-medium uppercase tracking-wide" :class="activeTypes[kpi.key] ? 'text-gray-400' : 'text-gray-400 line-through'">
+                            {{ activeTypes[kpi.key] ? 'Visible' : 'Oculto' }}
+                        </span>
+                    </div>
+                    <div class="mt-2 flex items-baseline justify-between gap-2">
+                        <span class="text-2xl font-bold text-gray-900 tabular-nums">{{ kpi.count }}</span>
+                        <span v-if="kpi.amount > 0" class="text-xs font-mono font-semibold truncate" :class="kpi.amtCls">
+                            ${{ formatMoney(kpi.amount) }}
+                        </span>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Layout principal: Calendario + Panel lateral Próximos -->
+            <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-5 items-start">
+                <!-- Calendar Card TailAdmin -->
+                <div class="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 sm:p-6 shadow-theme-xs space-y-4">
+                    <!-- Barra de búsqueda rápida -->
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3.5 border-b border-gray-100">
+                        <div class="relative flex-1 max-w-md">
+                            <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.64 5.64a7.5 7.5 0 0010.61 10.61z" />
+                            </svg>
+                            <input
+                                v-model="searchQuery"
+                                @input="onSearchInput"
+                                type="text"
+                                placeholder="Buscar afiliado, clave, banco o cita..."
+                                class="h-10 w-full rounded-xl border border-gray-200 bg-gray-50/70 pl-9 pr-8 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 focus:border-[#465FFF] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10 transition"
+                            />
+                            <button
+                                v-if="searchQuery"
+                                type="button"
+                                @click="clearSearch"
+                                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-sm font-bold"
+                                aria-label="Limpiar búsqueda"
+                            >
+                                &times;
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-gray-400 hidden sm:block">
+                            Clic en cualquier tarjeta para ver el detalle completo.
+                        </p>
+                    </div>
+
+                    <FullCalendar ref="fullCalendarRef" :options="calendarOptions">
+                        <template #eventContent="arg">
+                            <div v-if="arg.view.type === 'dayGridMonth'" class="fc-chip-month">
+                                <span class="fc-chip-tag">{{ arg.event.extendedProps.badge_label }}</span>
+                                <span class="fc-chip-text">
+                                    {{ arg.event.extendedProps.primary_label }}<template v-if="arg.event.extendedProps.secondary_label"> · {{ arg.event.extendedProps.secondary_label }}</template>
+                                </span>
+                                <span v-if="arg.event.extendedProps.amount_compact" class="fc-chip-amt">{{ arg.event.extendedProps.amount_compact }}</span>
+                            </div>
+                            <div v-else class="fc-chip-card">
+                                <div class="fc-chip-card-top">
+                                    <span class="fc-chip-card-title">
+                                        <span v-if="arg.timeText" class="opacity-75 mr-1">{{ arg.timeText }}</span>{{ arg.event.extendedProps.primary_label }}
+                                    </span>
+                                    <span v-if="arg.event.extendedProps.amount_compact" class="fc-chip-card-amt">{{ arg.event.extendedProps.amount_compact }}</span>
+                                </div>
+                                <div v-if="arg.event.extendedProps.secondary_label" class="fc-chip-card-sub">
+                                    <span class="fc-chip-tag">{{ arg.event.extendedProps.badge_label }}</span>
+                                    <span class="truncate">{{ arg.event.extendedProps.secondary_label }}</span>
+                                </div>
+                            </div>
+                        </template>
+                    </FullCalendar>
                 </div>
 
-                <FullCalendar ref="fullCalendarRef" :options="calendarOptions" />
+                <!-- Panel lateral: Resumen rápido accionable -->
+                <aside class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden xl:sticky xl:top-6">
+                    <div class="px-4 py-3.5 border-b border-gray-100 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="text-sm font-bold text-gray-900">Agenda Rápida</h2>
+                            <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 tabular-nums">
+                                {{ sideTotalCount }}
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 rounded-xl bg-gray-100/90 p-1 text-xs font-semibold">
+                            <button
+                                v-for="tab in [
+                                    { key: 'today', label: 'Hoy' },
+                                    { key: 'upcoming', label: '7 días' },
+                                    { key: 'period', label: 'Periodo' },
+                                ]"
+                                :key="tab.key"
+                                type="button"
+                                @click="sideTab = tab.key"
+                                class="rounded-lg py-1.5 transition-all"
+                                :class="sideTab === tab.key ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-700'"
+                            >
+                                {{ tab.label }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="max-h-[640px] overflow-y-auto divide-y divide-gray-100">
+                        <div v-if="sideAgendaGroups.length === 0" class="px-5 py-10 text-center">
+                            <p class="text-sm font-medium text-gray-600">Sin eventos para mostrar</p>
+                            <p class="text-xs text-gray-400 mt-1">Prueba cambiando el rango, el filtro o la búsqueda.</p>
+                        </div>
+
+                        <div v-for="group in sideAgendaGroups" :key="group.date" class="p-3.5 space-y-2">
+                            <div class="flex items-center justify-between px-1">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">{{ group.heading }}</span>
+                                <span class="text-[10px] font-semibold text-gray-400">{{ group.items.length }}</span>
+                            </div>
+
+                            <button
+                                v-for="ev in group.items"
+                                :key="ev.id"
+                                type="button"
+                                @click="openRawEvent(ev)"
+                                class="w-full text-left rounded-xl border p-2.5 transition-all hover:shadow-xs"
+                                :class="{
+                                    'border-rose-200/80 bg-rose-50/40 hover:bg-rose-50/80': ev.type === 'pago',
+                                    'border-amber-200/80 bg-amber-50/40 hover:bg-amber-50/80': ev.type === 'corte',
+                                    'border-violet-200/80 bg-violet-50/40 hover:bg-violet-50/80': ev.type === 'credito_automotriz',
+                                    'border-[#C7D7FE] bg-[#ECF3FF]/40 hover:bg-[#ECF3FF]/80': !ev.type || ev.type === 'appointment',
+                                }"
+                            >
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5">
+                                            <span
+                                                class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-tight"
+                                                :class="{
+                                                    'bg-rose-100 text-rose-700': ev.type === 'pago',
+                                                    'bg-amber-100 text-amber-800': ev.type === 'corte',
+                                                    'bg-violet-100 text-violet-700': ev.type === 'credito_automotriz',
+                                                    'bg-[#DDE7FF] text-[#3641F5]': !ev.type || ev.type === 'appointment',
+                                                }"
+                                            >
+                                                {{ ev.type === 'pago' ? 'Pago' : ev.type === 'corte' ? 'Corte' : ev.type === 'credito_automotriz' ? 'Auto' : 'Cita' }}
+                                            </span>
+                                            <span class="text-xs font-bold text-gray-900 truncate">
+                                                {{ ev.bank_details?.banco || ev.credit_details?.acreedor || ev.title }}
+                                            </span>
+                                        </div>
+                                        <p class="text-[11px] text-gray-600 truncate mt-1">
+                                            <span v-if="ev.bank_details?.clave" class="font-mono font-semibold text-gray-500 mr-1">{{ ev.bank_details.clave }}</span>
+                                            {{ ev.bank_details?.afiliado || ev.credit_details?.afiliado || ev.client?.razon_social || ev.description || 'Sin afiliado' }}
+                                        </p>
+                                    </div>
+                                    <span
+                                        v-if="getEventAmount(ev) > 0"
+                                        class="shrink-0 font-mono text-xs font-bold"
+                                        :class="ev.type === 'credito_automotriz' ? 'text-violet-700' : 'text-rose-600'"
+                                    >
+                                        ${{ formatMoney(getEventAmount(ev)) }}
+                                    </span>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                </aside>
             </div>
         </div>
 
@@ -759,38 +1131,77 @@ function closeRouteModal() {
 }
 .fc-theme-standard th {
     background-color: #F9FAFB !important;
-    border-color: #F2F4F7 !important;
-    padding: 0.75rem 0.5rem !important;
-    font-weight: 500 !important;
-    font-size: 0.75rem !important;
+    border-color: #EAECF0 !important;
+    padding: 0.7rem 0.5rem !important;
+    font-weight: 600 !important;
+    font-size: 0.72rem !important;
     text-transform: uppercase !important;
     letter-spacing: 0.05em !important;
     color: #667085 !important;
 }
 .fc-theme-standard td, .fc-theme-standard .fc-scrollgrid {
-    border-color: #F2F4F7 !important;
+    border-color: #EAECF0 !important;
+}
+.fc .fc-scrollgrid {
+    border-radius: 0.75rem !important;
+    overflow: hidden !important;
 }
 .fc .fc-daygrid-day-number {
-    font-size: 0.8125rem !important;
-    font-weight: 500 !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
     color: #344054 !important;
-    padding: 0.5rem !important;
+    padding: 0.35rem 0.45rem !important;
+    margin: 0.25rem !important;
+    line-height: 1 !important;
 }
 .fc .fc-day-today {
-    background-color: rgba(70, 95, 255, 0.04) !important;
+    background-color: rgba(70, 95, 255, 0.035) !important;
 }
 .fc .fc-day-today .fc-daygrid-day-number {
-    color: #465FFF !important;
+    background-color: #465FFF !important;
+    color: #FFFFFF !important;
+    border-radius: 9999px !important;
+    min-width: 1.65rem !important;
+    height: 1.65rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     font-weight: 700 !important;
+}
+.fc .fc-daygrid-more-link {
+    display: inline-block !important;
+    margin-top: 2px !important;
+    padding: 2px 6px !important;
+    border-radius: 0.375rem !important;
+    font-size: 0.7rem !important;
+    font-weight: 600 !important;
+    color: #465FFF !important;
+    background-color: #ECF3FF !important;
+}
+.fc .fc-daygrid-more-link:hover {
+    background-color: #DDE7FF !important;
+}
+.fc .fc-popover {
+    border-radius: 0.875rem !important;
+    border: 1px solid #E5E7EB !important;
+    box-shadow: 0 12px 24px -4px rgba(16, 24, 40, 0.12) !important;
+    overflow: hidden !important;
+}
+.fc .fc-popover-header {
+    background-color: #F9FAFB !important;
+    padding: 0.6rem 0.75rem !important;
+    font-size: 0.78rem !important;
+    font-weight: 700 !important;
+    color: #1F2A37 !important;
 }
 .fc-event {
     cursor: pointer;
-    border-radius: 0.45rem !important;
-    padding: 3px 7px !important;
+    border-radius: 0.5rem !important;
+    padding: 3px 6px !important;
     font-size: 0.72rem !important;
     font-weight: 600 !important;
     line-height: 1.25 !important;
-    box-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.06) !important;
+    box-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.04) !important;
     transition: transform 0.1s ease, filter 0.15s ease !important;
 }
 .fc .fc-daygrid-event-harness {
@@ -798,15 +1209,74 @@ function closeRouteModal() {
 }
 .fc .fc-dayGridWeek-view .fc-daygrid-event {
     white-space: normal !important;
-    padding: 5px 8px !important;
+    padding: 6px 8px !important;
 }
 .fc .fc-dayGridWeek-view .fc-daygrid-day-frame {
-    min-height: 220px !important;
+    min-height: 260px !important;
     padding: 4px !important;
 }
-.fc .fc-dayGridWeek-view .fc-event-title {
-    white-space: normal !important;
-    word-break: break-word !important;
+.fc-chip-month {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    width: 100%;
+}
+.fc-chip-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.fc-chip-tag {
+    flex-shrink: 0;
+    font-size: 0.62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    opacity: 0.8;
+}
+.fc-chip-amt {
+    flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.66rem;
+    font-weight: 700;
+}
+.fc-chip-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+}
+.fc-chip-card-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+}
+.fc-chip-card-title {
+    font-size: 0.73rem;
+    font-weight: 700;
+    line-height: 1.2;
+    word-break: break-word;
+}
+.fc-chip-card-amt {
+    flex-shrink: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+.fc-chip-card-sub {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.67rem;
+    font-weight: 500;
+    opacity: 0.9;
+    min-width: 0;
 }
 .fc-cinsdei-event .fc-event-main,
 .fc-cinsdei-event .fc-event-title,
