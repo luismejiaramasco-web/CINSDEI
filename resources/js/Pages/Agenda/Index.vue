@@ -230,11 +230,6 @@ const isModalOpen = ref(false);
 const isEditing = ref(false);
 const selectedEventId = ref(null);
 
-const isRouteModalOpen = ref(false);
-const routeStops = ref([]);
-const mapsUrl = ref('');
-const isLoadingRoute = ref(false);
-
 const selectedAutoCreditEvent = ref(null);
 const selectedBankEvent = ref(null);
 const copiedField = ref('');
@@ -532,44 +527,6 @@ function refreshCalendar(forceNetwork = true) {
     }
     router.reload({ only: ['events'] });
 }
-
-async function generateRoute() {
-    try {
-        isLoadingRoute.value = true;
-        let dateStr = new Date().toISOString().slice(0, 10);
-        const response = await axios.get('/agenda/route', { params: { date: dateStr } });
-        const stops = response.data;
-        
-        routeStops.value = stops;
-        
-        if (stops.length > 0) {
-            let url = 'https://www.google.com/maps/dir/?api=1';
-            if (stops.length === 1) {
-                url += `&destination=${encodeURIComponent(stops[0].address)}`;
-            } else {
-                const destination = stops[stops.length - 1].address;
-                url += `&destination=${encodeURIComponent(destination)}`;
-                
-                const waypoints = stops.slice(0, stops.length - 1).map(s => encodeURIComponent(s.address)).join('|');
-                url += `&waypoints=${waypoints}`;
-            }
-            mapsUrl.value = url;
-        } else {
-            mapsUrl.value = '';
-        }
-        
-        isRouteModalOpen.value = true;
-    } catch (e) {
-        console.error('Error fetching route:', e);
-        alert('Hubo un error al generar la ruta.');
-    } finally {
-        isLoadingRoute.value = false;
-    }
-}
-
-function closeRouteModal() {
-    isRouteModalOpen.value = false;
-}
 </script>
 
 <template>
@@ -583,18 +540,7 @@ function closeRouteModal() {
                     <h1 class="text-2xl font-bold text-gray-900 tracking-tight">Agenda y Calendario</h1>
                     <p class="text-sm text-gray-500 mt-0.5">Control de citas, fechas de corte, pagos TDC y créditos automotrices.</p>
                 </div>
-                <div class="grid grid-cols-2 gap-2.5 w-full sm:w-auto sm:flex sm:items-center">
-                    <button @click="generateRoute" class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors w-full sm:w-auto">
-                        <svg v-if="isLoadingRoute" class="animate-spin h-4 w-4 text-emerald-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        <svg v-else class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        Ruta del Día
-                    </button>
+                <div class="w-full sm:w-auto sm:flex sm:items-center">
                     <AppButton @click="openNewEventModal" variant="primary" class="w-full sm:w-auto justify-center text-xs sm:text-sm rounded-xl">
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -1042,53 +988,6 @@ function closeRouteModal() {
                             </button>
                         </div>
                     </form>
-                </div>
-            </div>
-        </div>
-
-        <!-- Route Modal -->
-        <div v-if="isRouteModalOpen" class="fixed z-50 inset-0 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-            <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity" aria-hidden="true" @click="closeRouteModal"></div>
-                <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-theme-lg border border-gray-200 transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-                    <div class="p-6">
-                        <div class="flex items-start gap-4">
-                            <div class="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-[#ECF3FF] text-[#465FFF]">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                </svg>
-                            </div>
-                            <div class="flex-1">
-                                <h3 class="text-lg font-semibold text-gray-800" id="modal-title">
-                                    Itinerario de Hoy
-                                </h3>
-                                <div class="mt-4">
-                                    <div v-if="routeStops.length === 0" class="text-sm text-gray-500">
-                                        No hay citas con dirección asignada para el día de hoy.
-                                    </div>
-                                    <ul v-else class="divide-y divide-gray-100">
-                                        <li v-for="(stop, index) in routeStops" :key="stop.id" class="py-3 flex">
-                                            <div>
-                                                <p class="text-sm font-semibold text-gray-800">{{ index + 1 }}. {{ stop.time }} - {{ stop.client_name }}</p>
-                                                <p class="text-xs text-gray-500">{{ stop.address }}</p>
-                                                <p class="text-xs text-[#465FFF] font-medium mt-0.5">{{ stop.title }}</p>
-                                            </div>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="bg-gray-50/75 border-t border-gray-100 px-6 py-4 flex flex-col sm:flex-row-reverse gap-3">
-                        <a v-if="mapsUrl" :href="mapsUrl" target="_blank" class="inline-flex items-center justify-center rounded-lg bg-[#12B76A] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#0e9a59]">
-                            Abrir en Google Maps
-                        </a>
-                        <button type="button" @click="closeRouteModal" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
-                            Cerrar
-                        </button>
-                    </div>
                 </div>
             </div>
         </div>
