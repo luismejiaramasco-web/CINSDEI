@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 
 const props = defineProps({
     employees: { type: Array, default: () => [] },
@@ -10,7 +10,7 @@ const props = defineProps({
     reporteSemanal: { type: Object, default: () => ({ dias: [], empleados: [], totales: {} }) },
     reportesPeriodo: {
         type: Object,
-        default: () => ({ nomina: [], nomina_totales: {}, retardos: [], incidencias: [], dias_habiles: 0 }),
+        default: () => ({ nomina: [], nomina_totales: {}, retardos: [], incidencias: [], extras: [], dias_habiles: 0 }),
     },
     hoyEnVivo: {
         type: Object,
@@ -22,9 +22,9 @@ const props = defineProps({
 });
 
 const activeTab = ref('hoy'); // 'hoy' | 'semanal' | 'reportes' | 'personal'
-const activeReport = ref('nomina'); // 'nomina' | 'retardos' | 'incidencias' | 'resumen_diario' | 'detalle'
-const liveStatusFilter = ref('todos'); // 'todos' | 'en_turno' | 'en_comida' | 'salida' | 'ausente'
-const incidentFilter = ref('todos'); // 'todos' | 'sin_salida' | 'falta'
+const activeReport = ref('nomina'); // 'nomina' | 'extras' | 'retardos' | 'incidencias' | 'resumen_diario' | 'detalle'
+const liveStatusFilter = ref('todos');
+const incidentFilter = ref('todos');
 const searchQuery = ref('');
 
 const fechaInicio = ref(props.filters.fecha_inicio || '');
@@ -32,12 +32,29 @@ const fechaFin = ref(props.filters.fecha_fin || '');
 const employeeFilter = ref(props.filters.employee_id || '');
 const semanaRef = ref(props.filters.semana || props.reporteSemanal?.semana_inicio || '');
 const copiedKiosk = ref(false);
+const refreshing = ref(false);
 const revealedPins = ref({});
 const lightboxPhoto = ref(null);
+const selectedEmployeeId = ref(null);
+
+// Reloj en vivo (actualiza cada 30s para tiempo transcurrido en turno)
+const nowTick = ref(Date.now());
+let clockTimer = null;
+onMounted(() => {
+    clockTimer = setInterval(() => { nowTick.value = Date.now(); }, 30000);
+});
+onBeforeUnmount(() => {
+    if (clockTimer) clearInterval(clockTimer);
+});
 
 const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-const todayIso = computed(() => fmtDate(new Date()));
+const todayIso = computed(() => fmtDate(new Date(nowTick.value)));
+const liveClockText = computed(() =>
+    new Date(nowTick.value).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: true })
+);
+const generatedDateText = computed(() =>
+    new Date(nowTick.value).toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' })
+);
 
 const initialsOf = (name) => {
     const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -51,6 +68,36 @@ const formatDateShort = (iso) => {
     const [y, m, d] = String(iso).split('-').map(Number);
     if (!y || !m || !d) return iso;
     return new Date(y, m - 1, d).toLocaleDateString('es-MX', { day: '2-digit', month: 'short' });
+};
+
+// Tiempo transcurrido en vivo para colaboradores en turno
+const liveShiftElapsed = (emp) => {
+    if (!emp?.entrada || emp.salida) return null;
+    const [hh, mm] = String(emp.entrada).split(':').map(Number);
+    if (Number.isNaN(hh) || Number.isNaN(mm)) return null;
+    const now = new Date(nowTick.value);
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0);
+    let diffMins = Math.max(0, Math.floor((now.getTime() - start.getTime()) / 60000));
+    if (emp.comida_inicio && emp.comida_fin) {
+        const [ciH, ciM] = String(emp.comida_inicio).split(':').map(Number);
+        const [cfH, cfM] = String(emp.comida_fin).split(':').map(Number);
+        const lunch = Math.max(0, (cfH * 60 + cfM) - (ciH * 60 + ciM));
+        diffMins = Math.max(0, diffMins - lunch);
+    }
+    const pct = Math.min(100, Math.round((diffMins / 480) * 100));
+    return {
+        label: `${Math.floor(diffMins / 60)}h ${String(diffMins % 60).padStart(2, '0')}m`,
+        pct,
+    };
+};
+
+const refreshLive = () => {
+    refreshing.value = true;
+    router.reload({
+        preserveScroll: true,
+        preserveState: true,
+        onFinish: () => { refreshing.value = false; },
+    });
 };
 
 const applyFilters = () => {
@@ -86,9 +133,8 @@ const setPeriodPreset = (mode) => {
         fechaInicio.value = fmtDate(today);
         fechaFin.value = fmtDate(today);
     } else if (mode === 'semana') {
-        const dow = (today.getDay() + 6) % 7; // 0 = lunes
-        const monday = new Date(y, m, day - dow);
-        fechaInicio.value = fmtDate(monday);
+        const dow = (today.getDay() + 6) % 7;
+        fechaInicio.value = fmtDate(new Date(y, m, day - dow));
         fechaFin.value = fmtDate(today);
     } else if (mode === 'quincena') {
         if (day <= 15) {
@@ -113,19 +159,24 @@ const setPeriodPreset = (mode) => {
     applyFilters();
 };
 
-const exportUrl = computed(() => {
+const buildExportUrl = (tipo, overrideEmpId = null) => {
     const params = new URLSearchParams();
-    if (activeTab.value === 'semanal') {
-        params.set('tipo', 'semanal');
+    params.set('tipo', tipo);
+    if (tipo === 'semanal') {
         if (semanaRef.value) params.set('semana', semanaRef.value);
     } else {
-        const tipo = activeTab.value === 'reportes' ? activeReport.value : 'nomina';
-        params.set('tipo', tipo);
         if (fechaInicio.value) params.set('fecha_inicio', fechaInicio.value);
         if (fechaFin.value) params.set('fecha_fin', fechaFin.value);
     }
-    if (employeeFilter.value) params.set('employee_id', employeeFilter.value);
+    const empId = overrideEmpId ?? employeeFilter.value;
+    if (empId) params.set('employee_id', String(empId));
     return `${route('asistencias.export')}?${params.toString()}`;
+};
+
+const exportUrl = computed(() => {
+    if (activeTab.value === 'semanal') return buildExportUrl('semanal');
+    const tipo = activeTab.value === 'reportes' ? activeReport.value : 'nomina';
+    return buildExportUrl(tipo);
 });
 
 const printReport = () => {
@@ -143,40 +194,47 @@ const copyKioskLink = async () => {
     }
 };
 
-// Catálogo de los 5 reportes estándar de reloj checador
+// Catálogo simétrico 3x2 de los 6 reportes estándar de reloj checador
 const reportCatalog = computed(() => [
     {
         key: 'nomina',
-        title: 'Nómina y Horas',
-        desc: 'Concentrado por empleado: días, faltas, retardos y horas netas.',
+        title: 'Nómina Consolidada',
+        desc: 'Días, faltas, retardos, horas regulares, extra y netas por colaborador.',
         count: props.reportesPeriodo?.nomina?.length || 0,
         accent: 'text-[#465FFF] bg-[#ECF3FF]',
     },
     {
+        key: 'extras',
+        title: 'Horas Extra y Comidas',
+        desc: 'Jornadas mayores a 8 horas y tiempos de comida superiores a 60 min.',
+        count: props.reportesPeriodo?.extras?.length || 0,
+        accent: (props.reportesPeriodo?.extras?.length || 0) > 0 ? 'text-indigo-700 bg-indigo-50' : 'text-gray-600 bg-gray-100',
+    },
+    {
         key: 'retardos',
-        title: 'Retardos',
-        desc: 'Llegadas fuera de tolerancia con minutos acumulados.',
+        title: 'Retardos y Puntualidad',
+        desc: 'Entradas fuera de tolerancia con horario programado y minutos.',
         count: props.reportesPeriodo?.retardos?.length || 0,
         accent: (props.reportesPeriodo?.retardos?.length || 0) > 0 ? 'text-rose-700 bg-rose-50' : 'text-emerald-700 bg-emerald-50',
     },
     {
         key: 'incidencias',
         title: 'Faltas y Sin Salida',
-        desc: 'Ausencias en días hábiles y jornadas abiertas sin cierre.',
+        desc: 'Ausencias en días hábiles y jornadas abiertas con resolución en 1 clic.',
         count: props.reportesPeriodo?.incidencias?.length || 0,
         accent: (props.reportesPeriodo?.incidencias?.length || 0) > 0 ? 'text-amber-800 bg-amber-50' : 'text-emerald-700 bg-emerald-50',
     },
     {
         key: 'resumen_diario',
         title: 'Asistencia Diaria',
-        desc: 'Entrada, comida, salida, horas netas y fotos por día.',
+        desc: 'Entrada, comida, salida, horas netas y evidencia fotográfica diaria.',
         count: props.resumenDiario?.length || 0,
         accent: 'text-gray-700 bg-gray-100',
     },
     {
         key: 'detalle',
-        title: 'Bitácora Completa',
-        desc: 'Historial cronológico de cada checada con foto y borrado.',
+        title: 'Bitácora de Checadas',
+        desc: 'Historial cronológico movimiento por movimiento con auditoría.',
         count: props.attendances?.length || 0,
         accent: 'text-gray-700 bg-gray-100',
     },
@@ -189,13 +247,9 @@ const activeReportMeta = computed(() =>
 // KPIs principales
 const kpis = computed(() => {
     const conteos = props.hoyEnVivo?.conteos || {};
+    const tot = props.reportesPeriodo?.nomina_totales || {};
     const activos = props.employees.filter((e) => e.activo).length;
     const presentesHoy = (conteos.en_turno || 0) + (conteos.en_comida || 0) + (conteos.salida || 0);
-    const totalIncidencias = props.reportesPeriodo?.incidencias?.length || 0;
-    const totalRetardosPeriodo = props.reportesPeriodo?.retardos?.length || 0;
-    const totalMinRetardo = props.reportesPeriodo?.nomina_totales?.minutos_retardo || 0;
-    const totalIncompletas = props.reportesPeriodo?.nomina_totales?.incompletas || 0;
-    const totalFaltas = props.reportesPeriodo?.nomina_totales?.faltas || 0;
 
     return {
         activos,
@@ -205,12 +259,80 @@ const kpis = computed(() => {
         salida: conteos.salida || 0,
         ausenteHoy: conteos.ausente || 0,
         retardosHoy: conteos.retardos || 0,
-        totalIncidencias,
-        totalRetardosPeriodo,
-        totalMinRetardo,
-        totalIncompletas,
-        totalFaltas,
+        totalIncidencias: props.reportesPeriodo?.incidencias?.length || 0,
+        totalRetardosPeriodo: props.reportesPeriodo?.retardos?.length || 0,
+        totalMinRetardo: tot.minutos_retardo || 0,
+        totalIncompletas: tot.incompletas || 0,
+        totalFaltas: tot.faltas || 0,
+        horasExtraPeriodo: tot.horas_extra || '0h 00m',
+        horasExtraDecimal: Number(tot.horas_extra_decimal || 0),
+        comidasExcedidas: tot.comidas_excedidas || 0,
     };
+});
+
+// Analítica visual del periodo para Centro de Reportes
+const periodAnalytics = computed(() => {
+    const nomina = props.reportesPeriodo?.nomina || [];
+    const tot = props.reportesPeriodo?.nomina_totales || {};
+    const targetHours = Math.max(8, Number(props.reportesPeriodo?.dias_habiles || 1) * 8);
+
+    const topEmployees = [...nomina]
+        .sort((a, b) => Number(b.horas_decimal || 0) - Number(a.horas_decimal || 0))
+        .slice(0, 6)
+        .map((e) => ({
+            ...e,
+            pct: Math.min(100, Math.round((Number(e.horas_decimal || 0) / targetHours) * 100)),
+        }));
+
+    const dias = Number(tot.dias_trabajados || 0);
+    const retardos = Number(tot.retardos || 0);
+    const puntuales = Math.max(0, dias - retardos);
+    const faltas = Number(tot.faltas || 0);
+    const incompletas = Number(tot.incompletas || 0);
+    const denom = Math.max(1, puntuales + retardos + faltas);
+    const puntualPct = Math.round((puntuales / denom) * 100);
+    const retardoPct = Math.round((retardos / denom) * 100);
+    const faltaPct = Math.max(0, 100 - puntualPct - retardoPct);
+
+    const avgPunctuality = nomina.length
+        ? Math.round(nomina.reduce((acc, r) => acc + Number(r.puntualidad_pct || 0), 0) / nomina.length)
+        : 100;
+
+    return {
+        targetHours,
+        topEmployees,
+        puntuales,
+        retardos,
+        faltas,
+        incompletas,
+        puntualPct,
+        retardoPct,
+        faltaPct,
+        avgPunctuality,
+    };
+});
+
+// Ficha Individual del Colaborador (Slide-Over Drawer)
+const openEmployeeProfile = (empId) => {
+    selectedEmployeeId.value = Number(empId);
+};
+
+const closeEmployeeProfile = () => {
+    selectedEmployeeId.value = null;
+};
+
+const selectedProfile = computed(() => {
+    if (!selectedEmployeeId.value) return null;
+    const id = selectedEmployeeId.value;
+    const employee = props.employees.find((e) => Number(e.id) === id);
+    if (!employee) return null;
+
+    const nominaRow = (props.reportesPeriodo?.nomina || []).find((n) => Number(n.employee_id) === id) || null;
+    const todayRow = (props.hoyEnVivo?.empleados || []).find((h) => Number(h.employee_id) === id) || null;
+    const dailyRows = (props.resumenDiario || []).filter((r) => Number(r.employee_id) === id);
+    const incidents = (props.reportesPeriodo?.incidencias || []).filter((i) => Number(i.employee_id) === id);
+
+    return { employee, nominaRow, todayRow, dailyRows, incidents };
 });
 
 // Filtrado por buscador
@@ -235,6 +357,12 @@ const filteredNomina = computed(() => {
     const list = props.reportesPeriodo?.nomina || [];
     if (!normalizedQuery.value) return list;
     return list.filter((e) => `${e.empleado || ''} ${e.puesto || ''}`.toLowerCase().includes(normalizedQuery.value));
+});
+
+const filteredExtras = computed(() => {
+    const list = props.reportesPeriodo?.extras || [];
+    if (!normalizedQuery.value) return list;
+    return list.filter((e) => `${e.empleado || ''} ${e.puesto || ''} ${e.fecha || ''}`.toLowerCase().includes(normalizedQuery.value));
 });
 
 const filteredRetardos = computed(() => {
@@ -270,7 +398,6 @@ const filteredEmployees = computed(() => {
     return list.filter((e) => `${e.nombre || ''} ${e.puesto || ''}`.toLowerCase().includes(normalizedQuery.value));
 });
 
-// Etiquetas y colores de estado en vivo
 const liveStatusMeta = (estado) => {
     if (estado === 'en_turno') return { label: 'En turno', cls: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' };
     if (estado === 'en_comida') return { label: 'En comida', cls: 'bg-amber-50 text-amber-800', dot: 'bg-amber-500' };
@@ -309,7 +436,7 @@ const openCellPunch = (emp, fecha, cell) => {
         else nextTipo = 'salida';
     }
     openAddPunch({
-        employee_id: emp.employee_id,
+        employee_id: emp.employee_id ?? emp.id,
         fecha,
         tipo: nextTipo,
     });
@@ -368,6 +495,21 @@ const openEditEmployee = (emp) => {
     showEmpModal.value = true;
 };
 
+const toggleEmployeeActive = (emp) => {
+    router.put(
+        route('asistencias.employees.update', emp.id),
+        {
+            nombre: emp.nombre,
+            puesto: emp.puesto || '',
+            pin: emp.pin,
+            hora_entrada: emp.hora_entrada || '',
+            tolerancia_minutos: emp.tolerancia_minutos ?? 10,
+            activo: !emp.activo,
+        },
+        { preserveScroll: true, preserveState: true }
+    );
+};
+
 const saveEmployee = () => {
     if (editingEmployee.value) {
         empForm.put(route('asistencias.employees.update', editingEmployee.value.id), {
@@ -408,18 +550,45 @@ const tipoBadgeClass = (tipo) => {
     <Head title="Reloj Checador y Reportes - CINSDEI" />
 
     <AuthenticatedLayout>
-        <div class="space-y-6">
+        <div class="checador-page space-y-6">
+            <!-- MEMBRETE CORPORATIVO SOLO PARA IMPRESIÓN / PDF -->
+            <div class="hidden print:block border-b-2 border-gray-900 pb-4 mb-6">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-widest text-gray-500">CINSDEI · Control de Asistencia</p>
+                        <h1 class="text-xl font-bold text-gray-900 mt-1">
+                            {{ activeTab === 'semanal' ? 'Reporte Semanal de Horas Trabajadas' : (activeTab === 'reportes' ? activeReportMeta.title : 'Reporte de Asistencia del Personal') }}
+                        </h1>
+                        <p class="text-xs text-gray-600 mt-0.5">
+                            Periodo:
+                            <strong v-if="activeTab === 'semanal'">{{ reporteSemanal.semana_inicio }} al {{ reporteSemanal.semana_fin }}</strong>
+                            <strong v-else>{{ fechaInicio }} al {{ fechaFin }}</strong>
+                        </p>
+                    </div>
+                    <div class="text-right text-xs text-gray-600">
+                        <p>Generado: <strong>{{ generatedDateText }}</strong></p>
+                        <p v-if="$page.props.auth?.user?.name">Emitido por: {{ $page.props.auth.user.name }}</p>
+                    </div>
+                </div>
+            </div>
+
             <!-- ENCABEZADO EJECUTIVO -->
             <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-1 print:hidden">
                 <div>
-                    <p class="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
-                        Control de Asistencia
-                    </p>
+                    <div class="flex items-center gap-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
+                            Control de Asistencia
+                        </p>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                            <span class="size-1.5 rounded-full bg-emerald-500"></span>
+                            {{ liveClockText }}
+                        </span>
+                    </div>
                     <h1 class="text-2xl font-bold text-gray-900 tracking-tight mt-0.5">
                         Reloj Checador y Reportes
                     </h1>
                     <p class="text-sm text-gray-500 mt-0.5">
-                        Monitoreo diario en vivo, horas por semana, reportes de nómina e incidencias.
+                        Monitoreo en vivo, control de horas, cálculo de tiempo extra, nómina e incidencias.
                     </p>
                 </div>
 
@@ -439,7 +608,6 @@ const tipoBadgeClass = (tipo) => {
                             type="button"
                             @click="copyKioskLink"
                             class="inline-flex items-center gap-1 px-2.5 py-2.5 border-l border-gray-200 text-[11px] font-semibold text-gray-500 hover:bg-gray-50 hover:text-gray-800 transition-colors"
-                            title="Copiar enlace del kiosco"
                         >
                             <span>{{ copiedKiosk ? 'Copiado' : 'Copiar' }}</span>
                         </button>
@@ -469,9 +637,8 @@ const tipoBadgeClass = (tipo) => {
                 </div>
             </div>
 
-            <!-- 4 KPIs CLAROS Y DIRECTOS -->
+            <!-- 4 KPIs EJECUTIVOS -->
             <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 print:hidden">
-                <!-- KPI 1: Asistencia Hoy -->
                 <button
                     type="button"
                     @click="activeTab = 'hoy'"
@@ -500,7 +667,6 @@ const tipoBadgeClass = (tipo) => {
                     </div>
                 </button>
 
-                <!-- KPI 2: Horas Semana -->
                 <button
                     type="button"
                     @click="activeTab = 'semanal'"
@@ -523,12 +689,11 @@ const tipoBadgeClass = (tipo) => {
                         </span>
                     </div>
                     <div class="mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
-                        <span>Brutas <strong class="font-mono text-gray-700">{{ reporteSemanal.totales?.horas_brutas || '0h 00m' }}</strong></span>
+                        <span>Extra periodo: <strong class="font-mono text-indigo-700">{{ kpis.horasExtraPeriodo }}</strong></span>
                         <span>Comida <strong class="font-mono text-amber-700">-{{ reporteSemanal.totales?.horas_comida || '0h 00m' }}</strong></span>
                     </div>
                 </button>
 
-                <!-- KPI 3: Retardos en Periodo -->
                 <button
                     type="button"
                     @click="activeTab = 'reportes'; activeReport = 'retardos'"
@@ -554,12 +719,11 @@ const tipoBadgeClass = (tipo) => {
                         </span>
                     </div>
                     <div class="mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
-                        <span>Hoy: <strong class="text-gray-700">{{ kpis.retardosHoy }}</strong></span>
+                        <span>Puntualidad: <strong class="text-gray-700">{{ periodAnalytics.avgPunctuality }}%</strong></span>
                         <span class="text-[#465FFF] font-semibold">Ver reporte &rarr;</span>
                     </div>
                 </button>
 
-                <!-- KPI 4: Faltas e Incompletas -->
                 <button
                     type="button"
                     @click="activeTab = 'reportes'; activeReport = 'incidencias'"
@@ -586,14 +750,13 @@ const tipoBadgeClass = (tipo) => {
                     </div>
                     <div class="mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
                         <span>Faltas: <strong class="text-gray-700">{{ kpis.totalFaltas }}</strong></span>
-                        <span class="text-[#465FFF] font-semibold">Revisar &rarr;</span>
+                        <span class="text-[#465FFF] font-semibold">Resolver &rarr;</span>
                     </div>
                 </button>
             </div>
 
-            <!-- CONTENEDOR PRINCIPAL: 4 SECCIONES CLARAS -->
-            <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
-                <!-- Navegación principal + Buscador -->
+            <!-- CONTENEDOR PRINCIPAL: 4 SECCIONES -->
+            <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden print:border-0 print:shadow-none">
                 <div class="px-5 pt-4 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3 print:hidden">
                     <div class="flex items-center gap-6 overflow-x-auto -mb-px">
                         <button
@@ -623,7 +786,7 @@ const tipoBadgeClass = (tipo) => {
                         >
                             <span>Centro de Reportes</span>
                             <span class="rounded-full px-2 py-0.5 text-[10px] font-bold" :class="activeTab === 'reportes' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-500'">
-                                5
+                                6
                             </span>
                         </button>
                         <button
@@ -662,10 +825,10 @@ const tipoBadgeClass = (tipo) => {
                 </div>
 
                 <!-- ========================================================= -->
-                <!-- PESTAÑA 1: HOY EN VIVO (QUIÉN ESTÁ TRABAJANDO HOY)        -->
+                <!-- PESTAÑA 1: HOY EN VIVO                                    -->
                 <!-- ========================================================= -->
                 <div v-if="activeTab === 'hoy'">
-                    <div class="px-5 py-3.5 bg-gray-50/60 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="px-5 py-3.5 bg-gray-50/60 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <button
                                 v-for="pill in [
@@ -693,9 +856,20 @@ const tipoBadgeClass = (tipo) => {
                             </button>
                         </div>
 
-                        <span class="text-xs text-gray-500 font-mono">
-                            Hoy: <strong class="text-gray-800">{{ hoyEnVivo.fecha || todayIso }}</strong>
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-gray-500 font-mono">{{ hoyEnVivo.fecha || todayIso }}</span>
+                            <button
+                                type="button"
+                                @click="refreshLive"
+                                :disabled="refreshing"
+                                class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF] transition-colors"
+                            >
+                                <svg class="size-3.5" :class="refreshing ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                                {{ refreshing ? 'Actualizando...' : 'Actualizar' }}
+                            </button>
+                        </div>
                     </div>
 
                     <div v-if="!filteredTodayEmployees.length" class="px-6 py-12 text-center">
@@ -712,8 +886,8 @@ const tipoBadgeClass = (tipo) => {
                                     <th class="px-3 py-3.5 text-center">Entrada</th>
                                     <th class="px-3 py-3.5 text-center">Comida</th>
                                     <th class="px-3 py-3.5 text-center">Salida</th>
-                                    <th class="px-3 py-3.5 text-center">Horas Hoy</th>
-                                    <th class="px-5 py-3.5 text-right">Acción</th>
+                                    <th class="px-4 py-3.5 text-left min-w-[140px]">Avance Jornada</th>
+                                    <th class="px-5 py-3.5 text-right print:hidden">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100 bg-white">
@@ -732,7 +906,13 @@ const tipoBadgeClass = (tipo) => {
                                                 {{ initialsOf(emp.empleado) }}
                                             </div>
                                             <div class="min-w-0">
-                                                <span class="font-semibold text-gray-900 block">{{ emp.empleado }}</span>
+                                                <button
+                                                    type="button"
+                                                    @click="openEmployeeProfile(emp.employee_id)"
+                                                    class="font-semibold text-gray-900 hover:text-[#465FFF] text-left block"
+                                                >
+                                                    {{ emp.empleado }}
+                                                </button>
                                                 <span class="text-[11px] text-gray-400">
                                                     {{ emp.puesto || 'Sin puesto' }}
                                                     <template v-if="emp.hora_programada"> · Horario {{ emp.hora_programada }}</template>
@@ -766,10 +946,34 @@ const tipoBadgeClass = (tipo) => {
                                         <span v-if="emp.salida" class="font-bold text-gray-900">{{ emp.salida }}</span>
                                         <span v-else class="text-gray-300">—</span>
                                     </td>
-                                    <td class="px-3 py-3.5 text-center font-mono font-bold text-[#465FFF] whitespace-nowrap">
-                                        {{ emp.horas_netas || '—' }}
+                                    <td class="px-4 py-3.5">
+                                        <div v-if="emp.horas_netas" class="space-y-1">
+                                            <span class="font-mono font-bold text-[#465FFF]">{{ emp.horas_netas }}</span>
+                                            <span class="text-[10px] text-gray-400 ml-1">finalizado</span>
+                                        </div>
+                                        <div v-else-if="liveShiftElapsed(emp)" class="space-y-1">
+                                            <div class="flex items-center justify-between text-[11px]">
+                                                <span class="font-mono font-semibold text-gray-800">{{ liveShiftElapsed(emp).label }}</span>
+                                                <span class="text-[10px] text-gray-400">{{ liveShiftElapsed(emp).pct }}%</span>
+                                            </div>
+                                            <div class="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+                                                <div
+                                                    class="h-full rounded-full transition-all"
+                                                    :class="emp.estado === 'en_comida' ? 'bg-amber-400' : 'bg-emerald-500'"
+                                                    :style="{ width: liveShiftElapsed(emp).pct + '%' }"
+                                                ></div>
+                                            </div>
+                                        </div>
+                                        <span v-else class="text-gray-300">—</span>
                                     </td>
-                                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                    <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-2 print:hidden">
+                                        <button
+                                            type="button"
+                                            @click="openEmployeeProfile(emp.employee_id)"
+                                            class="text-[11px] font-semibold text-gray-500 hover:text-[#465FFF]"
+                                        >
+                                            Ficha
+                                        </button>
                                         <button
                                             type="button"
                                             @click="openCellPunch(emp, hoyEnVivo.fecha || todayIso, emp)"
@@ -813,28 +1017,20 @@ const tipoBadgeClass = (tipo) => {
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
-                            <a
-                                :href="exportUrl"
-                                class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                            >
+                            <a :href="exportUrl" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
                                 Exportar CSV
                             </a>
-                            <button
-                                type="button"
-                                @click="printReport"
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50"
-                            >
+                            <button type="button" @click="printReport" class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50">
                                 Imprimir / PDF
                             </button>
                         </div>
                     </div>
 
-                    <!-- Leyenda simple -->
                     <div class="px-5 py-2 border-b border-gray-100 bg-white flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 print:hidden">
                         <div class="flex flex-wrap items-center gap-4">
                             <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-gray-400"></span> Jornada completa (neta sin comida)</span>
                             <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-amber-500"></span> Falta salida</span>
-                            <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-[#465FFF]"></span> Clic en cualquier día para agregar checada</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-[#465FFF]"></span> Clic en día para agregar checada · Clic en nombre para ver ficha</span>
                         </div>
                     </div>
 
@@ -870,7 +1066,13 @@ const tipoBadgeClass = (tipo) => {
                                                 {{ initialsOf(emp.empleado) }}
                                             </div>
                                             <div class="min-w-0">
-                                                <span class="font-semibold text-gray-900 block truncate max-w-[160px]">{{ emp.empleado }}</span>
+                                                <button
+                                                    type="button"
+                                                    @click="openEmployeeProfile(emp.employee_id)"
+                                                    class="font-semibold text-gray-900 hover:text-[#465FFF] text-left block truncate max-w-[160px]"
+                                                >
+                                                    {{ emp.empleado }}
+                                                </button>
                                                 <span v-if="emp.puesto" class="text-[11px] text-gray-400 block truncate max-w-[160px]">{{ emp.puesto }}</span>
                                             </div>
                                         </div>
@@ -948,14 +1150,14 @@ const tipoBadgeClass = (tipo) => {
                 </div>
 
                 <!-- ========================================================= -->
-                <!-- PESTAÑA 3: CENTRO DE REPORTES (5 REPORTES ESTÁNDAR)       -->
+                <!-- PESTAÑA 3: CENTRO DE REPORTES (6 REPORTES + ANALÍTICA)    -->
                 <!-- ========================================================= -->
                 <div v-else-if="activeTab === 'reportes'" class="divide-y divide-gray-100">
-                    <!-- Paso 1: Elegir periodo y empleado -->
+                    <!-- Barra de periodo + Selector 3x2 de reportes -->
                     <div class="p-5 bg-gray-50/60 space-y-4 print:hidden">
                         <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-3">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mr-1">Periodo rápido:</span>
+                                <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mr-1">Periodo:</span>
                                 <button
                                     v-for="preset in [
                                         { key: 'hoy', label: 'Hoy' },
@@ -992,8 +1194,8 @@ const tipoBadgeClass = (tipo) => {
                             </div>
                         </div>
 
-                        <!-- Selector visual de los 5 reportes estándar -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        <!-- Selector simétrico 3x2 -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                             <button
                                 v-for="rep in reportCatalog"
                                 :key="rep.key"
@@ -1002,7 +1204,7 @@ const tipoBadgeClass = (tipo) => {
                                 class="text-left rounded-xl border p-3.5 transition-all"
                                 :class="activeReport === rep.key
                                     ? 'border-[#465FFF] bg-white ring-2 ring-[#465FFF]/15 shadow-theme-xs'
-                                    : 'border-gray-200 bg-white/75 hover:bg-white hover:border-gray-300'"
+                                    : 'border-gray-200 bg-white/80 hover:bg-white hover:border-gray-300'"
                             >
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-xs font-bold" :class="activeReport === rep.key ? 'text-[#465FFF]' : 'text-gray-900'">
@@ -1012,26 +1214,96 @@ const tipoBadgeClass = (tipo) => {
                                         {{ rep.count }}
                                     </span>
                                 </div>
-                                <p class="text-[11px] text-gray-500 mt-1.5 leading-snug">
+                                <p class="text-[11px] text-gray-500 mt-1 leading-snug">
                                     {{ rep.desc }}
                                 </p>
                             </button>
                         </div>
+
+                        <!-- Analítica Visual del Periodo (2 columnas ejecutivas) -->
+                        <div v-if="periodAnalytics.topEmployees.length" class="grid grid-cols-1 xl:grid-cols-12 gap-4 pt-1">
+                            <!-- Izquierda: Comparativo de Horas -->
+                            <div class="xl:col-span-7 rounded-xl border border-gray-200 bg-white p-4 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-xs font-bold text-gray-900">Top Horas Trabajadas del Periodo</h3>
+                                    <span class="text-[11px] text-gray-400">Meta ref.: {{ periodAnalytics.targetHours }}h ({{ reportesPeriodo.dias_habiles || 0 }}d × 8h)</span>
+                                </div>
+                                <div class="space-y-2.5">
+                                    <div v-for="emp in periodAnalytics.topEmployees" :key="emp.employee_id" class="space-y-1">
+                                        <div class="flex items-center justify-between text-[11px]">
+                                            <button
+                                                type="button"
+                                                @click="openEmployeeProfile(emp.employee_id)"
+                                                class="font-semibold text-gray-800 hover:text-[#465FFF] truncate max-w-[220px]"
+                                            >
+                                                {{ emp.empleado }}
+                                            </button>
+                                            <div class="flex items-center gap-2 font-mono shrink-0">
+                                                <span v-if="emp.horas_extra_decimal > 0" class="text-[10px] font-semibold text-indigo-600">+{{ emp.horas_extra }} extra</span>
+                                                <strong class="text-gray-900">{{ emp.horas_netas }}</strong>
+                                            </div>
+                                        </div>
+                                        <div class="h-1.5 w-full rounded-full bg-gray-100 overflow-hidden">
+                                            <div
+                                                class="h-full rounded-full transition-all"
+                                                :class="emp.horas_extra_decimal > 0 ? 'bg-indigo-600' : 'bg-[#465FFF]'"
+                                                :style="{ width: emp.pct + '%' }"
+                                            ></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Derecha: Distribución de Asistencia y Extra -->
+                            <div class="xl:col-span-5 rounded-xl border border-gray-200 bg-white p-4 flex flex-col justify-between gap-4">
+                                <div>
+                                    <div class="flex items-center justify-between">
+                                        <h3 class="text-xs font-bold text-gray-900">Distribución de Asistencia</h3>
+                                        <span class="text-[11px] font-semibold text-emerald-700">{{ periodAnalytics.avgPunctuality }}% puntualidad</span>
+                                    </div>
+                                    <div class="mt-3 h-3 w-full rounded-full bg-gray-100 overflow-hidden flex">
+                                        <div v-if="periodAnalytics.puntualPct > 0" class="h-full bg-emerald-500" :style="{ width: periodAnalytics.puntualPct + '%' }" title="Puntuales"></div>
+                                        <div v-if="periodAnalytics.retardoPct > 0" class="h-full bg-amber-400" :style="{ width: periodAnalytics.retardoPct + '%' }" title="Retardos"></div>
+                                        <div v-if="periodAnalytics.faltaPct > 0" class="h-full bg-rose-500" :style="{ width: periodAnalytics.faltaPct + '%' }" title="Faltas"></div>
+                                    </div>
+                                    <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-600">
+                                        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-emerald-500"></span> Puntuales: <strong>{{ periodAnalytics.puntuales }}</strong></span>
+                                        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-amber-400"></span> Retardos: <strong>{{ periodAnalytics.retardos }}</strong></span>
+                                        <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-rose-500"></span> Faltas: <strong>{{ periodAnalytics.faltas }}</strong></span>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2 pt-3 border-t border-gray-100 text-center">
+                                    <div class="rounded-lg bg-gray-50 p-2">
+                                        <span class="block text-[10px] text-gray-400 uppercase font-semibold">Horas Extra</span>
+                                        <span class="font-mono text-xs font-bold text-indigo-700">{{ kpis.horasExtraPeriodo }}</span>
+                                    </div>
+                                    <div class="rounded-lg bg-gray-50 p-2">
+                                        <span class="block text-[10px] text-gray-400 uppercase font-semibold">Comida &gt;60m</span>
+                                        <span class="font-mono text-xs font-bold" :class="kpis.comidasExcedidas > 0 ? 'text-amber-700' : 'text-gray-700'">{{ kpis.comidasExcedidas }}</span>
+                                    </div>
+                                    <div class="rounded-lg bg-gray-50 p-2">
+                                        <span class="block text-[10px] text-gray-400 uppercase font-semibold">Sin Salida</span>
+                                        <span class="font-mono text-xs font-bold" :class="kpis.totalIncompletas > 0 ? 'text-amber-700' : 'text-emerald-700'">{{ kpis.totalIncompletas }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <!-- Cabecera del reporte activo + botones Exportar / Imprimir -->
-                    <div class="px-5 py-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <!-- Cabecera del reporte activo -->
+                    <div class="px-5 py-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
                         <div>
                             <h2 class="text-base font-bold text-gray-900">{{ activeReportMeta.title }}</h2>
                             <p class="text-xs text-gray-500 mt-0.5">
-                                Periodo: <strong class="font-mono text-gray-800">{{ fechaInicio }}</strong> al <strong class="font-mono text-gray-800">{{ fechaFin }}</strong>
+                                Del <strong class="font-mono text-gray-800">{{ fechaInicio }}</strong> al <strong class="font-mono text-gray-800">{{ fechaFin }}</strong>
                                 <span v-if="activeReport === 'nomina' || activeReport === 'incidencias'" class="text-gray-400">
-                                    · {{ reportesPeriodo.dias_habiles || 0 }} días hábiles evaluados (Lun–Vie)
+                                    · {{ reportesPeriodo.dias_habiles || 0 }} días hábiles (Lun–Vie)
                                 </span>
                             </p>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2 print:hidden">
+                        <div class="flex flex-wrap items-center gap-2">
                             <div v-if="activeReport === 'incidencias'" class="inline-flex rounded-xl bg-gray-100 p-0.5 text-xs font-semibold mr-1">
                                 <button
                                     v-for="f in [
@@ -1048,23 +1320,16 @@ const tipoBadgeClass = (tipo) => {
                                     {{ f.label }}
                                 </button>
                             </div>
-                            <a
-                                :href="exportUrl"
-                                class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors"
-                            >
+                            <a :href="exportUrl" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors">
                                 Descargar CSV (Excel)
                             </a>
-                            <button
-                                type="button"
-                                @click="printReport"
-                                class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-                            >
+                            <button type="button" @click="printReport" class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors">
                                 Imprimir / PDF
                             </button>
                         </div>
                     </div>
 
-                    <!-- REPORTE 1: NÓMINA / HORAS POR EMPLEADO -->
+                    <!-- REPORTE 1: NÓMINA CONSOLIDADA -->
                     <div v-if="activeReport === 'nomina'">
                         <div v-if="!filteredNomina.length" class="px-6 py-12 text-center text-sm text-gray-500">
                             No hay datos de nómina para este filtro.
@@ -1074,21 +1339,23 @@ const tipoBadgeClass = (tipo) => {
                                 <thead>
                                     <tr class="border-b border-gray-100 bg-gray-50/75 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
                                         <th class="px-5 py-3.5 text-left">Colaborador</th>
-                                        <th class="px-3 py-3.5 text-center">Días Trab.</th>
+                                        <th class="px-3 py-3.5 text-center">Días</th>
                                         <th class="px-3 py-3.5 text-center">Faltas</th>
                                         <th class="px-3 py-3.5 text-center">Retardos</th>
                                         <th class="px-3 py-3.5 text-center">Sin Salida</th>
-                                        <th class="px-3 py-3.5 text-center">Brutas</th>
+                                        <th class="px-3 py-3.5 text-center">Regulares</th>
+                                        <th class="px-3 py-3.5 text-center">Extra (&gt;8h)</th>
                                         <th class="px-3 py-3.5 text-center">Comida</th>
                                         <th class="px-4 py-3.5 text-center bg-[#ECF3FF]/50 text-[#465FFF]">Horas Netas</th>
-                                        <th class="px-3 py-3.5 text-center">Prom./Día</th>
                                         <th class="px-4 py-3.5 text-center">Puntualidad</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-100 bg-white">
                                     <tr v-for="r in filteredNomina" :key="r.employee_id" class="hover:bg-gray-50/70 transition-colors">
                                         <td class="px-5 py-3.5">
-                                            <span class="font-semibold text-gray-900 block">{{ r.empleado }}</span>
+                                            <button type="button" @click="openEmployeeProfile(r.employee_id)" class="font-semibold text-gray-900 hover:text-[#465FFF] text-left block">
+                                                {{ r.empleado }}
+                                            </button>
                                             <span v-if="r.puesto" class="text-[11px] text-gray-400">{{ r.puesto }}</span>
                                         </td>
                                         <td class="px-3 py-3.5 text-center font-bold text-gray-900 tabular-nums">{{ r.dias_trabajados }}</td>
@@ -1099,7 +1366,7 @@ const tipoBadgeClass = (tipo) => {
                                         <td class="px-3 py-3.5 text-center tabular-nums">
                                             <template v-if="r.retardos > 0">
                                                 <span class="font-semibold text-rose-600">{{ r.retardos }}</span>
-                                                <span class="block text-[10px] text-gray-400">{{ r.minutos_retardo }} min</span>
+                                                <span class="block text-[10px] text-gray-400">{{ r.minutos_retardo }}m</span>
                                             </template>
                                             <span v-else class="text-gray-400">0</span>
                                         </td>
@@ -1107,13 +1374,18 @@ const tipoBadgeClass = (tipo) => {
                                             <span v-if="r.incompletas > 0" class="inline-flex rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-700">{{ r.incompletas }}</span>
                                             <span v-else class="text-gray-400">0</span>
                                         </td>
-                                        <td class="px-3 py-3.5 text-center font-mono text-gray-600">{{ r.horas_brutas }}</td>
+                                        <td class="px-3 py-3.5 text-center font-mono text-gray-700">{{ r.horas_regulares }}</td>
+                                        <td class="px-3 py-3.5 text-center font-mono">
+                                            <span v-if="r.horas_extra_decimal > 0" class="inline-flex rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">
+                                                +{{ r.horas_extra }}
+                                            </span>
+                                            <span v-else class="text-gray-400">0h 00m</span>
+                                        </td>
                                         <td class="px-3 py-3.5 text-center font-mono text-amber-700">-{{ r.horas_comida }}</td>
                                         <td class="px-4 py-3.5 text-center bg-[#ECF3FF]/35 whitespace-nowrap">
                                             <span class="font-mono font-bold text-sm text-[#465FFF] block">{{ r.horas_netas }}</span>
-                                            <span class="text-[10px] font-mono text-gray-500">{{ Number(r.horas_decimal).toFixed(2) }} hrs</span>
+                                            <span class="text-[10px] font-mono text-gray-500">{{ Number(r.horas_decimal).toFixed(2) }}h · {{ Number(r.promedio_dia).toFixed(1) }}h/d</span>
                                         </td>
-                                        <td class="px-3 py-3.5 text-center font-mono text-gray-700">{{ Number(r.promedio_dia).toFixed(1) }}h</td>
                                         <td class="px-4 py-3.5 text-center">
                                             <span
                                                 class="inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
@@ -1134,20 +1406,68 @@ const tipoBadgeClass = (tipo) => {
                                             <span class="block text-[10px] font-normal text-gray-500">{{ reportesPeriodo.nomina_totales?.minutos_retardo || 0 }}m</span>
                                         </td>
                                         <td class="px-3 py-3.5 text-center tabular-nums text-amber-700">{{ reportesPeriodo.nomina_totales?.incompletas || 0 }}</td>
-                                        <td class="px-3 py-3.5 text-center font-mono">{{ reportesPeriodo.nomina_totales?.horas_brutas || '0h 00m' }}</td>
+                                        <td class="px-3 py-3.5 text-center font-mono text-gray-700">{{ reportesPeriodo.nomina_totales?.horas_regulares || '0h 00m' }}</td>
+                                        <td class="px-3 py-3.5 text-center font-mono text-indigo-700">{{ reportesPeriodo.nomina_totales?.horas_extra || '0h 00m' }}</td>
                                         <td class="px-3 py-3.5 text-center font-mono text-amber-700">-{{ reportesPeriodo.nomina_totales?.horas_comida || '0h 00m' }}</td>
                                         <td class="px-4 py-3.5 text-center font-mono text-[#465FFF] bg-[#ECF3FF]/60">
                                             <span class="text-sm block">{{ reportesPeriodo.nomina_totales?.horas_netas || '0h 00m' }}</span>
                                             <span class="text-[10px] font-normal text-gray-600">{{ Number(reportesPeriodo.nomina_totales?.horas_decimal || 0).toFixed(2) }} hrs</span>
                                         </td>
-                                        <td colspan="2"></td>
+                                        <td class="px-4 py-3.5 text-center text-[11px] text-gray-500">{{ periodAnalytics.avgPunctuality }}%</td>
                                     </tr>
                                 </tfoot>
                             </table>
                         </div>
                     </div>
 
-                    <!-- REPORTE 2: RETARDOS Y PUNTUALIDAD -->
+                    <!-- REPORTE 2: HORAS EXTRA Y COMIDAS -->
+                    <div v-else-if="activeReport === 'extras'">
+                        <div v-if="!filteredExtras.length" class="px-6 py-12 text-center">
+                            <p class="text-sm font-semibold text-gray-700">Sin horas extra ni comidas excedidas</p>
+                            <p class="text-xs text-gray-400 mt-1">Todas las jornadas del periodo se mantuvieron dentro de 8 horas y comida de 60 min.</p>
+                        </div>
+                        <div v-else class="overflow-x-auto">
+                            <table class="min-w-full border-collapse text-xs">
+                                <thead>
+                                    <tr class="border-b border-gray-100 bg-gray-50/75 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                                        <th class="px-5 py-3.5 text-left">Fecha</th>
+                                        <th class="px-4 py-3.5 text-left">Colaborador</th>
+                                        <th class="px-3 py-3.5 text-center">Horario</th>
+                                        <th class="px-3 py-3.5 text-center">Horas Netas</th>
+                                        <th class="px-3 py-3.5 text-center">Tiempo Extra (&gt;8h)</th>
+                                        <th class="px-5 py-3.5 text-right">Comida (&gt;60m)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100 bg-white">
+                                    <tr v-for="(e, idx) in filteredExtras" :key="idx" class="hover:bg-gray-50/70">
+                                        <td class="px-5 py-3.5 font-mono text-gray-600 whitespace-nowrap">{{ e.fecha }}</td>
+                                        <td class="px-4 py-3.5">
+                                            <button type="button" @click="openEmployeeProfile(e.employee_id)" class="font-semibold text-gray-900 hover:text-[#465FFF] text-left block">
+                                                {{ e.empleado }}
+                                            </button>
+                                            <span v-if="e.puesto" class="text-[11px] text-gray-400">{{ e.puesto }}</span>
+                                        </td>
+                                        <td class="px-3 py-3.5 text-center font-mono text-gray-600">{{ e.entrada }} – {{ e.salida }}</td>
+                                        <td class="px-3 py-3.5 text-center font-mono font-bold text-gray-900">{{ e.horas_netas }}</td>
+                                        <td class="px-3 py-3.5 text-center">
+                                            <span v-if="e.minutos_extra > 0" class="inline-flex rounded-full bg-indigo-50 px-2.5 py-0.5 font-mono font-bold text-indigo-700">
+                                                +{{ e.horas_extra }}
+                                            </span>
+                                            <span v-else class="text-gray-300">—</span>
+                                        </td>
+                                        <td class="px-5 py-3.5 text-right">
+                                            <span v-if="e.exceso_comida > 0" class="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 font-mono font-bold text-amber-800">
+                                                {{ e.minutos_comida }}m (+{{ e.exceso_comida }}m)
+                                            </span>
+                                            <span v-else class="font-mono text-gray-500">{{ e.minutos_comida }}m</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- REPORTE 3: RETARDOS Y PUNTUALIDAD -->
                     <div v-else-if="activeReport === 'retardos'">
                         <div v-if="!filteredRetardos.length" class="px-6 py-12 text-center">
                             <p class="text-sm font-semibold text-emerald-700">Sin retardos en este periodo</p>
@@ -1168,7 +1488,9 @@ const tipoBadgeClass = (tipo) => {
                                     <tr v-for="(r, idx) in filteredRetardos" :key="idx" class="hover:bg-gray-50/70">
                                         <td class="px-5 py-3.5 font-mono text-gray-600">{{ r.fecha }}</td>
                                         <td class="px-4 py-3.5">
-                                            <span class="font-semibold text-gray-900 block">{{ r.empleado }}</span>
+                                            <button type="button" @click="openEmployeeProfile(r.employee_id)" class="font-semibold text-gray-900 hover:text-[#465FFF] text-left block">
+                                                {{ r.empleado }}
+                                            </button>
                                             <span v-if="r.puesto" class="text-[11px] text-gray-400">{{ r.puesto }}</span>
                                         </td>
                                         <td class="px-3 py-3.5 text-center font-mono text-gray-600">{{ r.hora_programada }}</td>
@@ -1184,7 +1506,7 @@ const tipoBadgeClass = (tipo) => {
                         </div>
                     </div>
 
-                    <!-- REPORTE 3: FALTAS Y JORNADAS SIN SALIDA -->
+                    <!-- REPORTE 4: FALTAS Y JORNADAS SIN SALIDA -->
                     <div v-else-if="activeReport === 'incidencias'">
                         <div v-if="!filteredIncidencias.length" class="px-6 py-12 text-center">
                             <p class="text-sm font-semibold text-emerald-700">Sin incidencias pendientes</p>
@@ -1205,7 +1527,9 @@ const tipoBadgeClass = (tipo) => {
                                     <tr v-for="(inc, idx) in filteredIncidencias" :key="idx" class="hover:bg-gray-50/70">
                                         <td class="px-5 py-3.5 font-mono text-gray-600 whitespace-nowrap">{{ inc.fecha }}</td>
                                         <td class="px-4 py-3.5">
-                                            <span class="font-semibold text-gray-900 block">{{ inc.empleado }}</span>
+                                            <button type="button" @click="openEmployeeProfile(inc.employee_id)" class="font-semibold text-gray-900 hover:text-[#465FFF] text-left block">
+                                                {{ inc.empleado }}
+                                            </button>
                                             <span v-if="inc.puesto" class="text-[11px] text-gray-400">{{ inc.puesto }}</span>
                                         </td>
                                         <td class="px-3 py-3.5 text-center whitespace-nowrap">
@@ -1232,7 +1556,7 @@ const tipoBadgeClass = (tipo) => {
                         </div>
                     </div>
 
-                    <!-- REPORTE 4: ASISTENCIA DIARIA CON FOTOS -->
+                    <!-- REPORTE 5: ASISTENCIA DIARIA CON FOTOS -->
                     <div v-else-if="activeReport === 'resumen_diario'">
                         <div v-if="!filteredResumenDiario.length" class="px-6 py-12 text-center text-sm text-gray-500">
                             No hay jornadas registradas en este periodo.
@@ -1255,7 +1579,9 @@ const tipoBadgeClass = (tipo) => {
                                     <tr v-for="row in filteredResumenDiario" :key="row.key" class="hover:bg-gray-50/70">
                                         <td class="px-5 py-3 font-mono text-gray-600 whitespace-nowrap">{{ row.fecha }}</td>
                                         <td class="px-4 py-3">
-                                            <span class="font-semibold text-gray-900 block">{{ row.empleado }}</span>
+                                            <button type="button" @click="openEmployeeProfile(row.employee_id)" class="font-semibold text-gray-900 hover:text-[#465FFF] text-left block">
+                                                {{ row.empleado }}
+                                            </button>
                                             <span v-if="row.puesto" class="text-[11px] text-gray-400">{{ row.puesto }}</span>
                                         </td>
                                         <td class="px-3 py-3 text-center font-mono font-bold text-emerald-700">{{ row.entrada || '—' }}</td>
@@ -1295,7 +1621,7 @@ const tipoBadgeClass = (tipo) => {
                         </div>
                     </div>
 
-                    <!-- REPORTE 5: BITÁCORA COMPLETA DE CHECADAS -->
+                    <!-- REPORTE 6: BITÁCORA COMPLETA -->
                     <div v-else>
                         <div v-if="!filteredAttendances.length" class="px-6 py-12 text-center text-sm text-gray-500">
                             No hay movimientos registrados en este periodo.
@@ -1331,7 +1657,9 @@ const tipoBadgeClass = (tipo) => {
                                             <strong class="ml-1.5 text-gray-900">{{ att.hora }}</strong>
                                         </td>
                                         <td class="px-4 py-2.5">
-                                            <span class="font-semibold text-gray-900 block">{{ att.empleado }}</span>
+                                            <button type="button" @click="openEmployeeProfile(att.employee_id)" class="font-semibold text-gray-900 hover:text-[#465FFF] text-left block">
+                                                {{ att.empleado }}
+                                            </button>
                                             <span v-if="att.puesto" class="text-[11px] text-gray-400">{{ att.puesto }}</span>
                                         </td>
                                         <td class="px-3 py-2.5 text-center whitespace-nowrap">
@@ -1381,7 +1709,9 @@ const tipoBadgeClass = (tipo) => {
                                             <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold" :class="emp.activo ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-400'">
                                                 {{ initialsOf(emp.nombre) }}
                                             </div>
-                                            <span class="font-semibold text-gray-900">{{ emp.nombre }}</span>
+                                            <button type="button" @click="openEmployeeProfile(emp.id)" class="font-semibold text-gray-900 hover:text-[#465FFF]">
+                                                {{ emp.nombre }}
+                                            </button>
                                         </div>
                                     </td>
                                     <td class="px-4 py-3.5 text-gray-600">{{ emp.puesto || '—' }}</td>
@@ -1398,18 +1728,206 @@ const tipoBadgeClass = (tipo) => {
                                         <span v-if="emp.hora_entrada" class="ml-1.5 text-[11px] text-gray-400">(+{{ emp.tolerancia_minutos }}m)</span>
                                     </td>
                                     <td class="px-3 py-3.5 text-center">
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold" :class="emp.activo ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'">
+                                        <button
+                                            type="button"
+                                            @click="toggleEmployeeActive(emp)"
+                                            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors"
+                                            :class="emp.activo ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'"
+                                            title="Clic para activar o desactivar"
+                                        >
                                             <span class="size-1.5 rounded-full" :class="emp.activo ? 'bg-emerald-500' : 'bg-gray-400'"></span>
                                             {{ emp.activo ? 'Activo' : 'Inactivo' }}
-                                        </span>
+                                        </button>
                                     </td>
                                     <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-3">
+                                        <button type="button" @click="openEmployeeProfile(emp.id)" class="font-semibold text-gray-600 hover:text-[#465FFF]">Ficha</button>
                                         <button type="button" @click="openEditEmployee(emp)" class="font-semibold text-[#465FFF] hover:underline">Editar</button>
                                         <button type="button" @click="deleteEmployee(emp)" class="font-semibold text-rose-600 hover:underline">Eliminar</button>
                                     </td>
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PIE DE FIRMAS SOLO PARA IMPRESIÓN / PDF -->
+            <div class="hidden print:grid grid-cols-2 gap-12 pt-12 text-center text-xs text-gray-600">
+                <div class="border-t border-gray-400 pt-2">
+                    <p class="font-bold text-gray-900">Elaboró / Recursos Humanos</p>
+                    <p>Nombre y firma</p>
+                </div>
+                <div class="border-t border-gray-400 pt-2">
+                    <p class="font-bold text-gray-900">Autorizó / Dirección</p>
+                    <p>Nombre y firma</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- DRAWER LATERAL: FICHA INDIVIDUAL DEL COLABORADOR -->
+        <div v-if="selectedProfile" class="fixed inset-0 z-50 flex justify-end bg-gray-900/45 backdrop-blur-xs print:hidden" @click.self="closeEmployeeProfile">
+            <div class="w-full max-w-xl bg-white h-full shadow-2xl border-l border-gray-200 flex flex-col overflow-hidden">
+                <!-- Header de Ficha -->
+                <div class="px-6 py-5 border-b border-gray-100 flex items-start justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#ECF3FF] text-sm font-bold text-[#465FFF]">
+                            {{ initialsOf(selectedProfile.employee.nombre) }}
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-base font-bold text-gray-900 truncate">{{ selectedProfile.employee.nombre }}</h3>
+                            <p class="text-xs text-gray-500">
+                                {{ selectedProfile.employee.puesto || 'Sin puesto' }}
+                                · Entrada {{ selectedProfile.employee.hora_entrada || 'Libre' }}
+                                <span v-if="selectedProfile.employee.hora_entrada">(±{{ selectedProfile.employee.tolerancia_minutos }}m)</span>
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" @click="closeEmployeeProfile" class="text-gray-400 hover:text-gray-700 text-2xl font-bold leading-none">&times;</button>
+                </div>
+
+                <!-- Contenido scrollable -->
+                <div class="flex-1 overflow-y-auto p-6 space-y-5">
+                    <!-- Acciones rápidas de la ficha -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            @click="openAddPunch({ employee_id: selectedProfile.employee.id, fecha: todayIso })"
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-[#465FFF] px-3 py-2 text-xs font-semibold text-white hover:bg-[#3641F5]"
+                        >
+                            + Registrar Checada
+                        </button>
+                        <a
+                            :href="buildExportUrl('resumen_diario', selectedProfile.employee.id)"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                        >
+                            Exportar CSV Individual
+                        </a>
+                        <button
+                            type="button"
+                            @click="openEditEmployee(selectedProfile.employee)"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                        >
+                            Editar Datos
+                        </button>
+                    </div>
+
+                    <!-- 4 KPIs individuales del periodo -->
+                    <div v-if="selectedProfile.nominaRow" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div class="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                            <span class="text-[10px] font-semibold uppercase text-gray-400 block">Horas Netas</span>
+                            <span class="font-mono text-base font-bold text-[#465FFF]">{{ selectedProfile.nominaRow.horas_netas }}</span>
+                            <span v-if="selectedProfile.nominaRow.horas_extra_decimal > 0" class="block text-[10px] font-mono text-indigo-600">+{{ selectedProfile.nominaRow.horas_extra }} extra</span>
+                        </div>
+                        <div class="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                            <span class="text-[10px] font-semibold uppercase text-gray-400 block">Días / Faltas</span>
+                            <span class="text-base font-bold text-gray-900">{{ selectedProfile.nominaRow.dias_trabajados }}d</span>
+                            <span class="block text-[10px]" :class="selectedProfile.nominaRow.faltas > 0 ? 'text-rose-600 font-semibold' : 'text-gray-400'">
+                                {{ selectedProfile.nominaRow.faltas }} faltas
+                            </span>
+                        </div>
+                        <div class="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                            <span class="text-[10px] font-semibold uppercase text-gray-400 block">Retardos</span>
+                            <span class="text-base font-bold" :class="selectedProfile.nominaRow.retardos > 0 ? 'text-rose-600' : 'text-gray-900'">{{ selectedProfile.nominaRow.retardos }}</span>
+                            <span class="block text-[10px] text-gray-400">{{ selectedProfile.nominaRow.minutos_retardo }} min</span>
+                        </div>
+                        <div class="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                            <span class="text-[10px] font-semibold uppercase text-gray-400 block">Puntualidad</span>
+                            <span class="text-base font-bold text-emerald-700">{{ selectedProfile.nominaRow.puntualidad_pct }}%</span>
+                            <span class="block text-[10px] text-gray-400">{{ selectedProfile.nominaRow.promedio_dia }}h/día</span>
+                        </div>
+                    </div>
+
+                    <!-- Historial diario del periodo -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">
+                                Jornadas del Periodo ({{ fechaInicio }} – {{ fechaFin }})
+                            </h4>
+                            <span class="text-[11px] text-gray-400">{{ selectedProfile.dailyRows.length }} días</span>
+                        </div>
+
+                        <div v-if="!selectedProfile.dailyRows.length" class="rounded-xl border border-dashed border-gray-200 p-6 text-center text-xs text-gray-400">
+                            Sin registros en el periodo seleccionado.
+                        </div>
+
+                        <div v-else class="space-y-2">
+                            <div
+                                v-for="row in selectedProfile.dailyRows"
+                                :key="row.key"
+                                class="rounded-xl border border-gray-200 bg-white p-3.5 space-y-2"
+                            >
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-xs font-bold text-gray-900">{{ row.fecha }}</span>
+                                        <span v-if="row.es_retardo" class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                                            Retardo +{{ row.minutos_retardo }}m
+                                        </span>
+                                        <span v-else-if="row.incompleta" class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                            Sin salida
+                                        </span>
+                                        <span v-else class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                            Completa
+                                        </span>
+                                    </div>
+                                    <span class="font-mono text-xs font-bold text-[#465FFF]">{{ row.horas_netas || '—' }}</span>
+                                </div>
+
+                                <div class="grid grid-cols-4 gap-2 text-[11px] bg-gray-50 rounded-lg p-2 font-mono text-center">
+                                    <div><span class="block font-sans text-[10px] text-gray-400">Entrada</span><strong>{{ row.entrada || '—' }}</strong></div>
+                                    <div><span class="block font-sans text-[10px] text-gray-400">Comida</span><span>{{ row.comida_inicio || '—' }}</span></div>
+                                    <div><span class="block font-sans text-[10px] text-gray-400">Regreso</span><span>{{ row.comida_fin || '—' }}</span></div>
+                                    <div><span class="block font-sans text-[10px] text-gray-400">Salida</span><strong>{{ row.salida || '—' }}</strong></div>
+                                </div>
+
+                                <div class="flex items-center justify-between gap-2 pt-1">
+                                    <div v-if="row.fotos?.length" class="flex items-center gap-1.5">
+                                        <button
+                                            v-for="f in row.fotos"
+                                            :key="f.id"
+                                            type="button"
+                                            @click="lightboxPhoto = { src: '/storage/' + f.path, title: `${row.empleado} — ${f.tipo} (${row.fecha} ${f.hora})` }"
+                                            class="h-8 w-8 rounded-lg overflow-hidden border border-gray-200 hover:border-[#465FFF]"
+                                        >
+                                            <img :src="'/storage/' + f.path" :alt="f.tipo" class="h-full w-full object-cover" />
+                                        </button>
+                                    </div>
+                                    <span v-else class="text-[10px] text-gray-400">Sin fotos</span>
+                                    <button
+                                        type="button"
+                                        @click="openCellPunch({ employee_id: selectedProfile.employee.id }, row.fecha, row)"
+                                        class="text-[11px] font-semibold text-[#465FFF] hover:underline"
+                                    >
+                                        + Completar checada
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Incidencias del colaborador en el periodo -->
+                    <div v-if="selectedProfile.incidents.length" class="space-y-2">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-amber-700">
+                            Incidencias Pendientes ({{ selectedProfile.incidents.length }})
+                        </h4>
+                        <div class="space-y-1.5">
+                            <div
+                                v-for="(inc, idx) in selectedProfile.incidents"
+                                :key="idx"
+                                class="rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                            >
+                                <div>
+                                    <span class="font-mono font-bold text-gray-900">{{ inc.fecha }}</span>
+                                    <span class="ml-2 font-semibold text-amber-900">{{ inc.tipo_label }}</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    @click="openAddPunch({ employee_id: inc.employee_id, fecha: inc.fecha, tipo: inc.tipo === 'sin_salida' ? 'salida' : 'entrada' })"
+                                    class="text-[11px] font-semibold text-[#465FFF] hover:underline shrink-0"
+                                >
+                                    Resolver
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1421,7 +1939,7 @@ const tipoBadgeClass = (tipo) => {
                 <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                     <div>
                         <h3 class="text-base font-bold text-gray-900">Agregar Checada Manual</h3>
-                        <p class="text-xs text-gray-500 mt-0.5">Actualiza los reportes y el cálculo semanal de inmediato.</p>
+                        <p class="text-xs text-gray-500 mt-0.5">Actualiza reportes, horas extra y nómina al instante.</p>
                     </div>
                     <button type="button" @click="showPunchModal = false" class="text-gray-400 hover:text-gray-700 text-xl font-bold leading-none">&times;</button>
                 </div>
@@ -1531,3 +2049,20 @@ const tipoBadgeClass = (tipo) => {
         </div>
     </AuthenticatedLayout>
 </template>
+
+<style>
+@media print {
+    aside,
+    header,
+    nav {
+        display: none !important;
+    }
+    main {
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    body {
+        background: #FFFFFF !important;
+    }
+}
+</style>

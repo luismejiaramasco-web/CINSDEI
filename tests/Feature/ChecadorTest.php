@@ -319,11 +319,11 @@ class ChecadorTest extends TestCase
             'activo' => true,
         ]);
 
-        // Lunes 2026-12-21: retardo +20m, salida 18:00 con 1h comida => 7h 40m netas
+        // Lunes 2026-12-21: retardo +20m, salida 19:20 con 1h 15m comida => 10h brutas - 1h15m = 8h 45m netas (0h 45m extra + 15m exceso comida)
         Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_ENTRADA, 'checked_at' => '2026-12-21 09:20:00', 'es_retardo' => true, 'minutos_retardo' => 20]);
         Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_COMIDA_INICIO, 'checked_at' => '2026-12-21 14:00:00']);
-        Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_COMIDA_FIN, 'checked_at' => '2026-12-21 15:00:00']);
-        Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_SALIDA, 'checked_at' => '2026-12-21 18:00:00']);
+        Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_COMIDA_FIN, 'checked_at' => '2026-12-21 15:15:00']);
+        Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_SALIDA, 'checked_at' => '2026-12-21 19:20:00']);
 
         // Martes 2026-12-22: falta (sin checada)
         // Miércoles 2026-12-23: solo entrada (incompleta / en_turno hoy)
@@ -341,12 +341,16 @@ class ChecadorTest extends TestCase
                 ->where('reportesPeriodo.nomina.0.faltas', 1)
                 ->where('reportesPeriodo.nomina.0.retardos', 1)
                 ->where('reportesPeriodo.nomina.0.incompletas', 1)
-                ->where('reportesPeriodo.nomina.0.horas_netas', '7h 40m')
+                ->where('reportesPeriodo.nomina.0.horas_regulares', '8h 00m')
+                ->where('reportesPeriodo.nomina.0.horas_extra', '0h 45m')
+                ->where('reportesPeriodo.nomina.0.horas_netas', '8h 45m')
+                ->where('reportesPeriodo.nomina.0.comidas_excedidas', 1)
                 ->has('reportesPeriodo.retardos', 1)
                 ->has('reportesPeriodo.incidencias', 2)
+                ->has('reportesPeriodo.extras', 1)
             );
 
-        foreach (['nomina', 'retardos', 'incidencias', 'resumen_diario'] as $tipo) {
+        foreach (['nomina', 'extras', 'retardos', 'incidencias', 'resumen_diario'] as $tipo) {
             $this->actingAs($admin)
                 ->get(route('asistencias.export', ['tipo' => $tipo, 'fecha_inicio' => '2026-12-21', 'fecha_fin' => '2026-12-23']))
                 ->assertOk();

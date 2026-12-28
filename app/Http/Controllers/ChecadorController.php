@@ -453,6 +453,11 @@ class ChecadorController extends Controller
         $nomina = [];
         $retardosDetalle = [];
         $incidencias = [];
+        $extrasDetalle = [];
+
+        // shortcut: jornada base 8h (480m) y comida 60m fijas, parametrizar por empleado si hay turnos distintos
+        $standardDayMinutes = 480;
+        $standardLunchMinutes = 60;
 
         $totalesNomina = [
             'dias_trabajados' => 0,
@@ -463,6 +468,9 @@ class ChecadorController extends Controller
             'minutos_brutos' => 0,
             'minutos_comida' => 0,
             'minutos_netos' => 0,
+            'minutos_regulares' => 0,
+            'minutos_extra' => 0,
+            'comidas_excedidas' => 0,
         ];
 
         foreach ($targetEmployees as $emp) {
@@ -474,6 +482,9 @@ class ChecadorController extends Controller
             $grossMins = 0;
             $lunchMins = 0;
             $netMins = 0;
+            $regularMins = 0;
+            $extraMins = 0;
+            $comidasExcedidas = 0;
             $diasConHoras = 0;
 
             foreach ($empDaily as $fecha => $d) {
@@ -506,11 +517,37 @@ class ChecadorController extends Controller
                         'detalle' => 'Checó entrada (' . ($d['entrada'] ?? '--:--') . ') pero falta registrar salida.',
                     ];
                 }
+                $dayLunch = (int) ($d['minutos_comida'] ?? 0);
+                if ($dayLunch > $standardLunchMinutes) {
+                    $comidasExcedidas++;
+                }
                 if ($d['minutos_brutos'] !== null) {
+                    $dayNet = (int) $d['minutos_netos'];
+                    $dayExtra = max(0, $dayNet - $standardDayMinutes);
+                    $dayRegular = $dayNet - $dayExtra;
+
                     $grossMins += (int) $d['minutos_brutos'];
-                    $lunchMins += (int) $d['minutos_comida'];
-                    $netMins += (int) $d['minutos_netos'];
+                    $lunchMins += $dayLunch;
+                    $netMins += $dayNet;
+                    $regularMins += $dayRegular;
+                    $extraMins += $dayExtra;
                     $diasConHoras++;
+
+                    if ($dayExtra > 0 || $dayLunch > $standardLunchMinutes) {
+                        $extrasDetalle[] = [
+                            'fecha' => $fecha,
+                            'employee_id' => $emp->id,
+                            'empleado' => $emp->nombre,
+                            'puesto' => $emp->puesto ?? '',
+                            'entrada' => $d['entrada'] ?? '—',
+                            'salida' => $d['salida'] ?? '—',
+                            'horas_netas' => $this->formatMinutes($dayNet),
+                            'minutos_extra' => $dayExtra,
+                            'horas_extra' => $dayExtra > 0 ? $this->formatMinutes($dayExtra) : '0h 00m',
+                            'minutos_comida' => $dayLunch,
+                            'exceso_comida' => max(0, $dayLunch - $standardLunchMinutes),
+                        ];
+                    }
                 }
             }
 
@@ -548,8 +585,12 @@ class ChecadorController extends Controller
                 'retardos' => $retardos,
                 'minutos_retardo' => $minRetardo,
                 'incompletas' => $incompletas,
+                'comidas_excedidas' => $comidasExcedidas,
                 'horas_brutas' => $this->formatMinutes($grossMins),
                 'horas_comida' => $this->formatMinutes($lunchMins),
+                'horas_regulares' => $this->formatMinutes($regularMins),
+                'horas_extra' => $this->formatMinutes($extraMins),
+                'horas_extra_decimal' => round($extraMins / 60, 2),
                 'horas_netas' => $this->formatMinutes($netMins),
                 'horas_decimal' => round($netMins / 60, 2),
                 'promedio_dia' => $promedioDia,
@@ -564,10 +605,14 @@ class ChecadorController extends Controller
             $totalesNomina['minutos_brutos'] += $grossMins;
             $totalesNomina['minutos_comida'] += $lunchMins;
             $totalesNomina['minutos_netos'] += $netMins;
+            $totalesNomina['minutos_regulares'] += $regularMins;
+            $totalesNomina['minutos_extra'] += $extraMins;
+            $totalesNomina['comidas_excedidas'] += $comidasExcedidas;
         }
 
         usort($retardosDetalle, static fn (array $a, array $b): int => strcmp($b['fecha'], $a['fecha']) ?: ($b['minutos_retardo'] <=> $a['minutos_retardo']));
         usort($incidencias, static fn (array $a, array $b): int => strcmp($b['fecha'], $a['fecha']) ?: strcmp($a['tipo'], $b['tipo']) ?: strcmp($a['empleado'], $b['empleado']));
+        usort($extrasDetalle, static fn (array $a, array $b): int => strcmp($b['fecha'], $a['fecha']) ?: ($b['minutos_extra'] <=> $a['minutos_extra']));
 
         return [
             'fecha_inicio' => $startDate->format('Y-m-d'),
@@ -580,13 +625,18 @@ class ChecadorController extends Controller
                 'retardos' => $totalesNomina['retardos'],
                 'minutos_retardo' => $totalesNomina['minutos_retardo'],
                 'incompletas' => $totalesNomina['incompletas'],
+                'comidas_excedidas' => $totalesNomina['comidas_excedidas'],
                 'horas_brutas' => $this->formatMinutes($totalesNomina['minutos_brutos']),
                 'horas_comida' => $this->formatMinutes($totalesNomina['minutos_comida']),
+                'horas_regulares' => $this->formatMinutes($totalesNomina['minutos_regulares']),
+                'horas_extra' => $this->formatMinutes($totalesNomina['minutos_extra']),
+                'horas_extra_decimal' => round($totalesNomina['minutos_extra'] / 60, 2),
                 'horas_netas' => $this->formatMinutes($totalesNomina['minutos_netos']),
                 'horas_decimal' => round($totalesNomina['minutos_netos'] / 60, 2),
             ],
             'retardos' => $retardosDetalle,
             'incidencias' => $incidencias,
+            'extras' => $extrasDetalle,
         ];
     }
 
@@ -800,7 +850,7 @@ class ChecadorController extends Controller
 
         $rows = $query->get();
 
-        if (in_array($tipo, ['nomina', 'retardos', 'incidencias', 'resumen_diario'], true)) {
+        if (in_array($tipo, ['nomina', 'extras', 'retardos', 'incidencias', 'resumen_diario'], true)) {
             $employees = Employee::orderByDesc('activo')->orderBy('nombre')->get();
             $dailySummary = $this->buildDailySummary($rows);
             $reports = $this->buildPeriodReports(
@@ -821,16 +871,22 @@ class ChecadorController extends Controller
                 fwrite($out, "\xEF\xBB\xBF");
 
                 if ($tipo === 'nomina') {
-                    fputcsv($out, ['Empleado', 'Puesto', 'Días Trabajados', 'Faltas', 'Retardos', 'Min. Retardo', 'Jornadas sin Salida', 'Horas Brutas', 'Descuento Comida', 'Horas Netas', 'Horas Decimal', 'Promedio Hrs/Día', 'Puntualidad %']);
+                    fputcsv($out, ['Empleado', 'Puesto', 'Días Trabajados', 'Faltas', 'Retardos', 'Min. Retardo', 'Jornadas sin Salida', 'Horas Brutas', 'Descuento Comida', 'Horas Regulares', 'Horas Extra', 'Horas Extra Decimal', 'Horas Netas', 'Horas Decimal', 'Promedio Hrs/Día', 'Puntualidad %']);
                     foreach ($reports['nomina'] as $r) {
                         fputcsv($out, [
                             $r['empleado'], $r['puesto'], $r['dias_trabajados'], $r['faltas'],
                             $r['retardos'], $r['minutos_retardo'], $r['incompletas'],
-                            $r['horas_brutas'], $r['horas_comida'], $r['horas_netas'],
-                            number_format((float) $r['horas_decimal'], 2, '.', ''),
+                            $r['horas_brutas'], $r['horas_comida'], $r['horas_regulares'],
+                            $r['horas_extra'], number_format((float) $r['horas_extra_decimal'], 2, '.', ''),
+                            $r['horas_netas'], number_format((float) $r['horas_decimal'], 2, '.', ''),
                             number_format((float) $r['promedio_dia'], 2, '.', ''),
                             $r['puntualidad_pct'] . '%',
                         ]);
+                    }
+                } elseif ($tipo === 'extras') {
+                    fputcsv($out, ['Fecha', 'Empleado', 'Puesto', 'Entrada', 'Salida', 'Horas Netas', 'Tiempo Extra', 'Comida (min)', 'Exceso Comida (min)']);
+                    foreach ($reports['extras'] as $e) {
+                        fputcsv($out, [$e['fecha'], $e['empleado'], $e['puesto'], $e['entrada'], $e['salida'], $e['horas_netas'], $e['horas_extra'], $e['minutos_comida'], $e['exceso_comida']]);
                     }
                 } elseif ($tipo === 'retardos') {
                     fputcsv($out, ['Fecha', 'Empleado', 'Puesto', 'Horario Entrada', 'Entrada Real', 'Minutos de Retardo']);
