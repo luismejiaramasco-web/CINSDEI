@@ -8,13 +8,11 @@ import AppSearchableSelect from '@/Components/AppSearchableSelect.vue';
 const props = defineProps({
     stats: { type: Object, default: () => ({}) },
     financial: { type: Object, default: () => ({}) },
-    zenfi: { type: Object, default: () => ({}) },
     terminals: { type: Object, default: () => ({}) },
     checador: { type: Object, default: () => ({}) },
     upcoming_payments: { type: Array, default: () => [] },
     today_attendance: { type: Array, default: () => [] },
     today_appointments: { type: Array, default: () => [] },
-    today_route_url: { type: String, default: null },
     clients_list: { type: Array, default: () => [] },
 });
 
@@ -38,14 +36,16 @@ const firstName = computed(() => {
     return full.split(/\s+/)[0] || full;
 });
 
-// Métricas derivadas para gráficas y barras TailAdmin
+// Métricas derivadas
 const totalClients = computed(() => Number(props.stats?.total_clients || 0));
-const clientsWithBanks = computed(() => Math.max(0, totalClients.value - Number(props.stats?.clients_without_banks || 0)));
+const clientsWithoutBanks = computed(() => Number(props.stats?.clients_without_banks || 0));
+const clientsWithBanks = computed(() => Math.max(0, totalClients.value - clientsWithoutBanks.value));
 const expedientePct = computed(() => (totalClients.value ? Math.min(100, Math.round((Number(props.stats?.expedientes_completos_mes || 0) / totalClients.value) * 100)) : 0));
 const clientsWithBanksPct = computed(() => (totalClients.value ? Math.min(100, Math.round((clientsWithBanks.value / totalClients.value) * 100)) : 0));
 
 const terminalsTotal = computed(() => Number(props.terminals?.total || 0));
-const terminalsVerified = computed(() => Math.max(0, terminalsTotal.value - Number(props.terminals?.pendientes_verificacion || 0)));
+const terminalsPending = computed(() => Number(props.terminals?.pendientes_verificacion || 0));
+const terminalsVerified = computed(() => Math.max(0, terminalsTotal.value - terminalsPending.value));
 const terminalsVerifiedPct = computed(() => (terminalsTotal.value ? Math.min(100, Math.round((terminalsVerified.value / terminalsTotal.value) * 100)) : 100));
 
 const attendancePct = computed(() => {
@@ -54,42 +54,17 @@ const attendancePct = computed(() => {
     return Math.min(100, Math.round((Number(props.checador?.presentes_hoy || 0) / total) * 100));
 });
 
-// Gauge semi-circular Zenfi (escala Buró MX 0–850)
-const GAUGE_ARC = 282.74;
-const zenfiScore = computed(() => Number(props.zenfi?.promedio || 0));
-const zenfiPct = computed(() => Math.min(1, Math.max(0, zenfiScore.value / 850)));
-const zenfiDashOffset = computed(() => (GAUGE_ARC * (1 - zenfiPct.value)).toFixed(2));
-const zenfiColor = computed(() => {
-    if (!zenfiScore.value) return '#9CA3AF';
-    if (zenfiScore.value >= 700) return '#12B76A';
-    if (zenfiScore.value >= 600) return '#F79009';
-    return '#F04438';
-});
-const zenfiStatusText = computed(() => {
-    if (!zenfiScore.value) return 'Sin calificación';
-    if (zenfiScore.value >= 700) return 'Saludable';
-    if (zenfiScore.value >= 600) return 'Regular';
-    return 'Atención';
-});
-const zenfiBadgeClass = computed(() => {
-    if (!zenfiScore.value) return 'bg-gray-100 text-gray-600';
-    if (zenfiScore.value >= 700) return 'bg-emerald-50 text-emerald-700';
-    if (zenfiScore.value >= 600) return 'bg-amber-50 text-amber-800';
-    return 'bg-rose-50 text-rose-700';
-});
-
-// Composición visual de cartera (Débito vs Disp. Créditos vs Adeudo)
+// Composición visual de cartera
 const financialSegments = computed(() => {
     const debito = Math.max(0, Number(props.financial?.debitos_cuentas || 0));
     const dispCred = Math.max(0, Number(props.financial?.disponible_creditos || 0));
     const adeudo = Math.max(0, Number(props.financial?.adeudo_total || 0));
     const sum = debito + dispCred + adeudo;
     if (sum <= 0) return { debitoPct: 0, dispCredPct: 0, adeudoPct: 0 };
-    return {
-        debitoPct: Math.round((debito / sum) * 100),
-        dispCredPct: Math.round((dispCred / sum) * 100),
-        adeudoPct: Math.max(0, 100 - Math.round((debito / sum) * 100) - Math.round((dispCred / sum) * 100)),
-    };
+    const debitoPct = Math.round((debito / sum) * 100);
+    const dispCredPct = Math.round((dispCred / sum) * 100);
+    const adeudoPct = Math.max(0, 100 - debitoPct - dispCredPct);
+    return { debitoPct, dispCredPct, adeudoPct };
 });
 
 // Pagos y cortes filtrados
@@ -298,23 +273,26 @@ const submitQuickNote = () => {
     <AuthenticatedLayout>
         <div class="space-y-6">
             <!-- ENCABEZADO EJECUTIVO -->
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-1">
                 <div>
-                    <p v-if="todayLabel" class="text-xs font-semibold uppercase tracking-wider text-gray-400">
+                    <p v-if="todayLabel" class="text-[11px] font-semibold uppercase tracking-widest text-gray-400">
                         {{ todayLabel }}
                     </p>
                     <h1 class="text-2xl font-bold text-gray-900 tracking-tight mt-0.5">
                         {{ greeting }}, {{ firstName }}
                     </h1>
+                    <p class="text-sm text-gray-500 mt-0.5">
+                        Resumen ejecutivo de cartera, cumplimiento de expedientes y operación diaria.
+                    </p>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
                     <a
                         v-if="can('facturacion.access')"
                         :href="$page.props.facturacion_url || 'https://facturacion.cinsdei.com'"
-                        class="inline-flex items-center gap-2 rounded-xl border border-[#465FFF]/30 bg-[#ECF3FF] px-3.5 py-2.5 text-xs font-semibold text-[#465FFF] hover:bg-[#DDE9FF] transition-colors"
+                        class="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-gray-700 shadow-theme-xs hover:border-[#465FFF]/40 hover:text-[#465FFF] transition-colors"
                     >
-                        <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <svg class="size-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
                         Facturación
@@ -331,152 +309,174 @@ const submitQuickNote = () => {
                 </div>
             </div>
 
-            <!-- FILA 1: BENTO TAILADMIN v2 (MÉTRICAS + BALANCE | GAUGE SALUD CREDITICIA Y OPERATIVA) -->
-            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
-                <!-- IZQUIERDA (7 cols): 4 METRIC CARDS TAILADMIN + BARRA DE BALANCE -->
-                <div class="xl:col-span-7 flex flex-col gap-5">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <!-- Metric 1: Afiliados -->
-                        <Link
-                            :href="route('clients.index')"
-                            class="group rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-[#465FFF]/40 hover:shadow-theme-sm transition-all flex flex-col justify-between"
-                        >
-                            <div class="flex items-center justify-between">
-                                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ECF3FF] text-[#465FFF]">
-                                    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    </svg>
-                                </div>
-                                <span class="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600 font-mono">
-                                    {{ stats.periodo_actual || 'Mes' }}
-                                </span>
-                            </div>
-                            <div class="mt-4">
-                                <span class="text-xs font-medium text-gray-500">Afiliados Activos</span>
-                                <div class="mt-1 flex items-end justify-between gap-2">
-                                    <h3 class="text-3xl font-bold text-gray-900 tabular-nums leading-none">
-                                        {{ totalClients }}
-                                    </h3>
-                                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                        {{ stats.expedientes_completos_mes || 0 }} exp. 9/9
-                                    </span>
-                                </div>
-                                <p class="mt-2 text-xs text-gray-500">
-                                    {{ stats.clients_without_banks || 0 }} sin cuentas bancarias registradas
-                                </p>
-                            </div>
-                        </Link>
+            <!-- FILA 1: 4 TARJETAS KPI EJECUTIVAS SIMÉTRICAS -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <!-- KPI 1: Liquidez Disponible -->
+                <Link
+                    :href="route('concentrados.saldos')"
+                    class="group rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-gray-300 hover:shadow-theme-sm transition-all flex flex-col justify-between"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-gray-500">Liquidez Disponible</span>
+                        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <h3 class="text-2xl font-bold text-gray-900 tabular-nums tracking-tight">
+                            {{ formatMoney(financial.disponible_total) }}
+                        </h3>
+                    </div>
+                    <div class="mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
+                        <span>Débito <strong class="text-gray-700 font-semibold">{{ formatMoney(financial.debitos_cuentas) }}</strong></span>
+                        <span>TDC <strong class="text-gray-700 font-semibold">{{ formatMoney(financial.disponible_creditos) }}</strong></span>
+                    </div>
+                </Link>
 
-                        <!-- Metric 2: Liquidez Disponible -->
-                        <Link
-                            :href="route('concentrados.saldos')"
-                            class="group rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-[#465FFF]/40 hover:shadow-theme-sm transition-all flex flex-col justify-between"
+                <!-- KPI 2: Adeudo en Cartera -->
+                <Link
+                    :href="route('concentrados.cortes-pagos')"
+                    class="group rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-gray-300 hover:shadow-theme-sm transition-all flex flex-col justify-between"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-gray-500">Adeudo en Cartera</span>
+                        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-3 flex items-baseline justify-between gap-2">
+                        <h3 class="text-2xl font-bold text-gray-900 tabular-nums tracking-tight">
+                            {{ formatMoney(financial.adeudo_total) }}
+                        </h3>
+                        <span
+                            v-if="upcomingSummary.pagosCount > 0"
+                            class="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 shrink-0"
                         >
-                            <div class="flex items-center justify-between">
-                                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                                    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                </div>
-                                <span class="text-[11px] font-semibold text-gray-400 group-hover:text-[#465FFF] transition-colors">
-                                    Saldos &rarr;
-                                </span>
-                            </div>
-                            <div class="mt-4">
-                                <span class="text-xs font-medium text-gray-500">Liquidez Disponible</span>
-                                <div class="mt-1 flex items-end justify-between gap-2">
-                                    <h3 class="text-2xl sm:text-[26px] font-bold text-gray-900 tabular-nums leading-none">
-                                        {{ formatMoney(financial.disponible_total) }}
-                                    </h3>
-                                </div>
-                                <p class="mt-2 text-xs text-gray-500 truncate">
-                                    Débito <strong class="text-gray-700 font-semibold">{{ formatMoney(financial.debitos_cuentas) }}</strong>
-                                    · TDC <strong class="text-gray-700 font-semibold">{{ formatMoney(financial.disponible_creditos) }}</strong>
-                                </p>
-                            </div>
-                        </Link>
+                            {{ upcomingSummary.pagosCount }} en 7d
+                        </span>
+                    </div>
+                    <div class="mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
+                        <span>Saldo neto</span>
+                        <strong :class="(financial.neto || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'" class="font-mono font-semibold">
+                            {{ formatMoney(financial.neto) }}
+                        </strong>
+                    </div>
+                </Link>
 
-                        <!-- Metric 3: Adeudo Total -->
-                        <Link
-                            :href="route('concentrados.cortes-pagos')"
-                            class="group rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-[#465FFF]/40 hover:shadow-theme-sm transition-all flex flex-col justify-between"
-                        >
-                            <div class="flex items-center justify-between">
-                                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-                                    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                                    </svg>
-                                </div>
-                                <span
-                                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                                    :class="upcomingSummary.pagosCount > 0 ? 'bg-rose-50 text-rose-700' : 'bg-gray-100 text-gray-600'"
-                                >
-                                    {{ upcomingSummary.pagosCount }} pagos 7d
-                                </span>
-                            </div>
-                            <div class="mt-4">
-                                <span class="text-xs font-medium text-gray-500">Adeudo Total Cartera</span>
-                                <div class="mt-1 flex items-end justify-between gap-2">
-                                    <h3 class="text-2xl sm:text-[26px] font-bold text-rose-600 tabular-nums leading-none">
-                                        {{ formatMoney(financial.adeudo_total) }}
-                                    </h3>
-                                </div>
-                                <p class="mt-2 text-xs text-gray-500">
-                                    Saldo neto:
-                                    <strong :class="(financial.neto || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'" class="font-semibold">
-                                        {{ formatMoney(financial.neto) }}
-                                    </strong>
-                                </p>
-                            </div>
-                        </Link>
+                <!-- KPI 3: Afiliados Activos -->
+                <Link
+                    :href="route('clients.index')"
+                    class="group rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-gray-300 hover:shadow-theme-sm transition-all flex flex-col justify-between"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-gray-500">Afiliados Activos</span>
+                        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ECF3FF] text-[#465FFF]">
+                            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-3 flex items-baseline justify-between gap-2">
+                        <h3 class="text-2xl font-bold text-gray-900 tabular-nums tracking-tight">
+                            {{ totalClients }}
+                        </h3>
+                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                            {{ expedientePct }}% exp. 9/9
+                        </span>
+                    </div>
+                    <div class="mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
+                        <span>Completos <strong class="text-gray-700 font-semibold">{{ stats.expedientes_completos_mes || 0 }}</strong></span>
+                        <span>Sin cuentas <strong :class="clientsWithoutBanks > 0 ? 'text-amber-700' : 'text-gray-700'" class="font-semibold">{{ clientsWithoutBanks }}</strong></span>
+                    </div>
+                </Link>
 
-                        <!-- Metric 4: Asistencia Hoy -->
-                        <Link
-                            :href="route('asistencias.index')"
-                            class="group rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-[#465FFF]/40 hover:shadow-theme-sm transition-all flex flex-col justify-between"
+                <!-- KPI 4: Personal en Turno -->
+                <Link
+                    :href="route('asistencias.index')"
+                    class="group rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-gray-300 hover:shadow-theme-sm transition-all flex flex-col justify-between"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-gray-500">Personal en Turno</span>
+                        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                    <div class="mt-3 flex items-baseline justify-between gap-2">
+                        <h3 class="text-2xl font-bold text-gray-900 tabular-nums tracking-tight">
+                            {{ checador.presentes_hoy || 0 }}
+                            <span class="text-sm font-medium text-gray-400">/ {{ checador.empleados_activos || 0 }}</span>
+                        </h3>
+                        <span
+                            class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            :class="(checador.retardos_hoy || 0) > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
                         >
-                            <div class="flex items-center justify-between">
-                                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                                    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                    </svg>
-                                </div>
-                                <span
-                                    class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                                    :class="(checador.retardos_hoy || 0) > 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
-                                >
-                                    {{ (checador.retardos_hoy || 0) > 0 ? `${checador.retardos_hoy} retardos` : 'Sin retardos' }}
-                                </span>
-                            </div>
-                            <div class="mt-4">
-                                <span class="text-xs font-medium text-gray-500">Asistencia del Personal</span>
-                                <div class="mt-1 flex items-baseline gap-2">
-                                    <h3 class="text-3xl font-bold text-gray-900 tabular-nums leading-none">
-                                        {{ checador.presentes_hoy || 0 }}
-                                        <span class="text-base font-medium text-gray-400">/ {{ checador.empleados_activos || 0 }}</span>
-                                    </h3>
-                                    <span class="text-xs font-semibold text-gray-500">({{ attendancePct }}%)</span>
-                                </div>
-                                <p class="mt-2 text-xs text-gray-500">
-                                    Terminales MP pendientes: <strong :class="(terminals.pendientes_verificacion || 0) > 0 ? 'text-amber-700' : 'text-emerald-700'" class="font-semibold">{{ terminals.pendientes_verificacion || 0 }}</strong>
-                                </p>
-                            </div>
+                            {{ (checador.retardos_hoy || 0) > 0 ? `${checador.retardos_hoy} retardos` : 'Puntual' }}
+                        </span>
+                    </div>
+                    <div class="mt-3.5 pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
+                        <span>Asistencia <strong class="text-gray-700 font-semibold">{{ attendancePct }}%</strong></span>
+                        <span>MP pend. <strong :class="terminalsPending > 0 ? 'text-amber-700' : 'text-emerald-700'" class="font-semibold">{{ terminalsPending }}</strong></span>
+                    </div>
+                </Link>
+            </div>
+
+            <!-- FILA 2: POSICIÓN FINANCIERA + CUMPLIMIENTO OPERATIVO (ALTURA SIMÉTRICA) -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+                <!-- IZQUIERDA (7 cols): POSICIÓN FINANCIERA DE CARTERA -->
+                <div class="xl:col-span-7 rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs flex flex-col justify-between gap-5">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-gray-900">Posición Financiera de Cartera</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">Balance consolidado entre saldos en cuenta, líneas disponibles y adeudos vigentes</p>
+                        </div>
+                        <Link :href="route('concentrados.saldos')" class="text-xs font-semibold text-[#465FFF] hover:underline shrink-0">
+                            Ver concentrado &rarr;
                         </Link>
                     </div>
 
-                    <!-- Barra de Composición de Cartera -->
-                    <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <h2 class="text-sm font-bold text-gray-900">Composición Financiera</h2>
-                                <p class="text-xs text-gray-500 mt-0.5">Proporción entre liquidez en cuentas, crédito disponible y adeudo vigente</p>
-                            </div>
-                            <Link :href="route('concentrados.saldos')" class="text-xs font-semibold text-[#465FFF] hover:underline">
-                                Ver concentrado
-                            </Link>
+                    <!-- 3 columnas numéricas ejecutivas -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="rounded-xl border border-gray-100 bg-gray-50/75 p-4">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Saldo Neto</span>
+                            <p
+                                class="mt-1.5 text-xl font-bold tabular-nums"
+                                :class="(financial.neto || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'"
+                            >
+                                {{ formatMoney(financial.neto) }}
+                            </p>
+                            <span class="text-[11px] text-gray-500 mt-0.5 block">Disponible menos adeudo</span>
                         </div>
 
-                        <div class="mt-4 h-3 w-full rounded-full bg-gray-100 overflow-hidden flex">
+                        <div class="rounded-xl border border-gray-100 bg-gray-50/75 p-4">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Débito + Disp. TDC</span>
+                            <p class="mt-1.5 text-xl font-bold text-gray-900 tabular-nums">
+                                {{ formatMoney(financial.disponible_total) }}
+                            </p>
+                            <span class="text-[11px] text-gray-500 mt-0.5 block">
+                                {{ financialSegments.debitoPct + financialSegments.dispCredPct }}% del volumen
+                            </span>
+                        </div>
+
+                        <div class="rounded-xl border border-gray-100 bg-gray-50/75 p-4">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Por vencer (7 días)</span>
+                            <p class="mt-1.5 text-xl font-bold text-gray-900 tabular-nums">
+                                {{ formatMoney(upcomingSummary.pagosAmount) }}
+                            </p>
+                            <span class="text-[11px] text-gray-500 mt-0.5 block">
+                                {{ upcomingSummary.pagosCount }} pagos · {{ upcomingSummary.cortesCount }} cortes
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Barra proporcional limpia -->
+                    <div class="space-y-3">
+                        <div class="h-3 w-full rounded-full bg-gray-100 overflow-hidden flex">
                             <div
                                 v-if="financialSegments.debitoPct > 0"
                                 class="h-full bg-emerald-500 transition-all"
@@ -493,148 +493,87 @@ const submitQuickNote = () => {
                                 v-if="financialSegments.adeudoPct > 0"
                                 class="h-full bg-rose-500 transition-all"
                                 :style="{ width: financialSegments.adeudoPct + '%' }"
-                                title="Adeudo total"
+                                title="Adeudo vigente"
                             ></div>
                         </div>
 
-                        <div class="mt-4 grid grid-cols-3 gap-3 pt-3 border-t border-gray-100">
-                            <div>
-                                <div class="flex items-center gap-1.5 text-[11px] font-medium text-gray-500">
-                                    <span class="size-2 rounded-full bg-emerald-500"></span>
-                                    Débito
-                                </div>
-                                <p class="mt-1 text-sm font-bold text-gray-900 tabular-nums">{{ formatMoney(financial.debitos_cuentas) }}</p>
+                        <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-gray-600">
+                            <div class="flex items-center gap-2">
+                                <span class="size-2.5 rounded-full bg-emerald-500"></span>
+                                <span>Débito:</span>
+                                <strong class="font-semibold text-gray-900 tabular-nums">{{ formatMoney(financial.debitos_cuentas) }}</strong>
+                                <span class="text-gray-400">({{ financialSegments.debitoPct }}%)</span>
                             </div>
-                            <div>
-                                <div class="flex items-center gap-1.5 text-[11px] font-medium text-gray-500">
-                                    <span class="size-2 rounded-full bg-[#465FFF]"></span>
-                                    Disp. TDC
-                                </div>
-                                <p class="mt-1 text-sm font-bold text-gray-900 tabular-nums">{{ formatMoney(financial.disponible_creditos) }}</p>
+                            <div class="flex items-center gap-2">
+                                <span class="size-2.5 rounded-full bg-[#465FFF]"></span>
+                                <span>Disp. TDC:</span>
+                                <strong class="font-semibold text-gray-900 tabular-nums">{{ formatMoney(financial.disponible_creditos) }}</strong>
+                                <span class="text-gray-400">({{ financialSegments.dispCredPct }}%)</span>
                             </div>
-                            <div>
-                                <div class="flex items-center gap-1.5 text-[11px] font-medium text-gray-500">
-                                    <span class="size-2 rounded-full bg-rose-500"></span>
-                                    Adeudo
-                                </div>
-                                <p class="mt-1 text-sm font-bold text-rose-600 tabular-nums">{{ formatMoney(financial.adeudo_total) }}</p>
+                            <div class="flex items-center gap-2">
+                                <span class="size-2.5 rounded-full bg-rose-500"></span>
+                                <span>Adeudo:</span>
+                                <strong class="font-semibold text-rose-600 tabular-nums">{{ formatMoney(financial.adeudo_total) }}</strong>
+                                <span class="text-gray-400">({{ financialSegments.adeudoPct }}%)</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- DERECHA (5 cols): GAUGE TAILADMIN DE SALUD CREDITICIA (ZENFI) + METAS OPERATIVAS -->
-                <div class="xl:col-span-5 rounded-2xl border border-gray-200 bg-white shadow-theme-xs flex flex-col justify-between overflow-hidden">
-                    <div class="p-5 sm:p-6">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <h2 class="text-base font-bold text-gray-900">Salud Crediticia (Zenfi)</h2>
-                                <p class="text-xs text-gray-500 mt-0.5">Score promedio de la cartera calificada</p>
-                            </div>
-                            <Link
-                                :href="route('concentrados.observaciones-financieras')"
-                                class="text-xs font-semibold text-[#465FFF] hover:underline shrink-0"
-                            >
-                                Detalle
-                            </Link>
+                <!-- DERECHA (5 cols): CUMPLIMIENTO Y CONTROL OPERATIVO -->
+                <div class="xl:col-span-5 rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs flex flex-col justify-between gap-5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-gray-900">Cumplimiento Operativo</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">Avance del periodo actual y controles pendientes</p>
                         </div>
-
-                        <!-- Gauge semi-circular puro SVG estilo TailAdmin v2 -->
-                        <div class="mt-4 flex flex-col items-center">
-                            <div class="relative w-full max-w-[240px]">
-                                <svg viewBox="0 0 220 124" class="w-full h-auto overflow-visible">
-                                    <path
-                                        d="M 20 110 A 90 90 0 0 1 200 110"
-                                        fill="none"
-                                        stroke="#F2F4F7"
-                                        stroke-width="14"
-                                        stroke-linecap="round"
-                                    />
-                                    <path
-                                        d="M 20 110 A 90 90 0 0 1 200 110"
-                                        fill="none"
-                                        :stroke="zenfiColor"
-                                        stroke-width="14"
-                                        stroke-linecap="round"
-                                        :stroke-dasharray="GAUGE_ARC"
-                                        :stroke-dashoffset="zenfiDashOffset"
-                                        class="transition-all duration-700"
-                                    />
-                                </svg>
-                                <div class="absolute inset-x-0 bottom-1 flex flex-col items-center">
-                                    <span class="text-3xl font-bold text-gray-900 tabular-nums leading-none">
-                                        {{ zenfiScore || '—' }}
-                                    </span>
-                                    <span class="mt-1.5 inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold" :class="zenfiBadgeClass">
-                                        {{ zenfiStatusText }}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div class="mt-4 grid grid-cols-3 gap-2 w-full rounded-xl bg-gray-50/90 border border-gray-100 p-3 text-center">
-                                <div>
-                                    <span class="block text-[11px] text-gray-500">Calificados</span>
-                                    <span class="text-sm font-bold text-gray-900 tabular-nums">{{ zenfi.calificados || 0 }}</span>
-                                </div>
-                                <div class="border-x border-gray-200/70">
-                                    <span class="block text-[11px] text-gray-500">Con alertas</span>
-                                    <span class="text-sm font-bold tabular-nums" :class="(zenfi.con_alertas || 0) > 0 ? 'text-rose-600' : 'text-emerald-600'">
-                                        {{ zenfi.con_alertas || 0 }}
-                                    </span>
-                                </div>
-                                <div>
-                                    <span class="block text-[11px] text-gray-500">Score &lt;650</span>
-                                    <span class="text-sm font-bold tabular-nums" :class="(zenfi.score_bajo || 0) > 0 ? 'text-amber-700' : 'text-emerald-600'">
-                                        {{ zenfi.score_bajo || 0 }}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
+                        <span class="rounded-lg bg-gray-100 px-2.5 py-1 text-[11px] font-mono font-semibold text-gray-600">
+                            {{ stats.periodo_actual || 'Mes' }}
+                        </span>
                     </div>
 
-                    <!-- Indicadores Operativos del Mes -->
-                    <div class="border-t border-gray-100 bg-gray-50/50 p-5 sm:px-6 space-y-3.5">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">
-                            Indicadores Operativos
-                        </span>
-
+                    <div class="space-y-4">
                         <div class="space-y-1.5">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-medium text-gray-600">Expedientes completos (9/9)</span>
+                                <Link :href="route('clients.index')" class="font-medium text-gray-700 hover:text-[#465FFF]">
+                                    Expedientes completos (9/9)
+                                </Link>
                                 <span class="font-semibold text-gray-900 tabular-nums">
-                                    {{ stats.expedientes_completos_mes || 0 }}/{{ totalClients }}
+                                    {{ stats.expedientes_completos_mes || 0 }} / {{ totalClients }}
                                     <span class="text-gray-400 font-normal">({{ expedientePct }}%)</span>
                                 </span>
                             </div>
-                            <div class="h-2 w-full rounded-full bg-gray-200/75 overflow-hidden">
+                            <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
                                 <div class="h-full rounded-full bg-[#465FFF] transition-all" :style="{ width: expedientePct + '%' }"></div>
                             </div>
                         </div>
 
                         <div class="space-y-1.5">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-medium text-gray-600">Afiliados con bancos activos</span>
+                                <Link :href="route('concentrados.bancos')" class="font-medium text-gray-700 hover:text-[#465FFF]">
+                                    Afiliados con cuentas bancarias
+                                </Link>
                                 <span class="font-semibold text-gray-900 tabular-nums">
-                                    {{ clientsWithBanks }}/{{ totalClients }}
+                                    {{ clientsWithBanks }} / {{ totalClients }}
                                     <span class="text-gray-400 font-normal">({{ clientsWithBanksPct }}%)</span>
                                 </span>
                             </div>
-                            <div class="h-2 w-full rounded-full bg-gray-200/75 overflow-hidden">
+                            <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
                                 <div class="h-full rounded-full bg-emerald-500 transition-all" :style="{ width: clientsWithBanksPct + '%' }"></div>
                             </div>
                         </div>
 
                         <div class="space-y-1.5">
                             <div class="flex items-center justify-between text-xs">
-                                <Link :href="route('concentrados.terminales')" class="font-medium text-gray-600 hover:text-[#465FFF]">
+                                <Link :href="route('concentrados.terminales')" class="font-medium text-gray-700 hover:text-[#465FFF]">
                                     Terminales MP verificadas
                                 </Link>
                                 <span class="font-semibold text-gray-900 tabular-nums">
-                                    {{ terminalsVerified }}/{{ terminalsTotal }}
+                                    {{ terminalsVerified }} / {{ terminalsTotal }}
                                     <span class="text-gray-400 font-normal">({{ terminalsVerifiedPct }}%)</span>
                                 </span>
                             </div>
-                            <div class="h-2 w-full rounded-full bg-gray-200/75 overflow-hidden">
+                            <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
                                 <div
                                     class="h-full rounded-full transition-all"
                                     :class="terminalsVerifiedPct === 100 ? 'bg-emerald-500' : 'bg-amber-500'"
@@ -642,26 +581,55 @@ const submitQuickNote = () => {
                                 ></div>
                             </div>
                         </div>
+
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <Link :href="route('asistencias.index')" class="font-medium text-gray-700 hover:text-[#465FFF]">
+                                    Asistencia del equipo hoy
+                                </Link>
+                                <span class="font-semibold text-gray-900 tabular-nums">
+                                    {{ checador.presentes_hoy || 0 }} / {{ checador.empleados_activos || 0 }}
+                                    <span class="text-gray-400 font-normal">({{ attendancePct }}%)</span>
+                                </span>
+                            </div>
+                            <div class="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
+                                <div class="h-full rounded-full bg-gray-800 transition-all" :style="{ width: attendancePct + '%' }"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pendientes accionables -->
+                    <div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-gray-100">
+                        <Link
+                            :href="route('clients.index')"
+                            class="rounded-xl border border-gray-200/80 bg-gray-50/70 px-3 py-2.5 hover:border-[#465FFF]/40 transition-colors"
+                        >
+                            <span class="block text-[11px] text-gray-500">Sin cuentas</span>
+                            <span class="text-sm font-bold tabular-nums" :class="clientsWithoutBanks > 0 ? 'text-amber-700' : 'text-emerald-700'">
+                                {{ clientsWithoutBanks }} afiliados
+                            </span>
+                        </Link>
+                        <Link
+                            :href="route('concentrados.terminales')"
+                            class="rounded-xl border border-gray-200/80 bg-gray-50/70 px-3 py-2.5 hover:border-[#465FFF]/40 transition-colors"
+                        >
+                            <span class="block text-[11px] text-gray-500">MP por verificar</span>
+                            <span class="text-sm font-bold tabular-nums" :class="terminalsPending > 0 ? 'text-amber-700' : 'text-emerald-700'">
+                                {{ terminalsPending }} terminales
+                            </span>
+                        </Link>
                     </div>
                 </div>
             </div>
 
-            <!-- FILA 2: TABLA DE PRÓXIMOS PAGOS/CORTES + ACTIVIDAD DIARIA -->
+            <!-- FILA 3: TABLA DE PRÓXIMOS PAGOS/CORTES + OPERACIÓN DIARIA -->
             <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
                 <!-- TABLA TAILADMIN: PRÓXIMOS PAGOS Y CORTES (7 cols) -->
                 <div class="xl:col-span-7 rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
                     <div class="px-5 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <div class="flex items-center gap-2">
-                                <h2 class="text-base font-bold text-gray-900">Próximos Pagos y Cortes</h2>
-                                <span
-                                    v-if="upcomingSummary.pagosAmount > 0"
-                                    class="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-mono font-bold text-rose-600"
-                                >
-                                    {{ formatMoney(upcomingSummary.pagosAmount) }} por vencer
-                                </span>
-                            </div>
-                            <p class="text-xs text-gray-500 mt-0.5">Calendario inmediato de tarjetas y créditos (7 días)</p>
+                            <h2 class="text-base font-bold text-gray-900">Próximos Pagos y Cortes</h2>
+                            <p class="text-xs text-gray-500 mt-0.5">Vencimientos programados en los próximos 7 días</p>
                         </div>
 
                         <div class="flex items-center gap-2.5">
@@ -695,7 +663,7 @@ const submitQuickNote = () => {
                         <p class="text-xs text-gray-400 mt-1">No hay fechas de corte o pago pendientes en los próximos días.</p>
                     </div>
 
-                    <div v-else class="overflow-x-auto max-h-[440px] overflow-y-auto">
+                    <div v-else class="overflow-x-auto max-h-[430px] overflow-y-auto">
                         <table class="w-full text-left border-collapse">
                             <thead class="sticky top-0 z-10 bg-gray-50/95 backdrop-blur-xs">
                                 <tr>
@@ -749,7 +717,7 @@ const submitQuickNote = () => {
                     </div>
                 </div>
 
-                <!-- ACTIVIDAD DEL DÍA (5 cols): ASISTENCIAS / AGENDA / NOTA RÁPIDA -->
+                <!-- OPERACIÓN DEL DÍA (5 cols): ASISTENCIAS / AGENDA / NOTA RÁPIDA -->
                 <div class="xl:col-span-5 rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
                     <div class="px-5 pt-4 border-b border-gray-100">
                         <div class="flex items-center justify-between mb-3">
@@ -770,7 +738,6 @@ const submitQuickNote = () => {
                             </Link>
                         </div>
 
-                        <!-- Tabs con indicador inferior estilo TailAdmin v2 -->
                         <div class="flex items-center gap-5 -mb-px">
                             <button
                                 type="button"
@@ -816,7 +783,7 @@ const submitQuickNote = () => {
                                 Abrir Reloj Checador
                             </Link>
                         </div>
-                        <div v-else class="divide-y divide-gray-100 max-h-[420px] overflow-y-auto">
+                        <div v-else class="divide-y divide-gray-100 max-h-[410px] overflow-y-auto">
                             <div
                                 v-for="att in today_attendance"
                                 :key="att.employee_id"
@@ -866,7 +833,7 @@ const submitQuickNote = () => {
                                 Programar Cita
                             </Link>
                         </div>
-                        <div v-else class="divide-y divide-gray-100 max-h-[420px] overflow-y-auto">
+                        <div v-else class="divide-y divide-gray-100 max-h-[410px] overflow-y-auto">
                             <div
                                 v-for="app in today_appointments"
                                 :key="app.id"
@@ -929,26 +896,14 @@ const submitQuickNote = () => {
                 </div>
             </div>
 
-            <!-- FILA 3: DIAGNÓSTICO DE AFILIADO CON IA (GROQ) -->
+            <!-- FILA 4: CONSULTA EJECUTIVA DE AFILIADO (IA GROQ) -->
             <div class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs space-y-4">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div class="flex items-start gap-3">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ECF3FF] text-[#465FFF]">
-                            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                            </svg>
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <h2 class="text-base font-bold text-gray-900">Diagnóstico Rápido de Afiliado</h2>
-                                <span class="rounded-md bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
-                                    IA · Groq
-                                </span>
-                            </div>
-                            <p class="text-xs text-gray-500 mt-0.5">
-                                Consulta por clave qué bancos sin cuenta y qué documentos del expediente le faltan a un afiliado.
-                            </p>
-                        </div>
+                    <div>
+                        <h2 class="text-base font-bold text-gray-900">Diagnóstico de Afiliado</h2>
+                        <p class="text-xs text-gray-500 mt-0.5">
+                            Consulta por clave el resumen de cuentas faltantes y estatus del expediente mensual.
+                        </p>
                     </div>
 
                     <form @submit.prevent="requestAffiliateSummary()" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
@@ -969,7 +924,7 @@ const submitQuickNote = () => {
                         <button
                             type="submit"
                             :disabled="aiLoading"
-                            class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#465FFF] px-4 text-xs sm:text-sm font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-60 transition-colors shrink-0"
+                            class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 text-xs sm:text-sm font-semibold text-white shadow-theme-xs hover:bg-gray-800 disabled:opacity-60 transition-colors shrink-0"
                         >
                             <svg v-if="aiLoading" class="size-4 animate-spin" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -1126,7 +1081,7 @@ const submitQuickNote = () => {
                     </div>
                     <div v-else-if="aiReport.ai_summary" class="rounded-xl border border-[#465FFF]/25 bg-[#ECF3FF]/45 p-4 space-y-1.5">
                         <span class="text-[11px] font-bold uppercase tracking-wider text-[#465FFF] block">
-                            Diagnóstico IA (Groq)
+                            Diagnóstico
                         </span>
                         <div class="text-xs sm:text-sm text-gray-800 leading-relaxed whitespace-pre-line">
                             {{ aiReport.ai_summary }}
