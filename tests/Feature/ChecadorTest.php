@@ -305,4 +305,53 @@ class ChecadorTest extends TestCase
                 ->where('reporteSemanal.empleados.0.dias_incompletos', 0)
             );
     }
+
+    public function test_period_reports_compute_nomina_retardos_incidencias_and_export_all_csv_types(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-23 18:00:00', 'America/Mexico_City'));
+
+        $emp = Employee::create([
+            'nombre' => 'Sofia Perez',
+            'puesto' => 'Contabilidad',
+            'pin' => '4444',
+            'hora_entrada' => '09:00',
+            'tolerancia_minutos' => 10,
+            'activo' => true,
+        ]);
+
+        // Lunes 2026-12-21: retardo +20m, salida 18:00 con 1h comida => 7h 40m netas
+        Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_ENTRADA, 'checked_at' => '2026-12-21 09:20:00', 'es_retardo' => true, 'minutos_retardo' => 20]);
+        Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_COMIDA_INICIO, 'checked_at' => '2026-12-21 14:00:00']);
+        Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_COMIDA_FIN, 'checked_at' => '2026-12-21 15:00:00']);
+        Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_SALIDA, 'checked_at' => '2026-12-21 18:00:00']);
+
+        // Martes 2026-12-22: falta (sin checada)
+        // Miércoles 2026-12-23: solo entrada (incompleta / en_turno hoy)
+        Attendance::create(['employee_id' => $emp->id, 'tipo' => Attendance::TIPO_ENTRADA, 'checked_at' => '2026-12-23 09:00:00']);
+
+        $admin = User::factory()->create(['rol' => User::ROL_ADMIN]);
+
+        $this->actingAs($admin)
+            ->get(route('asistencias.index', ['fecha_inicio' => '2026-12-21', 'fecha_fin' => '2026-12-23']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('hoyEnVivo.conteos.en_turno', 1)
+                ->where('reportesPeriodo.dias_habiles', 3)
+                ->where('reportesPeriodo.nomina.0.dias_trabajados', 2)
+                ->where('reportesPeriodo.nomina.0.faltas', 1)
+                ->where('reportesPeriodo.nomina.0.retardos', 1)
+                ->where('reportesPeriodo.nomina.0.incompletas', 1)
+                ->where('reportesPeriodo.nomina.0.horas_netas', '7h 40m')
+                ->has('reportesPeriodo.retardos', 1)
+                ->has('reportesPeriodo.incidencias', 2)
+            );
+
+        foreach (['nomina', 'retardos', 'incidencias', 'resumen_diario'] as $tipo) {
+            $this->actingAs($admin)
+                ->get(route('asistencias.export', ['tipo' => $tipo, 'fecha_inicio' => '2026-12-21', 'fecha_fin' => '2026-12-23']))
+                ->assertOk();
+        }
+
+        Carbon::setTestNow();
+    }
 }
