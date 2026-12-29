@@ -27,10 +27,17 @@ onUnmounted(() => document.removeEventListener('keydown', closeOnEscape));
 
 const widthClass = computed(() => {
     return {
-        48: 'w-48',
-        60: 'w-60',
-        72: 'w-72',
-    }[props.width.toString()] || 'w-48';
+        48: 'w-48 max-w-[calc(100vw-1rem)]',
+        60: 'w-60 max-w-[calc(100vw-1rem)]',
+        72: 'w-[calc(100vw-1.5rem)] max-w-sm sm:w-72',
+    }[props.width.toString()] || 'w-48 max-w-[calc(100vw-1rem)]';
+});
+
+const positionClasses = computed(() => {
+    if (props.width.toString() === '72') {
+        return 'fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+3.75rem)] mx-auto sm:mx-0 sm:inset-auto sm:top-auto sm:absolute';
+    }
+    return 'absolute';
 });
 
 const alignmentClasses = computed(() => {
@@ -69,8 +76,8 @@ const open = ref(false);
         >
             <div
                 v-show="open"
-                class="absolute z-50 mt-2 rounded-md shadow-lg"
-                :class="[widthClass, alignmentClasses]"
+                class="z-50 mt-2 rounded-md shadow-lg"
+                :class="[positionClasses, widthClass, alignmentClasses]"
                 style="display: none"
                 @click="open = false"
             >

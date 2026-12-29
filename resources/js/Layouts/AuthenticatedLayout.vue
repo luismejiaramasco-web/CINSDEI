@@ -10,6 +10,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 const SIDEBAR_STORAGE_KEY = 'cinsdei_sidebar_open';
 const isSidebarOpen = ref(true);
 const isMobileSidebarOpen = ref(false);
+const isMobileSearchOpen = ref(false);
 const globalSearch = ref('');
 
 const toggleSidebar = () => {
@@ -32,6 +33,7 @@ const closeMobileSidebar = () => {
 const submitGlobalSearch = () => {
     const q = globalSearch.value.trim();
     if (!q) return;
+    isMobileSearchOpen.value = false;
     router.get(route('clients.index'), { search: q });
 };
 
@@ -769,8 +771,8 @@ const sendTestPush = async () => {
         <!-- CONTENT AREA (HEADER + MAIN) -->
         <div class="relative flex min-w-0 flex-1 flex-col overflow-hidden">
             <!-- TAILADMIN v2 HEADER (fijo arriba del contenedor de scroll + safe-area iOS PWA) -->
-            <header class="z-30 flex w-full shrink-0 border-b border-gray-200/70 bg-white/85 backdrop-blur-md pt-safe">
-                <div class="flex grow items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
+            <header class="z-30 flex w-full shrink-0 flex-col border-b border-gray-200/70 bg-white/85 backdrop-blur-md pt-safe pl-safe pr-safe">
+                <div class="mx-auto flex w-full max-w-[1600px] 3xl:max-w-[2080px] 4xl:max-w-[2400px] items-center justify-between gap-2 px-3 py-2 sm:px-6 lg:px-8 3xl:px-10">
                     <!-- Left: Toggle Sidebar, Mobile Logo & Search Input -->
                     <div class="flex items-center gap-2 sm:gap-4 min-w-0">
                         <!-- Desktop Sidebar Toggle Button -->
@@ -808,7 +810,7 @@ const sendTestPush = async () => {
                         </Link>
 
                         <!-- Global Affiliate Search Input (Desktop md+) -->
-                        <form v-if="can('clients.view')" @submit.prevent="submitGlobalSearch" class="hidden md:block w-64 lg:w-80 xl:w-96">
+                        <form v-if="can('clients.view')" @submit.prevent="submitGlobalSearch" class="hidden md:block w-64 lg:w-80 xl:w-96 3xl:w-[460px]">
                             <div class="relative flex h-10 w-full items-center rounded-[10px] border border-gray-200 bg-gray-50/60 focus-within:bg-white focus-within:border-[#465FFF] shadow-theme-xs transition-colors">
                                 <div class="flex items-center ps-4 pointer-events-none text-gray-500">
                                     <svg class="size-4" viewBox="0 0 20 20" fill="none">
@@ -825,8 +827,22 @@ const sendTestPush = async () => {
                         </form>
                     </div>
 
-                    <!-- Right: Notifications & User Profile -->
-                    <div class="flex items-center gap-2 sm:gap-4 shrink-0">
+                    <!-- Right: Mobile Search, Notifications & User Profile -->
+                    <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                        <!-- Mobile Search Toggle (< md) -->
+                        <button
+                            v-if="can('clients.view')"
+                            type="button"
+                            @click="isMobileSearchOpen = !isMobileSearchOpen"
+                            aria-label="Buscar afiliado"
+                            title="Buscar afiliado"
+                            class="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-gray-500 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 transition-colors"
+                            :class="isMobileSearchOpen ? 'border-[#465FFF] text-[#465FFF] bg-[#ECF3FF]/50' : ''"
+                        >
+                            <svg class="size-5" viewBox="0 0 20 20" fill="none">
+                                <path d="M14.382 14.383l3.325 3.326m-1.249-8.334a7.082 7.082 0 01-7.083 7.081 7.082 7.082 0 110-14.163 7.082 7.082 0 017.083 7.082z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </button>
                         <!-- Push Notification Bell Dropdown -->
                         <Dropdown align="right" width="72">
                             <template #trigger>
@@ -961,11 +977,35 @@ const sendTestPush = async () => {
                         </Dropdown>
                     </div>
                 </div>
+                <!-- Barra de búsqueda rápida móvil (< md) -->
+                <div v-if="isMobileSearchOpen && can('clients.view')" class="md:hidden border-t border-gray-100 bg-white/95 px-3 py-2">
+                    <form @submit.prevent="submitGlobalSearch" class="flex items-center gap-2">
+                        <div class="relative flex h-10 flex-1 items-center rounded-xl border border-gray-200 bg-gray-50 focus-within:bg-white focus-within:border-[#465FFF] transition-colors">
+                            <div class="flex items-center ps-3 pointer-events-none text-gray-500">
+                                <svg class="size-4" viewBox="0 0 20 20" fill="none">
+                                    <path d="M14.382 14.383l3.325 3.326m-1.249-8.334a7.082 7.082 0 01-7.083 7.081 7.082 7.082 0 110-14.163 7.082 7.082 0 017.083 7.082z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                            <input
+                                v-model="globalSearch"
+                                type="search"
+                                placeholder="Buscar afiliado por clave, nombre o RFC..."
+                                class="h-full w-full bg-transparent ps-2 pe-3 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none border-none ring-0 focus:ring-0"
+                            />
+                        </div>
+                        <button
+                            type="submit"
+                            class="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-[#465FFF] px-3 text-xs font-semibold text-white hover:bg-[#3641F5]"
+                        >
+                            Ir
+                        </button>
+                    </form>
+                </div>
             </header>
 
             <!-- MAIN CONTENT WRAPPER (scroll independiente del header para que el botón hamburguesa nunca quede tapado) -->
-            <main class="w-full flex-1 overflow-y-auto overflow-x-hidden pb-safe">
-                <div class="mx-auto w-full max-w-[1600px] p-4 sm:p-6 md:p-6 2xl:p-8 pb-10">
+            <main class="w-full flex-1 overflow-y-auto overflow-x-hidden pb-safe pl-safe pr-safe">
+                <div class="mx-auto w-full max-w-[1600px] 3xl:max-w-[2080px] 4xl:max-w-[2400px] px-3 py-4 sm:p-6 2xl:p-8 3xl:px-10 3xl:py-8 pb-10">
                     <!-- Page Header Slot -->
                     <div v-if="$slots.header" class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <slot name="header" />

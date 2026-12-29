@@ -1888,7 +1888,7 @@ const tipoBadgeClass = (tipo) => {
                                     <span class="font-mono text-sm font-bold text-[#465FFF]">{{ row.horas_netas || '—' }}</span>
                                 </div>
 
-                                <div class="grid grid-cols-4 gap-2 text-xs leading-4 py-2 font-mono">
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs leading-4 py-2 font-mono">
                                     <div><span class="block font-sans text-gray-500">Entrada</span><strong class="text-gray-900">{{ row.entrada || '—' }}</strong></div>
                                     <div><span class="block font-sans text-gray-500">Comida</span><span class="text-gray-700">{{ row.comida_inicio || '—' }}</span></div>
                                     <div><span class="block font-sans text-gray-500">Regreso</span><span class="text-gray-700">{{ row.comida_fin || '—' }}</span></div>
@@ -1977,7 +1977,7 @@ const tipoBadgeClass = (tipo) => {
                         </select>
                         <p v-if="punchForm.errors.tipo" class="text-rose-600 mt-1">{{ punchForm.errors.tipo }}</p>
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block font-semibold text-gray-700 mb-1">Fecha *</label>
                             <input v-model="punchForm.fecha" type="date" required class="w-full h-10 rounded-xl border-gray-300 text-sm focus:border-[#465FFF] focus:ring-[#465FFF]" />
@@ -2025,7 +2025,7 @@ const tipoBadgeClass = (tipo) => {
                         <label class="block font-semibold text-gray-700 mb-1">Puesto / Área</label>
                         <input v-model="empForm.puesto" type="text" placeholder="Ej. Auxiliar Administrativo" class="w-full h-10 rounded-xl border-gray-300 text-sm focus:border-[#465FFF] focus:ring-[#465FFF]" />
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block font-semibold text-gray-700 mb-1">PIN de 4 dígitos *</label>
                             <div class="flex gap-2">
@@ -2039,12 +2039,12 @@ const tipoBadgeClass = (tipo) => {
                             <input v-model="empForm.hora_entrada" type="time" class="w-full h-10 rounded-xl border-gray-300 text-sm font-mono focus:border-[#465FFF] focus:ring-[#465FFF]" />
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-4 items-center">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                         <div>
                             <label class="block font-semibold text-gray-700 mb-1">Tolerancia (minutos)</label>
                             <input v-model="empForm.tolerancia_minutos" type="number" min="0" max="120" class="w-full h-10 rounded-xl border-gray-300 text-sm focus:border-[#465FFF] focus:ring-[#465FFF]" />
                         </div>
-                        <label class="inline-flex items-center gap-2 pt-4 font-semibold text-gray-700 cursor-pointer">
+                        <label class="inline-flex items-center gap-2 sm:pt-4 font-semibold text-gray-700 cursor-pointer">
                             <input v-model="empForm.activo" type="checkbox" class="rounded border-gray-300 text-[#465FFF]" />
                             <span>Empleado activo</span>
                         </label>

@@ -607,7 +607,7 @@ function refreshCalendar(forceNetwork = true) {
             </div>
 
             <!-- Layout principal: Calendario + Panel lateral Próximos -->
-            <div class="agenda-rise agenda-rise-delay-1 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-6 items-start">
+            <div class="agenda-rise agenda-rise-delay-1 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] 3xl:grid-cols-[minmax(0,1fr)_400px] gap-6 items-start">
                 <!-- Calendar Card TailAdmin -->
                 <div class="min-w-0 rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-6 shadow-theme-sm space-y-4">
                     <!-- Barra de búsqueda rápida -->
@@ -796,7 +796,7 @@ function refreshCalendar(forceNetwork = true) {
                         </div>
 
                         <!-- Fechas clave en banda continua -->
-                        <div class="grid grid-cols-3 divide-x divide-gray-100 border-y border-gray-100 -mx-6 px-2 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 border-y border-gray-100 -mx-6 px-2 text-xs">
                             <div class="p-4">
                                 <span class="text-xs leading-4 text-gray-500 block">Evento</span>
                                 <span class="font-mono font-semibold text-gray-900 mt-1 block">{{ selectedBankEvent.date }}</span>
@@ -1325,6 +1325,12 @@ function refreshCalendar(forceNetwork = true) {
     .fc .fc-button {
         padding: 0.375rem 0.625rem !important;
         font-size: 0.75rem !important;
+    }
+    .fc .fc-daygrid-day-frame {
+        min-height: 72px !important;
+    }
+    .fc-chip-tag, .fc-chip-amt {
+        display: none !important;
     }
 }
 </style>

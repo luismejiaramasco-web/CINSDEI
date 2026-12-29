@@ -91,16 +91,16 @@ const getRoleLabel = (role) => {
                     </AppButton>
                 </div>
 
-                <div class="grid grid-cols-3 divide-x divide-gray-100 border-t border-gray-100 bg-gray-50/40">
-                    <div class="px-6 py-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 border-t border-gray-100 bg-gray-50/40">
+                    <div class="px-4 sm:px-6 py-4">
                         <span class="text-xs leading-4 font-medium text-gray-500 block">Total Usuarios</span>
                         <span class="mt-1 block text-2xl leading-8 font-bold text-gray-900 tabular-nums">{{ (users || []).length }}</span>
                     </div>
-                    <div class="px-6 py-4">
+                    <div class="px-4 sm:px-6 py-4">
                         <span class="text-xs leading-4 font-medium text-gray-500 block">Cuentas Activas</span>
                         <span class="mt-1 block text-2xl leading-8 font-bold text-emerald-700 tabular-nums">{{ (users || []).filter((u) => u.activo).length }}</span>
                     </div>
-                    <div class="px-6 py-4">
+                    <div class="px-4 sm:px-6 py-4">
                         <span class="text-xs leading-4 font-medium text-gray-500 block">Permisos Configurables</span>
                         <span class="mt-1 block text-2xl leading-8 font-bold text-[#465FFF] tabular-nums">{{ totalPermissions }}</span>
                     </div>

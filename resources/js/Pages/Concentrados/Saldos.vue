@@ -225,7 +225,7 @@ const money = (v) => {
                                 <!-- Desglose expandible por Banco y Producto -->
                                 <tr v-if="expandedIds[row.client_id]" class="bg-gray-50/70">
                                     <td colspan="10" class="px-6 py-4">
-                                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 3xl:grid-cols-4 gap-4">
                                             <div
                                                 v-for="pb in row.por_banco"
                                                 :key="pb.banco"

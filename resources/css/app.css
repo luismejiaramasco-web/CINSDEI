@@ -18,12 +18,45 @@ button, a {
     touch-action: manipulation;
 }
 
-/* Safe-area para iPhone PWA (Notch / Dynamic Island / Home Indicator) */
+/* Safe-area para iPhone PWA (Notch / Dynamic Island / Home Indicator / Horizontal) */
 .pt-safe {
     padding-top: env(safe-area-inset-top, 0px);
 }
 .pb-safe {
     padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pl-safe {
+    padding-left: env(safe-area-inset-left, 0px);
+}
+.pr-safe {
+    padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Scroll táctil fluido en tablas y pestañas horizontales */
+.overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+}
+
+/* Evita zoom automático molesto de iOS Safari al enfocar inputs en móviles */
+@media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+}
+
+/* Escala tipográfica cómoda en monitores grandes de 32"+ (QHD / Ultrawide / 4K) */
+@media (min-width: 2200px) {
+    html {
+        font-size: 17px;
+    }
+}
+@media (min-width: 3000px) {
+    html {
+        font-size: 18px;
+    }
 }
 
 h1, h2, h3, h4, h5, h6 { 
@@ -88,7 +121,7 @@ h1, h2, h3, h4, h5, h6 {
     }
     
     th { 
-        @apply px-5 py-3.5 font-semibold text-gray-500 text-xs; 
+        @apply px-3 py-2.5 sm:px-5 sm:py-3.5 font-semibold text-gray-500 text-xs; 
     }
     
     tbody tr { 
@@ -96,7 +129,7 @@ h1, h2, h3, h4, h5, h6 {
     }
     
     td { 
-        @apply px-5 py-4 text-sm text-gray-700; 
+        @apply px-3 py-3 sm:px-5 sm:py-4 text-sm text-gray-700; 
     }
 
     /* --- TAILADMIN v2 SIDEBAR MENU UTILITIES --- */

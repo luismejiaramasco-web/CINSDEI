@@ -687,7 +687,7 @@ const formatDateTime = (iso) => {
                         </span>
                     </div>
 
-                    <div class="grid grid-cols-4 gap-2 text-center bg-gray-50 rounded-xl p-2 text-xs leading-4">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center bg-gray-50 rounded-xl p-2 text-xs leading-4">
                         <div>
                             <span class="text-gray-500 block">Alertas</span>
                             <strong :class="r.alertas > 0 ? 'text-red-600' : 'text-gray-700'">{{ r.alertas ?? '—' }}</strong>
@@ -1139,7 +1139,7 @@ const formatDateTime = (iso) => {
                             </button>
                         </div>
 
-                        <div v-if="reportImages.length > 0" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                        <div v-if="reportImages.length > 0" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 3xl:grid-cols-5 gap-4">
                             <button
                                 v-for="(img, idx) in reportImages"
                                 :key="img.path + idx"

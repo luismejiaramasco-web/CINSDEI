@@ -919,7 +919,7 @@ const bankBrand = (rawName) => {
 
                     <!-- Selector horizontal de 12 meses + filtro de estado -->
                     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                        <div class="grid grid-cols-6 sm:grid-cols-12 gap-1 p-1 bg-gray-100/80 rounded-xl flex-1">
+                        <div class="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-12 gap-1 p-1 bg-gray-100/80 rounded-xl flex-1">
                             <button
                                 v-for="(mName, idx) in shortMonths"
                                 :key="idx"
@@ -967,7 +967,7 @@ const bankBrand = (rawName) => {
                         {{ docStatusFilter === 'pendientes' ? 'Todos los documentos de este mes están completos.' : 'No hay documentos en este filtro.' }}
                     </div>
 
-                    <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4 gap-4">
                         <div
                             v-for="item in filteredDocumentTypes"
                             :key="item.key"

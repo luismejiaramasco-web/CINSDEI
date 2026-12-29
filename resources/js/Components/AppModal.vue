@@ -92,7 +92,7 @@ const maxWidthClass = {
 <template>
     <Teleport to="body">
         <transition leave-active-class="duration-200">
-            <div v-show="show" class="fixed inset-0 overflow-y-auto px-4 py-6 sm:px-0 z-[60] flex items-center justify-center font-sans transition-all duration-300">
+            <div v-show="show" class="fixed inset-0 overflow-y-auto p-3 sm:p-6 z-[60] flex items-end sm:items-center justify-center font-sans transition-all duration-300">
                 
                 <transition
                     enter-active-class="ease-out duration-300"
@@ -115,7 +115,7 @@ const maxWidthClass = {
                     leave-from-class="opacity-100 translate-y-0 sm:scale-100"
                     leave-to-class="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                 >
-                    <div v-show="show" class="mb-6 bg-white/95 backdrop-blur-xl rounded-2xl overflow-hidden shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] transform transition-all sm:w-full sm:mx-auto border border-gray-200/80"
+                    <div v-show="show" class="w-full max-h-[90dvh] overflow-y-auto bg-white/95 backdrop-blur-xl rounded-2xl shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] transform transition-all sm:mx-auto border border-gray-200/80"
                         :class="maxWidthClass">
                         
                         <!-- MODO NORMAL CON DECORACIÓN -->

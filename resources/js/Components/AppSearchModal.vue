@@ -53,9 +53,9 @@ watch(() => props.show, (newVal) => {
 
 <template>
     <AppModal :show="show" @close="close" max-width="4xl" :raw="true">
-        <div class="flex flex-col h-[80vh] bg-white/95 backdrop-blur-xl rounded-2xl overflow-hidden shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80">
+        <div class="flex flex-col h-[85dvh] sm:h-[80vh] bg-white/95 backdrop-blur-xl rounded-2xl overflow-hidden shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80">
             <!-- Header TailAdmin -->
-            <div class="px-6 py-4 bg-white/85 backdrop-blur-md border-b border-gray-100 flex items-center justify-between sticky top-0 z-[100]">
+            <div class="px-4 sm:px-6 py-4 bg-white/85 backdrop-blur-md border-b border-gray-100 flex items-center justify-between gap-2 sticky top-0 z-[100]">
                 <div>
                     <h3 class="text-base font-semibold text-gray-800">{{ title }}</h3>
                     <p class="text-xs text-gray-500 mt-1">Búsqueda rápida en catálogo de registros.</p>
@@ -66,7 +66,7 @@ watch(() => props.show, (newVal) => {
             </div>
 
             <!-- Search Input Area -->
-            <div class="px-6 py-4 bg-gray-50/75 border-b border-gray-100">
+            <div class="px-4 sm:px-6 py-3 sm:py-4 bg-gray-50/75 border-b border-gray-100">
                 <div class="relative">
                     <div class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
@@ -82,8 +82,8 @@ watch(() => props.show, (newVal) => {
             </div>
 
             <!-- Results Table -->
-            <div class="flex-1 overflow-y-auto bg-white p-6">
-                <div v-if="filteredItems.length > 0" class="rounded-xl border border-gray-200 overflow-hidden shadow-theme-xs">
+            <div class="flex-1 overflow-y-auto bg-white p-3 sm:p-6">
+                <div v-if="filteredItems.length > 0" class="rounded-xl border border-gray-200 overflow-x-auto shadow-theme-xs">
                     <table class="w-full text-left">
                         <thead class="bg-gray-50/75 border-b border-gray-100 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                             <tr>
