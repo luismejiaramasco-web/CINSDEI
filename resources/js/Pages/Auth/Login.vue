@@ -32,26 +32,16 @@ const submit = () => {
         <!-- Mitad Izquierda: Formulario de Acceso -->
         <div class="flex w-full flex-1 flex-col justify-center bg-white/95 px-6 py-12 sm:px-12 lg:w-1/2">
             <div class="login-rise mx-auto w-full max-w-md">
-                <!-- Marca -->
-                <div class="mb-8 flex items-center gap-4">
-                    <div class="flex size-10 items-center justify-center rounded-xl border border-gray-200/80 bg-white p-2 shadow-theme-xs">
-                        <ApplicationLogo class="h-full w-auto" />
-                    </div>
-                    <div>
-                        <span class="block text-base leading-6 font-semibold tracking-tight text-gray-900">CINSDEI</span>
-                        <span class="block text-xs leading-4 text-gray-500">Plataforma Operativa</span>
-                    </div>
+                <!-- Marca (solo móvil, para evitar doble logo en escritorio) -->
+                <div class="mb-8 flex justify-center lg:hidden">
+                    <ApplicationLogo class="h-20 w-auto" />
                 </div>
 
                 <!-- Encabezado -->
                 <div class="mb-8">
-                    <p class="text-xs leading-4 font-semibold uppercase tracking-wider text-[#465FFF]">Acceso Corporativo</p>
-                    <h1 class="mt-1 text-2xl leading-8 font-semibold tracking-tight text-gray-900">
+                    <h1 class="text-2xl leading-8 font-semibold tracking-tight text-gray-900">
                         Iniciar Sesión
                     </h1>
-                    <p class="mt-2 text-sm leading-5 text-gray-500">
-                        Ingresa tus credenciales autorizadas para continuar.
-                    </p>
                 </div>
 
                 <!-- Alerta de estado -->
@@ -165,36 +155,15 @@ const submit = () => {
                 <img src="/images/shape/grid-01.svg" alt="" class="w-full" />
             </div>
 
-            <!-- Contenido Editorial -->
-            <div class="login-rise login-delay relative z-10 flex max-w-md flex-col px-10">
-                <div class="mb-6 flex size-16 items-center justify-center rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md shadow-[0_24px_48px_-12px_rgba(0,0,0,0.45)]">
-                    <ApplicationLogo class="h-full w-auto" />
+            <!-- Contenido Editorial Minimalista -->
+            <div class="login-rise login-delay relative z-10 flex flex-col items-center text-center px-10">
+                <div class="mb-6 flex size-40 items-center justify-center rounded-3xl border border-white/15 bg-white/10 p-6 backdrop-blur-md shadow-[0_24px_48px_-12px_rgba(0,0,0,0.45)]">
+                    <ApplicationLogo class="h-full w-full" />
                 </div>
 
-                <p class="text-xs leading-4 font-semibold uppercase tracking-wider text-[#93A8FF]">
-                    Centro de Operación Integral
-                </p>
-                <h2 class="mt-2 text-2xl leading-8 font-semibold tracking-tight text-white">
-                    Control centralizado de afiliados, finanzas y asistencia.
+                <h2 class="text-3xl leading-10 font-semibold tracking-tight text-white">
+                    CINSDEI
                 </h2>
-                <p class="mt-4 text-sm leading-6 text-gray-300">
-                    Gestiona expedientes mensuales, concentrados bancarios, agenda de vencimientos y reloj checador desde un solo entorno seguro.
-                </p>
-
-                <div class="mt-8 grid grid-cols-3 gap-4 border-t border-white/10 pt-6">
-                    <div>
-                        <span class="block text-sm leading-5 font-semibold text-white">Expedientes</span>
-                        <span class="mt-1 block text-xs leading-4 text-gray-300">Control 9/9 mensual</span>
-                    </div>
-                    <div>
-                        <span class="block text-sm leading-5 font-semibold text-white">Finanzas</span>
-                        <span class="mt-1 block text-xs leading-4 text-gray-300">Saldos y cortes</span>
-                    </div>
-                    <div>
-                        <span class="block text-sm leading-5 font-semibold text-white">Asistencia</span>
-                        <span class="mt-1 block text-xs leading-4 text-gray-300">Kiosco en vivo</span>
-                    </div>
-                </div>
             </div>
         </div>
     </GuestLayout>
