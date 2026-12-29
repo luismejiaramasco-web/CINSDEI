@@ -20,7 +20,7 @@ class CheckPaymentReminders extends Command
         {--user= : ID de usuario específico (útil para pruebas)}
         {--dry-run : Mostrar el resumen sin enviar notificaciones}';
 
-    protected $description = 'Envía notificaciones Push PWA a usuarios activados 7 días antes, 3 días antes y el día del vencimiento de pago.';
+    protected $description = 'Envía notificaciones individuales en CINSDEI App a usuarios activados 7 días antes, 3 días antes y el día del vencimiento de pago.';
 
     public function handle(): int
     {
@@ -49,7 +49,7 @@ class CheckPaymentReminders extends Command
         $users = $usersQuery->get();
 
         if ($users->isEmpty()) {
-            $this->warn('No hay usuarios activos con recordatorios habilitados y dispositivo PWA suscrito.');
+            $this->warn('No hay usuarios activos con recordatorios habilitados y dispositivo vinculado en CINSDEI App.');
             return self::SUCCESS;
         }
 
@@ -57,25 +57,28 @@ class CheckPaymentReminders extends Command
             foreach ($items as $item) {
                 $this->line("  [{$item['due_date']} | +{$item['days_left']}d] {$item['afiliado']} - {$item['label']}");
             }
-            $this->info('Dry-run: se habría notificado a ' . $users->count() . ' usuario(s): ' . $users->pluck('name')->implode(', '));
+            $this->info('Dry-run: se habrían enviado ' . count($items) . ' notificación(es) individual(es) a ' . $users->count() . ' usuario(s): ' . $users->pluck('name')->implode(', '));
             return self::SUCCESS;
         }
 
-        $sent = 0;
+        $sentNotifications = 0;
         foreach ($users as $user) {
-            try {
-                $user->notify(new PaymentDueReminder($items));
-                $sent++;
-            } catch (\Throwable $e) {
-                Log::warning('Error enviando push de recordatorio de pagos', [
-                    'user_id' => $user->id,
-                    'error' => $e->getMessage(),
-                ]);
-                $this->error("Error con usuario #{$user->id} ({$user->name}): {$e->getMessage()}");
+            foreach ($items as $item) {
+                try {
+                    $user->notify(new PaymentDueReminder($item));
+                    $sentNotifications++;
+                } catch (\Throwable $e) {
+                    Log::warning('Error enviando notificación de recordatorio de pago', [
+                        'user_id' => $user->id,
+                        'payment_key' => $item['key'] ?? null,
+                        'error' => $e->getMessage(),
+                    ]);
+                    $this->error("Error con usuario #{$user->id} ({$user->name}): {$e->getMessage()}");
+                }
             }
         }
 
-        $this->info("Notificaciones PWA enviadas a {$sent} de {$users->count()} usuario(s).");
+        $this->info("Notificaciones enviadas en CINSDEI App: {$sentNotifications} aviso(s) a {$users->count()} usuario(s).");
         return self::SUCCESS;
     }
 

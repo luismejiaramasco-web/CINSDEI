@@ -315,17 +315,19 @@ class AgendaController extends Controller
             $items = \App\Console\Commands\CheckPaymentReminders::collectUpcomingPayments($today, 7);
         }
 
+        $sampleItem = $items[0] ?? null;
+
         try {
-            $user->notify(new \App\Notifications\PaymentDueReminder($items, isTest: true));
+            $user->notify(new \App\Notifications\PaymentDueReminder($sampleItem, isTest: true));
             return response()->json([
                 'success' => true,
-                'message' => 'Notificación de prueba enviada a tus dispositivos PWA.',
+                'message' => 'Notificación de prueba enviada a CINSDEI App.',
                 'upcoming_count' => count($items),
             ]);
         } catch (\Throwable $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'No se pudo enviar la notificación Push: ' . $e->getMessage(),
+                'message' => 'No se pudo enviar la notificación: ' . $e->getMessage(),
             ], 500);
         }
     }

@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use Carbon\Carbon;
 use Illuminate\Notifications\Notification;
 use NotificationChannels\WebPush\WebPushChannel;
 use NotificationChannels\WebPush\WebPushMessage;
@@ -9,10 +10,10 @@ use NotificationChannels\WebPush\WebPushMessage;
 class PaymentDueReminder extends Notification
 {
     /**
-     * @param  array<int, array<string, mixed>>  $items
+     * @param  array<string, mixed>|null  $item  Pago individual (o null solo en prueba sin pagos próximos)
      */
     public function __construct(
-        public array $items,
+        public ?array $item = null,
         public bool $isTest = false,
     ) {}
 
@@ -32,7 +33,7 @@ class PaymentDueReminder extends Notification
         return [
             'title' => $this->buildTitle(),
             'body' => $this->buildBody(),
-            'count' => count($this->items),
+            'item' => $this->item,
             'url' => url('/agenda'),
             'is_test' => $this->isTest,
         ];
@@ -40,12 +41,16 @@ class PaymentDueReminder extends Notification
 
     public function toWebPush(object $notifiable, mixed $notification): WebPushMessage
     {
+        $tag = $this->isTest
+            ? 'cinsdei-test-' . ($this->item['key'] ?? time())
+            : 'cinsdei-pago-' . ($this->item['key'] ?? md5($this->buildBody()));
+
         return (new WebPushMessage)
             ->title($this->buildTitle())
             ->icon('/logo.png')
             ->badge('/logo.png')
             ->body($this->buildBody())
-            ->tag($this->isTest ? 'cinsdei-test-push' : 'cinsdei-payment-reminders')
+            ->tag($tag)
             ->vibrate([200, 100, 200, 100, 300])
             ->options(['TTL' => 43200])
             ->data([
@@ -55,58 +60,42 @@ class PaymentDueReminder extends Notification
             ]);
     }
 
-    private function buildTitle(): string
+    public function buildTitle(): string
     {
-        if ($this->isTest) {
-            return 'CINSDEI: Notificaciones PWA activas';
+        if (!$this->item) {
+            return 'CINSDEI App · Alertas activas';
         }
 
-        $todayCount = count(array_filter($this->items, fn (array $i) => (int) ($i['days_left'] ?? 0) === 0));
-        $threeDayCount = count(array_filter($this->items, fn (array $i) => (int) ($i['days_left'] ?? 0) === 3));
-        $sevenDayCount = count(array_filter($this->items, fn (array $i) => (int) ($i['days_left'] ?? 0) === 7));
+        $days = (int) ($this->item['days_left'] ?? 0);
+        $when = match (true) {
+            $days === 0 => 'Pago vence HOY',
+            $days === 1 => 'Pago vence mañana',
+            default => "Pago en {$days} días",
+        };
 
-        $parts = [];
-        if ($todayCount > 0) {
-            $parts[] = "{$todayCount} HOY";
-        }
-        if ($threeDayCount > 0) {
-            $parts[] = "{$threeDayCount} en 3d";
-        }
-        if ($sevenDayCount > 0) {
-            $parts[] = "{$sevenDayCount} en 7d";
-        }
-
-        if (!empty($parts)) {
-            return 'Pagos: ' . implode(' · ', $parts);
-        }
-
-        $total = count($this->items);
-        return $total === 1
-            ? 'Recordatorio: 1 pago próximo'
-            : "Recordatorio: {$total} pagos próximos";
+        return $this->isTest
+            ? "CINSDEI App · Prueba ({$when})"
+            : "CINSDEI App · {$when}";
     }
 
-    private function buildBody(): string
+    public function buildBody(): string
     {
-        if ($this->isTest && empty($this->items)) {
-            return 'Tus recordatorios de pagos (7 días antes, 3 días antes y el mismo día) llegarán en este dispositivo.';
+        if (!$this->item) {
+            return 'Tus recordatorios de fechas límite de pago (7 días antes, 3 días antes y el mismo día) llegarán en este dispositivo.';
         }
 
-        $lines = [];
-        foreach (array_slice($this->items, 0, 4) as $item) {
-            $days = (int) ($item['days_left'] ?? 0);
-            $when = $days === 0 ? 'HOY' : ($days === 1 ? 'Mañana' : "En {$days} días");
-            $amount = isset($item['amount']) && $item['amount'] !== null && (float) $item['amount'] > 0
-                ? ' ($' . number_format((float) $item['amount'], 0) . ')'
-                : '';
-            $lines[] = "{$when}: {$item['afiliado']} - {$item['label']}{$amount}";
+        $afiliado = (string) ($this->item['afiliado'] ?? 'Afiliado');
+        $label = (string) ($this->item['label'] ?? 'Pago programado');
+        $dueDate = !empty($this->item['due_date'])
+            ? Carbon::parse((string) $this->item['due_date'])->format('d/m/Y')
+            : '';
+
+        $footer = $dueDate !== '' ? "Fecha límite: {$dueDate}" : '';
+        if (isset($this->item['amount']) && $this->item['amount'] !== null && (float) $this->item['amount'] > 0) {
+            $monto = '$' . number_format((float) $this->item['amount'], 0);
+            $footer = $footer !== '' ? "{$footer} · Monto: {$monto}" : "Monto: {$monto}";
         }
 
-        $extra = count($this->items) - count($lines);
-        if ($extra > 0) {
-            $lines[] = "+{$extra} pagos más en Agenda";
-        }
-
-        return implode("\n", $lines);
+        return implode("\n", array_filter([$afiliado, $label, $footer], fn ($line) => $line !== ''));
     }
 }

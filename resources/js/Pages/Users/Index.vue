@@ -159,7 +159,7 @@ const getRoleLabel = (role) => {
                                 <th class="px-4 py-4 text-center">Rol</th>
                                 <th class="px-4 py-4 text-center">Estado</th>
                                 <th class="px-4 py-4 text-center">Permisos</th>
-                                <th class="px-4 py-4 text-center">Alertas PWA</th>
+                                <th class="px-4 py-4 text-center">Alertas App</th>
                                 <th class="px-4 py-4">Correo</th>
                                 <th class="px-6 py-4 text-right">Acciones</th>
                             </tr>
@@ -330,7 +330,7 @@ const getRoleLabel = (role) => {
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                     : 'bg-amber-50 text-amber-700 border-amber-200'"
                             >
-                                {{ user.push_subscriptions_count > 0 ? 'Alertas pago · PWA' : 'Alertas pago · sin disp.' }}
+                                {{ user.push_subscriptions_count > 0 ? 'Alertas pago · App' : 'Alertas pago · sin disp.' }}
                             </span>
                         </div>
 

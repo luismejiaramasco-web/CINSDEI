@@ -368,7 +368,7 @@ const subscribeToPush = async () => {
     }
 
     if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-        pushFeedback.value = 'Este navegador no soporta notificaciones Push PWA (en iPhone usa iOS 16.4+ desde el icono en pantalla de inicio).';
+        pushFeedback.value = 'Este navegador no soporta notificaciones de CINSDEI App (en iPhone usa iOS 16.4+ desde el icono en pantalla de inicio).';
         return;
     }
 
@@ -417,7 +417,7 @@ const subscribeToPush = async () => {
 
         await axios.post(route('push.subscribe'), subscription.toJSON());
         pushSubscribedLocal.value = true;
-        pushFeedback.value = 'Dispositivo PWA actualizado y vinculado correctamente.';
+        pushFeedback.value = 'Dispositivo vinculado correctamente a CINSDEI App.';
         showPushUpdateModal.value = false;
     } catch (e) {
         console.error('Error suscribiendo a push:', e);
@@ -832,8 +832,8 @@ const sendTestPush = async () => {
                             <template #trigger>
                                 <button
                                     type="button"
-                                    title="Notificaciones PWA"
-                                    aria-label="Notificaciones PWA"
+                                    title="Notificaciones CINSDEI App"
+                                    aria-label="Notificaciones CINSDEI App"
                                     class="relative inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-gray-500 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 transition-colors"
                                 >
                                     <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -848,7 +848,7 @@ const sendTestPush = async () => {
                             <template #content>
                                 <div class="p-4 space-y-4" @click.stop>
                                     <div class="border-b border-gray-100 pb-2">
-                                        <p class="text-sm font-semibold text-gray-900">Notificaciones PWA</p>
+                                        <p class="text-sm font-semibold text-gray-900">Notificaciones CINSDEI App</p>
                                         <p class="text-xs leading-4 text-gray-500 mt-1">
                                             Avisos 7 días antes, 3 días antes y el día del pago.
                                         </p>

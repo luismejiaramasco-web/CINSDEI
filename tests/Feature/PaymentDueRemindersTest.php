@@ -122,8 +122,9 @@ class PaymentDueRemindersTest extends TestCase
             'notify_payment_reminders' => true,
         ]);
 
-        // Pago exactamente en 3 días (2026-12-29 -> 2027-01-01)
+        // Dos pagos exactos: hoy (día 29) y en 3 días (día 1) -> deben salir 2 notificaciones individuales
         $this->createClientWithBancos($adminOptedOut, [
+            ['banco' => 'BBVA', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 29, 'adeudo_pago' => '4100'],
             ['banco' => 'STORI', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 1, 'adeudo_pago' => '2500'],
         ]);
 
@@ -132,11 +133,15 @@ class PaymentDueRemindersTest extends TestCase
             ->assertExitCode(0);
         Notification::assertNothingSent();
 
-        // Ejecución real: solo al usuario activo con opt-in y dispositivo suscrito
+        // Ejecución real: 1 notificación individual por pago solo al usuario activo con opt-in y dispositivo suscrito
         $this->artisan('payments:check-reminders --milestones=7,3,0')
             ->assertExitCode(0);
 
-        Notification::assertSentTo($optedInUser, PaymentDueReminder::class);
+        Notification::assertSentToTimes($optedInUser, PaymentDueReminder::class, 2);
+        Notification::assertSentTo($optedInUser, PaymentDueReminder::class, function (PaymentDueReminder $notification) {
+            return str_contains($notification->buildTitle(), 'CINSDEI App')
+                && !str_contains($notification->buildTitle(), 'PWA');
+        });
         Notification::assertNotSentTo($adminOptedOut, PaymentDueReminder::class);
         Notification::assertNotSentTo($inactiveUser, PaymentDueReminder::class);
         Notification::assertNotSentTo($noDeviceUser, PaymentDueReminder::class);

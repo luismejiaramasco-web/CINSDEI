@@ -127,7 +127,7 @@ const submit = () => {
                                     />
                                     <div>
                                         <span class="block text-sm font-semibold text-gray-900">
-                                            Notificaciones PWA de fechas límite de pago
+                                            Notificaciones en CINSDEI App de fechas límite de pago
                                         </span>
                                         <span class="block text-xs leading-4 text-gray-500 mt-1">
                                             Envía recordatorios a la app instalada 7 días antes, 3 días antes y el día límite de cada pago (TDC y créditos automotrices). El usuario solo debe aceptar las alertas en su dispositivo.
