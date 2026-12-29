@@ -2,11 +2,22 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-use Illuminate\Support\Facades\Schedule;
-
 Schedule::command('appointments:check')->everyMinute();
+
+// Recordatorio diario PWA de fechas límite de pago (desde 7 días antes) a las 9:00 AM CDMX
+Schedule::command('payments:check-reminders --days=7')
+    ->dailyAt('09:00')
+    ->timezone('America/Mexico_City')
+    ->withoutOverlapping();
+
+// Segundo aviso a las 3:00 PM CDMX únicamente si hay pagos que vencen HOY
+Schedule::command('payments:check-reminders --today-only')
+    ->dailyAt('15:00')
+    ->timezone('America/Mexico_City')
+    ->withoutOverlapping();

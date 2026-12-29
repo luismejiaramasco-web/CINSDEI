@@ -206,30 +206,65 @@ function urlBase64ToUint8Array(base64String) {
     return outputArray;
 }
 
+const pushBusy = ref(false);
+const pushFeedback = ref('');
+const pushSubscribedLocal = ref(false);
+
+const pushEnabledCount = computed(() => Number(page.props.auth?.push_subscriptions_count || 0));
+const paymentAlertsAllowed = computed(() => Boolean(page.props.auth?.user?.notify_payment_reminders));
+const isPushActive = computed(() => pushSubscribedLocal.value || pushEnabledCount.value > 0);
+
 const subscribeToPush = async () => {
+    pushFeedback.value = '';
+    pushBusy.value = true;
     try {
         if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-            alert('Las notificaciones Push no son soportadas en este navegador.');
+            pushFeedback.value = 'Este navegador no soporta notificaciones Push PWA (en iPhone instala la app en pantalla de inicio).';
+            return;
+        }
+
+        const vapidPublicKey = page.props.vapid_public_key || import.meta.env.VITE_VAPID_PUBLIC_KEY;
+        if (!vapidPublicKey) {
+            pushFeedback.value = 'Falta configurar VAPID_PUBLIC_KEY en el servidor.';
+            return;
+        }
+
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+            pushFeedback.value = 'Permiso bloqueado. Habilita notificaciones para este sitio en tu navegador.';
             return;
         }
 
         const registration = await navigator.serviceWorker.ready;
-        const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY;
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+            });
+        }
 
-        const subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapidPublicKey)
-        });
-
-        await axios.post('/push-subscription', subscription);
-        alert('Notificaciones Push activadas exitosamente.');
+        await axios.post(route('push.subscribe'), subscription.toJSON());
+        pushSubscribedLocal.value = true;
+        pushFeedback.value = 'Dispositivo PWA vinculado correctamente.';
     } catch (e) {
         console.error('Error suscribiendo a push:', e);
-        if (Notification.permission === 'denied') {
-            alert('Debes permitir las notificaciones en tu navegador.');
-        } else {
-            alert('Hubo un error al activar las notificaciones.');
-        }
+        pushFeedback.value = e?.response?.data?.message || 'No se pudo activar las notificaciones en este dispositivo.';
+    } finally {
+        pushBusy.value = false;
+    }
+};
+
+const sendTestPush = async () => {
+    pushFeedback.value = '';
+    pushBusy.value = true;
+    try {
+        const { data } = await axios.post(route('push.test'));
+        pushFeedback.value = data?.message || 'Notificación de prueba enviada.';
+    } catch (e) {
+        pushFeedback.value = e?.response?.data?.message || 'Error al enviar notificación de prueba.';
+    } finally {
+        pushBusy.value = false;
     }
 };
 </script>
@@ -562,18 +597,84 @@ const subscribeToPush = async () => {
 
                     <!-- Right: Notifications & User Profile -->
                     <div class="flex items-center gap-2 sm:gap-4 shrink-0">
-                        <!-- Push Notification Bell -->
-                        <button 
-                            type="button"
-                            @click="subscribeToPush" 
-                            title="Notificaciones Push"
-                            aria-label="Activar notificaciones Push"
-                            class="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-gray-500 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 transition-colors"
-                        >
-                            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                            </svg>
-                        </button>
+                        <!-- Push Notification Bell Dropdown -->
+                        <Dropdown align="right" width="72">
+                            <template #trigger>
+                                <button
+                                    type="button"
+                                    title="Notificaciones PWA"
+                                    aria-label="Notificaciones PWA"
+                                    class="relative inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-gray-500 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 transition-colors"
+                                >
+                                    <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                    </svg>
+                                    <span
+                                        v-if="isPushActive"
+                                        class="absolute top-2 right-2 size-2 rounded-full bg-emerald-500 ring-2 ring-white"
+                                    ></span>
+                                </button>
+                            </template>
+                            <template #content>
+                                <div class="p-4 space-y-4" @click.stop>
+                                    <div class="border-b border-gray-100 pb-2">
+                                        <p class="text-sm font-semibold text-gray-900">Notificaciones PWA</p>
+                                        <p class="text-xs leading-4 text-gray-500 mt-1">
+                                            Recordatorios de fechas límite de pago (desde 7 días antes).
+                                        </p>
+                                    </div>
+
+                                    <div class="space-y-2 text-xs leading-4">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-gray-500">Alertas de pago:</span>
+                                            <span
+                                                class="font-semibold"
+                                                :class="paymentAlertsAllowed ? 'text-emerald-700' : 'text-gray-500'"
+                                            >
+                                                {{ paymentAlertsAllowed ? 'Activadas' : 'Desactivadas' }}
+                                            </span>
+                                        </div>
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-gray-500">Este dispositivo:</span>
+                                            <span
+                                                class="font-semibold"
+                                                :class="isPushActive ? 'text-emerald-700' : 'text-amber-700'"
+                                            >
+                                                {{ isPushActive ? 'Vinculado' : 'Sin vincular' }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <p v-if="!paymentAlertsAllowed" class="rounded-lg bg-gray-50 border border-gray-200 p-2 text-xs leading-4 text-gray-600">
+                                        Un administrador debe activar tu casilla en Usuarios y Permisos para recibir recordatorios de pago.
+                                    </p>
+
+                                    <p v-if="pushFeedback" class="rounded-lg bg-[#ECF3FF] border border-[#465FFF]/20 p-2 text-xs leading-4 font-medium text-[#465FFF]">
+                                        {{ pushFeedback }}
+                                    </p>
+
+                                    <div class="flex flex-col gap-2">
+                                        <button
+                                            type="button"
+                                            :disabled="pushBusy"
+                                            @click.stop="subscribeToPush"
+                                            class="inline-flex h-8 w-full items-center justify-center rounded-lg bg-[#465FFF] px-4 text-xs font-semibold text-white hover:bg-[#3641F5] active:scale-[0.98] disabled:opacity-50 transition-all"
+                                        >
+                                            {{ pushBusy ? 'Procesando...' : (isPushActive ? 'Re-vincular este dispositivo' : 'Activar en este dispositivo') }}
+                                        </button>
+                                        <button
+                                            v-if="isPushActive"
+                                            type="button"
+                                            :disabled="pushBusy"
+                                            @click.stop="sendTestPush"
+                                            class="inline-flex h-8 w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors"
+                                        >
+                                            Enviar notificación de prueba
+                                        </button>
+                                    </div>
+                                </div>
+                            </template>
+                        </Dropdown>
 
                         <!-- TailAdmin v2 User Dropdown -->
                         <Dropdown align="right" width="60">

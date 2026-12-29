@@ -20,6 +20,7 @@ const form = useForm({
     rol: props.user.rol,
     apodo: props.user.apodo || '',
     activo: props.user.activo !== false,
+    notify_payment_reminders: Boolean(props.user.notify_payment_reminders),
     password: '',
     password_confirmation: '',
     permissions: [...(props.userPermissions || [])],
@@ -119,6 +120,24 @@ const submit = () => {
                                     <span class="text-sm font-medium">
                                         {{ isProtectedUser ? 'Cuenta protegida (siempre activa)' : 'Cuenta activa (permitir inicio de sesión)' }}
                                     </span>
+                                </label>
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <label class="flex items-start gap-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4 cursor-pointer select-none hover:border-[#465FFF]/40 transition-colors">
+                                    <input
+                                        type="checkbox"
+                                        v-model="form.notify_payment_reminders"
+                                        class="mt-1 h-4 w-4 rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]"
+                                    />
+                                    <div>
+                                        <span class="block text-sm font-semibold text-gray-900">
+                                            Notificaciones PWA de fechas límite de pago
+                                        </span>
+                                        <span class="block text-xs leading-4 text-gray-500 mt-1">
+                                            Envía recordatorios diarios a la app instalada desde 7 días antes de cada pago (TDC y créditos automotrices). Aplica únicamente si esta casilla está activa.
+                                        </span>
+                                    </div>
                                 </label>
                             </div>
 

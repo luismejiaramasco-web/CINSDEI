@@ -212,6 +212,8 @@ Route::middleware('auth')->group(function () {
         ->name('agenda.destroy');
     Route::post('/push-subscription', [App\Http\Controllers\AgendaController::class, 'storePushSubscription'])
         ->name('push.subscribe');
+    Route::post('/push-subscription/test', [App\Http\Controllers\AgendaController::class, 'sendTestPush'])
+        ->name('push.test');
 
     // === CONFIGURACIÓN DE EMPRESA ===
     Route::get('/company', [CompanyController::class, 'edit'])

@@ -21,7 +21,7 @@ class UserController extends Controller
     {
         $totalPermissions = count(User::allPermissionKeys());
 
-        $users = User::latest()->get()->map(function (User $u) use ($totalPermissions) {
+        $users = User::withCount('pushSubscriptions')->latest()->get()->map(function (User $u) use ($totalPermissions) {
             return [
                 'id' => $u->id,
                 'name' => $u->name,
@@ -29,6 +29,8 @@ class UserController extends Controller
                 'email' => $u->email,
                 'rol' => $u->rol,
                 'activo' => $u->isActive(),
+                'notify_payment_reminders' => (bool) $u->notify_payment_reminders,
+                'push_subscriptions_count' => (int) ($u->push_subscriptions_count ?? 0),
                 'foto_path' => $u->foto_path,
                 'created_at' => $u->created_at,
                 'permissions_count' => count($u->resolvedPermissions()),
@@ -67,6 +69,7 @@ class UserController extends Controller
             'rol' => ['required', Rule::in($allowedRoles)],
             'apodo' => 'nullable|string|max:100',
             'activo' => 'nullable|boolean',
+            'notify_payment_reminders' => 'nullable|boolean',
             'permissions' => 'nullable|array',
             'permissions.*' => ['string', Rule::in(User::allPermissionKeys())],
         ]);
@@ -84,6 +87,7 @@ class UserController extends Controller
             'rol' => $validated['rol'],
             'apodo' => $validated['apodo'] ?? null,
             'activo' => $request->boolean('activo', true),
+            'notify_payment_reminders' => $request->boolean('notify_payment_reminders', false),
             'permissions' => $permissions,
         ]);
 
@@ -104,6 +108,7 @@ class UserController extends Controller
                 'rol' => $user->rol,
                 'apodo' => $user->apodo,
                 'activo' => $user->isActive(),
+                'notify_payment_reminders' => (bool) $user->notify_payment_reminders,
             ],
             'userPermissions' => $user->resolvedPermissions(),
             'permissionModules' => User::PERMISSION_MODULES,
@@ -131,6 +136,7 @@ class UserController extends Controller
             'rol' => ['required', Rule::in($allowedRoles)],
             'apodo' => 'nullable|string|max:100',
             'activo' => 'nullable|boolean',
+            'notify_payment_reminders' => 'nullable|boolean',
             'permissions' => 'nullable|array',
             'permissions.*' => ['string', Rule::in(User::allPermissionKeys())],
         ]);
@@ -153,6 +159,7 @@ class UserController extends Controller
             'rol' => $rol,
             'apodo' => $validated['apodo'] ?? null,
             'activo' => $activo,
+            'notify_payment_reminders' => $request->boolean('notify_payment_reminders', false),
             'permissions' => $permissions,
         ];
 

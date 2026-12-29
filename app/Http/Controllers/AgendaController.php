@@ -280,12 +280,46 @@ class AgendaController extends Controller
 
     public function storePushSubscription(Request $request)
     {
-        $endpoint = $request->endpoint;
-        $token = $request->keys['p256dh'];
-        $key = $request->keys['auth'];
-        
-        $request->user()->updatePushSubscription($endpoint, $token, $key);
-        
+        $validated = $request->validate([
+            'endpoint' => 'required|string|max:2048',
+            'keys.p256dh' => 'required|string',
+            'keys.auth' => 'required|string',
+        ]);
+
+        $request->user()->updatePushSubscription(
+            $validated['endpoint'],
+            $validated['keys']['p256dh'],
+            $validated['keys']['auth']
+        );
+
         return response()->json(['success' => true]);
+    }
+
+    public function sendTestPush(Request $request)
+    {
+        $user = $request->user();
+        if (!$user || $user->pushSubscriptions()->count() === 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Primero activa las notificaciones en este dispositivo.',
+            ], 422);
+        }
+
+        $today = \Carbon\Carbon::now('America/Mexico_City')->startOfDay();
+        $items = \App\Console\Commands\CheckPaymentReminders::collectUpcomingPayments($today, 7);
+
+        try {
+            $user->notify(new \App\Notifications\PaymentDueReminder($items, isTest: true));
+            return response()->json([
+                'success' => true,
+                'message' => 'Notificación de prueba enviada a tus dispositivos PWA.',
+                'upcoming_count' => count($items),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo enviar la notificación Push: ' . $e->getMessage(),
+            ], 500);
+        }
     }
 }

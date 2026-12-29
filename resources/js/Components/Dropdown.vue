@@ -29,6 +29,7 @@ const widthClass = computed(() => {
     return {
         48: 'w-48',
         60: 'w-60',
+        72: 'w-72',
     }[props.width.toString()] || 'w-48';
 });
 

@@ -31,6 +31,7 @@ class User extends Authenticatable
         'password',
         'rol',
         'activo',
+        'notify_payment_reminders',
         'permissions',
         'apodo',
         'foto_path',
@@ -263,6 +264,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'activo' => 'boolean',
+            'notify_payment_reminders' => 'boolean',
             'permissions' => 'array',
             'smtp_settings' => 'array',
         ];

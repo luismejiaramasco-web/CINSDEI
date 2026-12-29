@@ -159,6 +159,7 @@ const getRoleLabel = (role) => {
                                 <th class="px-4 py-4 text-center">Rol</th>
                                 <th class="px-4 py-4 text-center">Estado</th>
                                 <th class="px-4 py-4 text-center">Permisos</th>
+                                <th class="px-4 py-4 text-center">Alertas PWA</th>
                                 <th class="px-4 py-4">Correo</th>
                                 <th class="px-6 py-4 text-right">Acciones</th>
                             </tr>
@@ -218,6 +219,21 @@ const getRoleLabel = (role) => {
                                     </div>
                                 </td>
 
+                                <td class="px-4 py-4 text-center">
+                                    <div v-if="user.notify_payment_reminders" class="inline-flex flex-col items-center gap-1">
+                                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs leading-4 font-semibold bg-[#ECF3FF] text-[#465FFF] border border-[#465FFF]/20">
+                                            Activas (7d)
+                                        </span>
+                                        <span
+                                            class="text-xs leading-4"
+                                            :class="user.push_subscriptions_count > 0 ? 'text-emerald-700 font-medium' : 'text-amber-700'"
+                                        >
+                                            {{ user.push_subscriptions_count > 0 ? `${user.push_subscriptions_count} disp. vinculado` : 'Falta activar campana' }}
+                                        </span>
+                                    </div>
+                                    <span v-else class="text-xs leading-4 text-gray-500">Desactivadas</span>
+                                </td>
+
                                 <td class="px-4 py-4 text-sm text-gray-600">
                                     {{ user.email }}
                                 </td>
@@ -265,7 +281,7 @@ const getRoleLabel = (role) => {
                             </tr>
 
                             <tr v-if="filteredUsers.length === 0">
-                                <td colspan="6" class="px-6 py-12 text-center text-gray-500 text-sm">
+                                <td colspan="7" class="px-6 py-12 text-center text-gray-500 text-sm">
                                     No se encontraron usuarios con ese filtro.
                                 </td>
                             </tr>
@@ -306,6 +322,15 @@ const getRoleLabel = (role) => {
                             </span>
                             <span class="px-2 py-1 rounded-md bg-gray-100 text-gray-700 font-medium">
                                 {{ user.rol === 'administrador' ? 'Acceso total' : `${user.permissions_count}/${user.total_permissions} permisos` }}
+                            </span>
+                            <span
+                                v-if="user.notify_payment_reminders"
+                                class="inline-flex items-center gap-1 px-2 py-1 rounded-full font-medium border"
+                                :class="user.push_subscriptions_count > 0
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'"
+                            >
+                                {{ user.push_subscriptions_count > 0 ? 'Alertas pago · PWA' : 'Alertas pago · sin disp.' }}
                             </span>
                         </div>
 
