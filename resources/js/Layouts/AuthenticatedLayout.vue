@@ -49,6 +49,43 @@ const handleResize = () => {
 
 let removeNavigateListener = null;
 
+// Timbre corporativo CINSDEI (Web Audio API, sin archivos externos) al recibir Push con la app abierta
+const playCinsdeiNotificationChime = () => {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = [
+            { freq: 880, start: 0.0, dur: 0.14 },    // A5
+            { freq: 1108.73, start: 0.12, dur: 0.14 }, // C#6
+            { freq: 1318.51, start: 0.24, dur: 0.24 }, // E6
+        ];
+        for (const n of notes) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(n.freq, now + n.start);
+            gain.gain.setValueAtTime(0.0001, now + n.start);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + n.start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + n.start);
+            osc.stop(now + n.start + n.dur + 0.02);
+        }
+        setTimeout(() => ctx.close().catch(() => {}), 800);
+    } catch {
+        // Ignorar si el navegador bloquea autoplay sin interacción previa
+    }
+};
+
+const handleSwMessage = (event) => {
+    if (event?.data?.type === 'CINSDEI_PUSH_RECEIVED') {
+        playCinsdeiNotificationChime();
+    }
+};
+
 onMounted(() => {
     try {
         const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
@@ -58,6 +95,9 @@ onMounted(() => {
     }
     window.addEventListener('keydown', handleKeydown);
     window.addEventListener('resize', handleResize);
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    }
     removeNavigateListener = router.on('navigate', () => {
         isMobileSidebarOpen.value = false;
     });
@@ -67,6 +107,9 @@ onMounted(() => {
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', handleKeydown);
     window.removeEventListener('resize', handleResize);
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+    }
     if (removeNavigateListener) removeNavigateListener();
 });
 
@@ -424,7 +467,7 @@ const sendTestPush = async () => {
                                 Activar alertas de fechas límite de pago
                             </h3>
                             <p v-if="!needsIosHomeScreen" class="mt-1 text-xs leading-5 text-gray-600">
-                                Actualizamos CINSDEI para enviarte recordatorios automáticos de pagos desde 7 días antes. Toca el botón para finalizar la actualización y habilitar las notificaciones en este dispositivo.
+                                Actualizamos CINSDEI para enviarte recordatorios automáticos 7 días antes, 3 días antes y el mismo día del pago. Toca el botón para finalizar la actualización y habilitar las notificaciones en este dispositivo.
                             </p>
                             <p v-else class="mt-1 text-xs leading-5 text-gray-600">
                                 Tienes alertas de pago activadas. En iPhone, Apple solo permite notificaciones desde la app instalada: abre CINSDEI desde el icono de tu <span class="font-semibold text-gray-900">Pantalla de inicio</span> (o usa Compartir → Añadir a pantalla de inicio) y toca actualizar.
@@ -807,7 +850,7 @@ const sendTestPush = async () => {
                                     <div class="border-b border-gray-100 pb-2">
                                         <p class="text-sm font-semibold text-gray-900">Notificaciones PWA</p>
                                         <p class="text-xs leading-4 text-gray-500 mt-1">
-                                            Recordatorios de fechas límite de pago (desde 7 días antes).
+                                            Avisos 7 días antes, 3 días antes y el día del pago.
                                         </p>
                                     </div>
 

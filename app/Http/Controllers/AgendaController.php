@@ -306,7 +306,14 @@ class AgendaController extends Controller
         }
 
         $today = \Carbon\Carbon::now('America/Mexico_City')->startOfDay();
-        $items = \App\Console\Commands\CheckPaymentReminders::collectUpcomingPayments($today, 7);
+        $items = \App\Console\Commands\CheckPaymentReminders::collectUpcomingPayments(
+            $today,
+            7,
+            \App\Console\Commands\CheckPaymentReminders::DEFAULT_MILESTONES
+        );
+        if (empty($items)) {
+            $items = \App\Console\Commands\CheckPaymentReminders::collectUpcomingPayments($today, 7);
+        }
 
         try {
             $user->notify(new \App\Notifications\PaymentDueReminder($items, isTest: true));

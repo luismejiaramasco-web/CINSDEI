@@ -39,15 +39,29 @@ self.addEventListener('push', function (e) {
     if (e.data) {
         const msg = e.data.json();
         e.waitUntil(
-            self.registration.showNotification(msg.title || 'CINSDEI', {
-                body: msg.body || '',
-                icon: msg.icon || '/logo.png',
-                badge: msg.badge || '/logo.png',
-                tag: msg.tag || 'cinsdei-notification',
-                renotify: Boolean(msg.data?.renotify),
-                actions: msg.actions || [],
-                data: msg.data || {},
-            })
+            Promise.all([
+                self.registration.showNotification(msg.title || 'CINSDEI', {
+                    body: msg.body || '',
+                    icon: msg.icon || '/logo.png',
+                    badge: msg.badge || '/logo.png',
+                    tag: msg.tag || 'cinsdei-notification',
+                    renotify: Boolean(msg.data?.renotify),
+                    silent: false,
+                    vibrate: Array.isArray(msg.vibrate) ? msg.vibrate : [200, 100, 200, 100, 300],
+                    actions: msg.actions || [],
+                    data: msg.data || {},
+                }),
+                // Avisar a pestañas abiertas para reproducir el timbre propio de CINSDEI
+                clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+                    for (const client of windowClients) {
+                        client.postMessage({
+                            type: 'CINSDEI_PUSH_RECEIVED',
+                            title: msg.title || 'CINSDEI',
+                            body: msg.body || '',
+                        });
+                    }
+                }),
+            ])
         );
     }
 });

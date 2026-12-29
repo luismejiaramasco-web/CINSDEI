@@ -12,28 +12,30 @@ use Illuminate\Support\Facades\Log;
 
 class CheckPaymentReminders extends Command
 {
+    public const DEFAULT_MILESTONES = [7, 3, 0];
+
     protected $signature = 'payments:check-reminders
-        {--days=7 : Días de anticipación a consultar (0 = solo hoy)}
+        {--milestones=7,3,0 : Días exactos antes del vencimiento separados por coma (ej. 7,3,0)}
         {--today-only : Enviar únicamente recordatorios de pagos que vencen hoy}
         {--user= : ID de usuario específico (útil para pruebas)}
         {--dry-run : Mostrar el resumen sin enviar notificaciones}';
 
-    protected $description = 'Envía notificaciones Push PWA a usuarios activados sobre fechas límite de pago próximas (desde 7 días antes).';
+    protected $description = 'Envía notificaciones Push PWA a usuarios activados 7 días antes, 3 días antes y el día del vencimiento de pago.';
 
     public function handle(): int
     {
         $today = Carbon::now('America/Mexico_City')->startOfDay();
         $todayOnly = (bool) $this->option('today-only');
-        $days = $todayOnly ? 0 : max(0, min(31, (int) $this->option('days')));
+        $milestones = $todayOnly ? [0] : self::parseMilestones((string) $this->option('milestones'));
 
-        $items = self::collectUpcomingPayments($today, $days);
+        $items = self::collectUpcomingPayments($today, max($milestones), $milestones);
 
         if (empty($items)) {
-            $this->info('Sin fechas límite de pago en la ventana consultada.');
+            $this->info('Sin fechas límite de pago para los días configurados (' . implode(', ', $milestones) . ').');
             return self::SUCCESS;
         }
 
-        $this->info('Pagos encontrados en ventana (' . ($todayOnly ? 'solo hoy' : "0..{$days} días") . '): ' . count($items));
+        $this->info('Pagos encontrados (' . ($todayOnly ? 'solo hoy' : 'días ' . implode('/', $milestones)) . '): ' . count($items));
 
         $usersQuery = User::query()
             ->where('activo', true)
@@ -78,14 +80,32 @@ class CheckPaymentReminders extends Command
     }
 
     /**
-     * Recolecta fechas límite de pago de TDC/Créditos y Créditos Automotrices en [today, today + days].
+     * Parsea una lista de días exactos (ej. "7,3,0") en enteros válidos [0..31].
      *
+     * @return array<int, int>
+     */
+    public static function parseMilestones(string $raw): array
+    {
+        $parsed = array_values(array_unique(array_filter(
+            array_map(fn ($v) => is_numeric(trim($v)) ? max(0, min(31, (int) trim($v))) : null, explode(',', $raw)),
+            fn ($v) => $v !== null
+        )));
+
+        return !empty($parsed) ? $parsed : self::DEFAULT_MILESTONES;
+    }
+
+    /**
+     * Recolecta fechas límite de pago de TDC/Créditos y Créditos Automotrices en [today, today + days].
+     * Si $onlyDays se proporciona (ej. [7, 3, 0]), filtra únicamente esos días exactos.
+     *
+     * @param  array<int, int>|null  $onlyDays
      * @return array<int, array<string, mixed>>
      */
-    public static function collectUpcomingPayments(Carbon $today, int $days = 7): array
+    public static function collectUpcomingPayments(Carbon $today, int $days = 7, ?array $onlyDays = null): array
     {
+        $maxDays = $onlyDays ? max(array_map('intval', $onlyDays)) : max(0, $days);
         $start = $today->copy()->startOfDay();
-        $end = $today->copy()->addDays(max(0, $days))->endOfDay();
+        $end = $today->copy()->addDays($maxDays)->endOfDay();
 
         $items = [];
 
@@ -166,9 +186,12 @@ class CheckPaymentReminders extends Command
             }
         }
 
-        // Deduplicar y ordenar por urgencia (días restantes asc, monto desc)
+        // Deduplicar, filtrar por hitos exactos (si aplica) y ordenar por urgencia
         $unique = [];
         foreach ($items as $item) {
+            if ($onlyDays !== null && !in_array($item['days_left'], $onlyDays, true)) {
+                continue;
+            }
             $unique[$item['key']] = $item;
         }
         $list = array_values($unique);

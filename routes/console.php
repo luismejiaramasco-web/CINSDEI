@@ -10,8 +10,8 @@ Artisan::command('inspire', function () {
 
 Schedule::command('appointments:check')->everyMinute();
 
-// Recordatorio diario PWA de fechas límite de pago (desde 7 días antes) a las 9:00 AM CDMX
-Schedule::command('payments:check-reminders --days=7')
+// Recordatorio diario PWA de fechas límite de pago (7 días antes, 3 días antes y HOY) a las 9:00 AM CDMX
+Schedule::command('payments:check-reminders --milestones=7,3,0')
     ->dailyAt('09:00')
     ->timezone('America/Mexico_City')
     ->withoutOverlapping();

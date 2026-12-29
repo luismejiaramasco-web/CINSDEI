@@ -46,10 +46,12 @@ class PaymentDueReminder extends Notification
             ->badge('/logo.png')
             ->body($this->buildBody())
             ->tag($this->isTest ? 'cinsdei-test-push' : 'cinsdei-payment-reminders')
+            ->vibrate([200, 100, 200, 100, 300])
             ->options(['TTL' => 43200])
             ->data([
                 'url' => url('/agenda'),
                 'renotify' => true,
+                'chime' => true,
             ]);
     }
 
@@ -60,31 +62,40 @@ class PaymentDueReminder extends Notification
         }
 
         $todayCount = count(array_filter($this->items, fn (array $i) => (int) ($i['days_left'] ?? 0) === 0));
-        $upcomingCount = count($this->items) - $todayCount;
+        $threeDayCount = count(array_filter($this->items, fn (array $i) => (int) ($i['days_left'] ?? 0) === 3));
+        $sevenDayCount = count(array_filter($this->items, fn (array $i) => (int) ($i['days_left'] ?? 0) === 7));
 
-        if ($todayCount > 0 && $upcomingCount > 0) {
-            return "Pagos: {$todayCount} hoy y {$upcomingCount} próximos";
-        }
+        $parts = [];
         if ($todayCount > 0) {
-            return $todayCount === 1 ? 'Alerta: 1 pago vence HOY' : "Alerta: {$todayCount} pagos vencen HOY";
+            $parts[] = "{$todayCount} HOY";
+        }
+        if ($threeDayCount > 0) {
+            $parts[] = "{$threeDayCount} en 3d";
+        }
+        if ($sevenDayCount > 0) {
+            $parts[] = "{$sevenDayCount} en 7d";
+        }
+
+        if (!empty($parts)) {
+            return 'Pagos: ' . implode(' · ', $parts);
         }
 
         $total = count($this->items);
         return $total === 1
-            ? 'Recordatorio: 1 pago próximo (7 días)'
-            : "Recordatorio: {$total} pagos próximos (7 días)";
+            ? 'Recordatorio: 1 pago próximo'
+            : "Recordatorio: {$total} pagos próximos";
     }
 
     private function buildBody(): string
     {
         if ($this->isTest && empty($this->items)) {
-            return 'Tus recordatorios de fechas límite de pago llegarán en este dispositivo.';
+            return 'Tus recordatorios de pagos (7 días antes, 3 días antes y el mismo día) llegarán en este dispositivo.';
         }
 
         $lines = [];
         foreach (array_slice($this->items, 0, 4) as $item) {
             $days = (int) ($item['days_left'] ?? 0);
-            $when = $days === 0 ? 'HOY' : ($days === 1 ? 'Mañana' : "En {$days}d");
+            $when = $days === 0 ? 'HOY' : ($days === 1 ? 'Mañana' : "En {$days} días");
             $amount = isset($item['amount']) && $item['amount'] !== null && (float) $item['amount'] > 0
                 ? ' ($' . number_format((float) $item['amount'], 0) . ')'
                 : '';

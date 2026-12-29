@@ -222,7 +222,7 @@ const getRoleLabel = (role) => {
                                 <td class="px-4 py-4 text-center">
                                     <div v-if="user.notify_payment_reminders" class="inline-flex flex-col items-center gap-1">
                                         <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs leading-4 font-semibold bg-[#ECF3FF] text-[#465FFF] border border-[#465FFF]/20">
-                                            Activas (7d)
+                                            Activas (7/3/0d)
                                         </span>
                                         <span
                                             class="text-xs leading-4"

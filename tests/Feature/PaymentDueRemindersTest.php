@@ -42,8 +42,10 @@ class PaymentDueRemindersTest extends TestCase
 
         $this->createClientWithBancos($owner, [
             ['banco' => 'BBVA', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 29, 'adeudo_pago' => '5200'],
-            ['banco' => 'NU', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 3, 'adeudo_pago' => '1800'],
-            ['banco' => 'HSBC', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 15, 'adeudo_pago' => '900'],
+            ['banco' => 'NU', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 1, 'adeudo_pago' => '1800'],
+            ['banco' => 'STORI', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 3, 'adeudo_pago' => '1100'],
+            ['banco' => 'HSBC', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 5, 'adeudo_pago' => '900'],
+            ['banco' => 'CITI', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 15, 'adeudo_pago' => '700'],
         ]);
 
         AutomotiveCredit::create([
@@ -53,8 +55,8 @@ class PaymentDueRemindersTest extends TestCase
             'vehiculo_linea' => 'K3',
             'vehiculo_modelo' => '2026',
             'plazo_meses' => 36,
-            'dia_pago' => 2,
-            'primer_pago_fecha' => '2027-01-02',
+            'dia_pago' => 1,
+            'primer_pago_fecha' => '2027-01-01',
             'pagos_detalle' => [['desde_pago' => 1, 'hasta_pago' => 36, 'importe' => 8500]],
             'activo' => true,
         ]);
@@ -63,26 +65,24 @@ class PaymentDueRemindersTest extends TestCase
             'afiliado_nombre' => 'Cliente Auto Inactivo',
             'acreedor' => 'Santander',
             'plazo_meses' => 36,
-            'dia_pago' => 30,
-            'primer_pago_fecha' => '2026-12-30',
+            'dia_pago' => 29,
+            'primer_pago_fecha' => '2026-12-29',
             'activo' => false,
         ]);
 
         $today = Carbon::create(2026, 12, 29, 0, 0, 0, 'America/Mexico_City');
-        $items = CheckPaymentReminders::collectUpcomingPayments($today, 7);
+        // Hitos exactos: 7 días antes (2027-01-05), 3 días antes (2027-01-01) y hoy (2026-12-29)
+        $milestones = CheckPaymentReminders::collectUpcomingPayments($today, 7, [7, 3, 0]);
 
-        $this->assertCount(3, $items);
-        $this->assertSame('2026-12-29', $items[0]['due_date']);
-        $this->assertSame(0, $items[0]['days_left']);
+        $this->assertCount(4, $milestones);
+        $this->assertSame([0, 3, 3, 7], array_column($milestones, 'days_left'));
+        $this->assertSame('credito_automotriz', $milestones[1]['type']);
 
-        $this->assertSame('2027-01-02', $items[1]['due_date']);
-        $this->assertSame(4, $items[1]['days_left']);
-        $this->assertSame('credito_automotriz', $items[1]['type']);
+        // Día +5 (STORI día 3) NO entra en [7, 3, 0] pero sí en ventana continua 0..7
+        $allWindow = CheckPaymentReminders::collectUpcomingPayments($today, 7);
+        $this->assertCount(5, $allWindow);
 
-        $this->assertSame('2027-01-03', $items[2]['due_date']);
-        $this->assertSame(5, $items[2]['days_left']);
-
-        $todayOnly = CheckPaymentReminders::collectUpcomingPayments($today, 0);
+        $todayOnly = CheckPaymentReminders::collectUpcomingPayments($today, 0, [0]);
         $this->assertCount(1, $todayOnly);
         $this->assertSame(0, $todayOnly[0]['days_left']);
     }
@@ -122,17 +122,18 @@ class PaymentDueRemindersTest extends TestCase
             'notify_payment_reminders' => true,
         ]);
 
+        // Pago exactamente en 3 días (2026-12-29 -> 2027-01-01)
         $this->createClientWithBancos($adminOptedOut, [
-            ['banco' => 'STORI', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 31, 'adeudo_pago' => '2500'],
+            ['banco' => 'STORI', 'producto' => 'Tarjeta de Credito', 'fecha_pago' => 1, 'adeudo_pago' => '2500'],
         ]);
 
         // Dry-run no debe enviar nada
-        $this->artisan('payments:check-reminders --days=7 --dry-run')
+        $this->artisan('payments:check-reminders --milestones=7,3,0 --dry-run')
             ->assertExitCode(0);
         Notification::assertNothingSent();
 
         // Ejecución real: solo al usuario activo con opt-in y dispositivo suscrito
-        $this->artisan('payments:check-reminders --days=7')
+        $this->artisan('payments:check-reminders --milestones=7,3,0')
             ->assertExitCode(0);
 
         Notification::assertSentTo($optedInUser, PaymentDueReminder::class);
