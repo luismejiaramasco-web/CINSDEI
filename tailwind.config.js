@@ -3,6 +3,7 @@ import forms from '@tailwindcss/forms';
 
 /** @type {import('tailwindcss').Config} */
 export default {
+    darkMode: 'class',
     // 1. IMPORTANTE: Activa el control por clase para que tu CSS global 
     // con la clase .dark y el fondo back.jpg funcionen en todo el sitio.
     content: [

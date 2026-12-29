@@ -222,3 +222,332 @@ h1, h2, h3, h4, h5, h6 {
 ::-webkit-scrollbar-thumb:hover {
     background: #D1D5DB;
 }
+
+/* === MODO OSCURO GLOBAL (TailAdmin v2 Dark Slate, detecta tema del sistema o manual) === */
+html.dark {
+    color-scheme: dark;
+}
+
+html.dark body {
+    background-color: #0B1120;
+    color: #E2E8F0;
+}
+
+html.dark h1,
+html.dark h2,
+html.dark h3,
+html.dark h4,
+html.dark h5,
+html.dark h6 {
+    color: #F8FAFC;
+}
+
+/* Superficies base y tarjetas */
+html.dark .bg-gray-50,
+html.dark .bg-slate-50 {
+    background-color: #0B1120 !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
+html.dark .card,
+html.dark .table-container {
+    background-color: #111827 !important;
+}
+
+html.dark header.bg-white\/85,
+html.dark .bg-white\/85.backdrop-blur-md {
+    background-color: rgba(17, 24, 39, 0.88) !important;
+}
+
+html.dark .bg-gray-50\/40,
+html.dark .bg-gray-50\/50,
+html.dark .bg-gray-50\/60,
+html.dark .bg-gray-50\/70,
+html.dark .bg-gray-50\/75,
+html.dark .bg-gray-50\/80,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-gray-100,
+html.dark .bg-gray-100\/80,
+html.dark .bg-gray-100\/90,
+html.dark .bg-slate-100,
+html.dark thead {
+    background-color: #1E293B !important;
+}
+
+html.dark .hover\:bg-gray-50:hover,
+html.dark .hover\:bg-gray-50\/80:hover,
+html.dark .hover\:bg-gray-50\/50:hover,
+html.dark .hover\:bg-gray-100:hover,
+html.dark .hover\:bg-slate-50:hover,
+html.dark tbody tr:hover {
+    background-color: rgba(30, 41, 59, 0.85) !important;
+}
+
+/* Bordes y divisores */
+html.dark .border-gray-100,
+html.dark .border-gray-200,
+html.dark .border-gray-200\/70,
+html.dark .border-gray-200\/80,
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .card,
+html.dark .table-container,
+html.dark thead,
+html.dark tbody tr {
+    border-color: #1F2937 !important;
+}
+
+html.dark .border-gray-300,
+html.dark .border-slate-300 {
+    border-color: #334155 !important;
+}
+
+html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-gray-200\/70 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-gray-200\/80 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #1F2937 !important;
+}
+
+html.dark .ring-gray-200,
+html.dark .ring-black {
+    --tw-ring-color: rgba(148, 163, 184, 0.22) !important;
+}
+
+/* Jerarquía tipográfica */
+html.dark .text-gray-900,
+html.dark .text-slate-900,
+html.dark .text-slate-950 {
+    color: #F8FAFC !important;
+}
+
+html.dark .text-gray-800,
+html.dark .text-slate-800 {
+    color: #F1F5F9 !important;
+}
+
+html.dark .text-gray-700,
+html.dark .text-slate-700,
+html.dark td {
+    color: #CBD5E1 !important;
+}
+
+html.dark .text-gray-600,
+html.dark .text-slate-600,
+html.dark .text-gray-500,
+html.dark .text-slate-500,
+html.dark th {
+    color: #94A3B8 !important;
+}
+
+html.dark .text-gray-400,
+html.dark .text-slate-400 {
+    color: #64748B !important;
+}
+
+html.dark .hover\:text-gray-900:hover,
+html.dark .hover\:text-gray-800:hover,
+html.dark .hover\:text-gray-700:hover {
+    color: #F8FAFC !important;
+}
+
+/* Menú lateral */
+html.dark .menu-item-inactive {
+    color: #CBD5E1;
+}
+html.dark .menu-item-inactive:hover {
+    background-color: #1E293B;
+    color: #F8FAFC;
+}
+html.dark .menu-item-active {
+    background-color: rgba(70, 95, 255, 0.2) !important;
+    color: #93A8FF !important;
+}
+html.dark .menu-item-icon-active {
+    color: #93A8FF !important;
+}
+
+/* Inputs, selects y textareas */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.bg-transparent),
+html.dark select:not(.bg-transparent),
+html.dark textarea:not(.bg-transparent),
+html.dark .input {
+    background-color: #0F172A !important;
+    border-color: #334155 !important;
+    color: #F1F5F9 !important;
+}
+
+html.dark input.bg-transparent,
+html.dark select.bg-transparent,
+html.dark textarea.bg-transparent {
+    color: #F1F5F9 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+    color: #64748B !important;
+}
+
+html.dark input[type="checkbox"],
+html.dark input[type="radio"] {
+    background-color: #0F172A;
+    border-color: #475569;
+}
+
+/* Badges y acentos suaves */
+html.dark .bg-\[\#ECF3FF\],
+html.dark .bg-\[\#ECF3FF\]\/60,
+html.dark .bg-\[\#ECF3FF\]\/50 {
+    background-color: rgba(70, 95, 255, 0.18) !important;
+}
+html.dark .text-\[\#465FFF\] {
+    color: #8BA0FF !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-green-50 {
+    background-color: rgba(16, 185, 129, 0.16) !important;
+}
+html.dark .border-emerald-200,
+html.dark .border-green-200,
+html.dark .border-green-100 {
+    border-color: rgba(16, 185, 129, 0.32) !important;
+}
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-green-700,
+html.dark .text-green-800 {
+    color: #6EE7B7 !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/50,
+html.dark .bg-amber-50\/60,
+html.dark .bg-yellow-50 {
+    background-color: rgba(245, 158, 11, 0.16) !important;
+}
+html.dark .border-amber-200,
+html.dark .border-yellow-200 {
+    border-color: rgba(245, 158, 11, 0.32) !important;
+}
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-yellow-800 {
+    color: #FCD34D !important;
+}
+
+html.dark .bg-red-50,
+html.dark .bg-rose-50 {
+    background-color: rgba(244, 63, 94, 0.16) !important;
+}
+html.dark .border-red-200,
+html.dark .border-rose-200 {
+    border-color: rgba(244, 63, 94, 0.32) !important;
+}
+html.dark .text-red-700,
+html.dark .text-rose-700,
+html.dark .text-red-600,
+html.dark .text-rose-600 {
+    color: #FDA4AF !important;
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-indigo-50,
+html.dark .bg-sky-50 {
+    background-color: rgba(59, 130, 246, 0.16) !important;
+}
+html.dark .border-blue-200,
+html.dark .border-indigo-200,
+html.dark .border-sky-200 {
+    border-color: rgba(59, 130, 246, 0.32) !important;
+}
+html.dark .text-blue-700,
+html.dark .text-indigo-700,
+html.dark .text-sky-700 {
+    color: #93C5FD !important;
+}
+
+html.dark .bg-purple-50,
+html.dark .bg-violet-50 {
+    background-color: rgba(139, 92, 246, 0.18) !important;
+}
+html.dark .border-purple-200,
+html.dark .border-violet-200 {
+    border-color: rgba(139, 92, 246, 0.32) !important;
+}
+html.dark .text-purple-700,
+html.dark .text-violet-700 {
+    color: #C4B5FD !important;
+}
+
+/* FullCalendar en modo oscuro (Agenda) */
+html.dark .fc {
+    --fc-border-color: #1F2937;
+    --fc-page-bg-color: #111827;
+    --fc-neutral-bg-color: #1E293B;
+    --fc-list-event-hover-bg-color: #1E293B;
+    --fc-today-bg-color: rgba(70, 95, 255, 0.14);
+}
+html.dark .fc .fc-col-header-cell-cushion,
+html.dark .fc .fc-daygrid-day-number,
+html.dark .fc .fc-toolbar-title,
+html.dark .fc .fc-timegrid-axis-cushion,
+html.dark .fc .fc-timegrid-slot-label-cushion {
+    color: #E2E8F0 !important;
+}
+html.dark .fc .fc-button {
+    background-color: #1E293B !important;
+    border-color: #334155 !important;
+    color: #E2E8F0 !important;
+}
+html.dark .fc .fc-button-primary:not(:disabled).fc-button-active,
+html.dark .fc .fc-button-primary:not(:disabled):active {
+    background-color: #465FFF !important;
+    border-color: #465FFF !important;
+    color: #FFFFFF !important;
+}
+html.dark .fc-cinsdei-corte {
+    background-color: rgba(245, 158, 11, 0.18) !important;
+    border-color: rgba(245, 158, 11, 0.35) !important;
+    color: #FCD34D !important;
+}
+html.dark .fc-cinsdei-pago {
+    background-color: rgba(244, 63, 94, 0.18) !important;
+    border-color: rgba(244, 63, 94, 0.35) !important;
+    color: #FDA4AF !important;
+}
+html.dark .fc-cinsdei-credito_automotriz {
+    background-color: rgba(139, 92, 246, 0.2) !important;
+    border-color: rgba(139, 92, 246, 0.38) !important;
+    color: #C4B5FD !important;
+}
+html.dark .fc-cinsdei-appointment {
+    background-color: rgba(70, 95, 255, 0.2) !important;
+    border-color: rgba(70, 95, 255, 0.38) !important;
+    color: #93C5FD !important;
+}
+
+/* Scrollbar oscuro */
+html.dark ::-webkit-scrollbar-thumb {
+    background: #334155;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #475569;
+}
+
+@media print {
+    html.dark,
+    html.dark body {
+        background-color: #FFFFFF !important;
+        color: #111827 !important;
+    }
+}

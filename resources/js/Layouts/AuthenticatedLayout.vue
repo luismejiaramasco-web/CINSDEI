@@ -5,7 +5,10 @@ import Dropdown from '@/Components/Dropdown.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import PWAInstallBanner from '@/Components/PWAInstallBanner.vue';
 import ToastNotification from '@/Components/ToastNotification.vue';
+import { useTheme } from '@/composables/useTheme';
 import { Link, router, usePage } from '@inertiajs/vue3';
+
+const { themeMode, isDark, themeLabel, cycleTheme } = useTheme();
 
 const SIDEBAR_STORAGE_KEY = 'cinsdei_sidebar_open';
 const isSidebarOpen = ref(true);
@@ -842,6 +845,32 @@ const sendTestPush = async () => {
                             <svg class="size-5" viewBox="0 0 20 20" fill="none">
                                 <path d="M14.382 14.383l3.325 3.326m-1.249-8.334a7.082 7.082 0 01-7.083 7.081 7.082 7.082 0 110-14.163 7.082 7.082 0 017.083 7.082z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                             </svg>
+                        </button>
+
+                        <!-- Theme Switcher (Sistema / Claro / Oscuro) -->
+                        <button
+                            type="button"
+                            @click="cycleTheme"
+                            :title="themeLabel"
+                            :aria-label="themeLabel"
+                            class="relative inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-gray-200 bg-white text-gray-500 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 transition-colors"
+                        >
+                            <!-- Icono Sistema (Monitor) -->
+                            <svg v-if="themeMode === 'system'" class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                            <!-- Icono Oscuro (Luna) -->
+                            <svg v-else-if="isDark" class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                            </svg>
+                            <!-- Icono Claro (Sol) -->
+                            <svg v-else class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                            </svg>
+                            <span
+                                v-if="themeMode === 'system'"
+                                class="absolute bottom-1 right-1 size-1.5 rounded-full bg-[#465FFF]"
+                            ></span>
                         </button>
                         <!-- Push Notification Bell Dropdown -->
                         <Dropdown align="right" width="72">

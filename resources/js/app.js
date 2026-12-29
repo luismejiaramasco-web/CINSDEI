@@ -5,6 +5,7 @@ import { createInertiaApp } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createApp, h } from 'vue';
 import { ZiggyVue } from '../../vendor/tightenco/ziggy';
+import { initTheme } from './composables/useTheme';
 
 // 1. REGISTRAR SERVICE WORKER DESDE LA RAÍZ ("/sw.js") CON SCOPE "/"
 if ('serviceWorker' in navigator) {
@@ -28,9 +29,8 @@ if ('serviceWorker' in navigator) {
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
-// 3. INICIALIZAR TEMA (ELIMINADO - SOLO MODO CLARO)
-document.documentElement.classList.remove('dark');
-localStorage.removeItem('theme');
+// 3. INICIALIZAR TEMA (SISTEMA / CLARO / OSCURO)
+initTheme();
 
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
