@@ -3,7 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import ClientSatCredentialsCard from '@/Components/ClientSatCredentialsCard.vue';
 import { uploadBankContractsChunked } from '@/utils/chunkedBankContractUpload';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 
 const props = defineProps({
     client: Object,
@@ -420,6 +420,15 @@ const uploadingVerifBankIdx = ref(null);
 const bankVerifError = ref('');
 const verifImageViewer = ref(null);
 
+const onGlobalKeydown = (e) => {
+    if (e.key !== 'Escape') return;
+    if (verifImageViewer.value) { verifImageViewer.value = null; return; }
+    if (contractViewer.value) { contractViewer.value = null; return; }
+    if (showCalendar.value) { showCalendar.value = false; }
+};
+onMounted(() => window.addEventListener('keydown', onGlobalKeydown));
+onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown));
+
 const handleBankVerificationUpload = async (event, bankIndex) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -573,10 +582,10 @@ const bankBrand = (rawName) => {
     <Head :title="client.razon_social" />
 
     <AuthenticatedLayout>
-        <div class="space-y-5">
+        <div class="space-y-6">
             <!-- Breadcrumb TailAdmin -->
             <div class="flex items-center justify-between gap-2 text-xs text-gray-500">
-                <div class="flex items-center gap-1.5 min-w-0">
+                <div class="flex items-center gap-2 min-w-0">
                     <Link :href="route('clients.index')" class="hover:text-[#465FFF] font-medium shrink-0">Afiliados</Link>
                     <span>/</span>
                     <span class="font-semibold text-gray-700 truncate">
@@ -585,19 +594,21 @@ const bankBrand = (rawName) => {
                 </div>
             </div>
 
-            <!-- Tarjeta de Perfil TailAdmin + KPIs -->
-            <div class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+            <!-- Tarjeta de Perfil Ejecutiva + KPIs + Pestañas -->
+            <section class="clients-hero clients-rise rounded-2xl border border-gray-200/80 bg-white/95 shadow-theme-sm overflow-hidden">
                 <div
-                    class="h-1.5 w-full"
-                    :class="client.tipo_persona === 'fisica' ? 'bg-[#465FFF]' : 'bg-[#12B76A]'"
+                    class="h-[2px] w-full"
+                    :class="client.tipo_persona === 'fisica'
+                        ? 'bg-gradient-to-r from-[#465FFF]/75 via-[#465FFF]/25 to-emerald-500/45'
+                        : 'bg-gradient-to-r from-emerald-500/75 via-[#465FFF]/25 to-[#465FFF]/45'"
                 ></div>
-                <div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div class="p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                     <div class="flex items-start sm:items-center gap-4 min-w-0">
                         <div
-                            class="size-14 rounded-2xl flex items-center justify-center font-bold text-lg shrink-0 border ring-4 ring-gray-50"
+                            class="size-14 rounded-2xl flex items-center justify-center font-bold text-lg shrink-0 border"
                             :class="client.tipo_persona === 'fisica'
-                                ? 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/15'
-                                : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'"
+                                ? 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/20'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200/80'"
                         >
                             {{ getInitials(client.razon_social) }}
                         </div>
@@ -608,34 +619,39 @@ const bankBrand = (rawName) => {
                                     v-if="client.clave"
                                     type="button"
                                     @click="copyValue(client.clave, 'hdr-clave')"
-                                    class="inline-flex items-center gap-1 rounded-md bg-[#ECF3FF] px-2 py-0.5 text-xs font-mono font-bold text-[#465FFF] hover:bg-[#DDE9FF] transition-colors"
+                                    class="inline-flex items-center gap-1 rounded-md bg-[#ECF3FF] px-2 py-1 text-xs font-mono tabular-nums font-bold text-[#465FFF] hover:bg-[#DDE9FF] transition-colors"
                                     title="Clic para copiar clave"
                                 >
                                     <span>{{ client.clave }}</span>
-                                    <span v-if="copiedTextKey === 'hdr-clave'" class="font-sans text-[10px] font-semibold">Copiada</span>
+                                    <span v-if="copiedTextKey === 'hdr-clave'" class="font-sans text-xs font-semibold">Copiada</span>
                                 </button>
-                                <h1 class="text-lg sm:text-xl font-bold text-gray-900 tracking-tight break-words">
-                                    {{ client.razon_social }}
-                                </h1>
+                                <span
+                                    class="inline-flex items-center rounded-md px-2 py-1 text-xs font-semibold"
+                                    :class="client.tipo_persona === 'fisica' ? 'bg-gray-100 text-gray-700' : 'bg-emerald-50 text-emerald-700'"
+                                >
+                                    {{ client.tipo_persona === 'fisica' ? 'Persona Física' : 'Persona Moral' }}
+                                </span>
                             </div>
 
-                            <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-                                <span>{{ client.tipo_persona === 'fisica' ? 'Persona Física' : 'Persona Moral' }}</span>
-                                <span class="text-gray-300">|</span>
+                            <h1 class="mt-1 text-2xl font-semibold text-gray-900 tracking-tight break-words leading-8">
+                                {{ client.razon_social }}
+                            </h1>
+
+                            <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
                                 <button
                                     type="button"
                                     @click="copyValue(client.rfc, 'hdr-rfc')"
-                                    class="inline-flex items-center gap-1 font-mono text-gray-700 hover:text-[#465FFF] transition-colors"
+                                    class="inline-flex items-center gap-1 font-mono tabular-nums text-gray-700 hover:text-[#465FFF] transition-colors"
                                     title="Clic para copiar RFC"
                                 >
-                                    <span>RFC: <strong>{{ client.rfc }}</strong></span>
-                                    <span class="font-sans text-[10px] font-semibold text-[#465FFF]">
+                                    <span>RFC: <strong class="text-gray-900">{{ client.rfc }}</strong></span>
+                                    <span class="font-sans text-xs font-semibold text-[#465FFF]">
                                         {{ copiedTextKey === 'hdr-rfc' ? 'Copiado' : 'Copiar' }}
                                     </span>
                                 </button>
                                 <template v-if="client.curp">
                                     <span class="text-gray-300">|</span>
-                                    <span class="font-mono text-gray-600">CURP: {{ client.curp }}</span>
+                                    <span class="font-mono tabular-nums text-gray-600">CURP: {{ client.curp }}</span>
                                 </template>
                                 <template v-if="client.municipio || client.estado">
                                     <span class="text-gray-300 hidden sm:inline">|</span>
@@ -646,24 +662,24 @@ const bankBrand = (rawName) => {
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <Link
+                            :href="route('clients.index')"
+                            class="inline-flex items-center justify-center h-10 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                        >
+                            Volver
+                        </Link>
                         <a
                             v-if="primaryContact?.whatsapp"
                             :href="'https://wa.me/52' + primaryContact.whatsapp.replace(/\D/g, '')"
                             target="_blank"
-                            class="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs sm:text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                            class="inline-flex items-center justify-center h-10 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
                         >
                             WhatsApp
                         </a>
                         <Link
-                            :href="route('clients.index')"
-                            class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-                        >
-                            Volver
-                        </Link>
-                        <Link
                             v-if="$page.props.auth.permissions?.includes('clients.edit')"
                             :href="route('clients.edit', client.id)"
-                            class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-4 py-2 text-xs sm:text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] transition-colors"
+                            class="inline-flex items-center justify-center h-10 rounded-lg bg-[#465FFF] px-4 text-sm font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] active:scale-[0.98] transition-all"
                         >
                             Editar Afiliado
                         </Link>
@@ -675,22 +691,22 @@ const bankBrand = (rawName) => {
                     <button
                         type="button"
                         @click="activeTab = 'expediente'"
-                        class="px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
+                        class="px-6 py-4 text-left hover:bg-gray-50 transition-colors"
                     >
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[11px] font-medium text-gray-500">
+                            <span class="text-xs leading-4 font-medium text-gray-500">
                                 Expediente ({{ shortMonths[selectedDocMonth - 1] }} {{ selectedDocYear }})
                             </span>
-                            <span class="text-[11px] font-mono font-semibold" :class="isExpedienteCompleto ? 'text-emerald-600' : 'text-gray-500'">
+                            <span class="text-xs leading-4 font-mono tabular-nums font-semibold" :class="isExpedienteCompleto ? 'text-emerald-600' : 'text-gray-500'">
                                 {{ expedientePct }}%
                             </span>
                         </div>
                         <div class="mt-1 flex items-baseline gap-2">
-                            <span class="text-lg font-bold text-gray-900 font-mono">
+                            <span class="text-lg font-bold text-gray-900 font-mono tabular-nums">
                                 {{ docsForSelectedPeriod.length }}/{{ catalogDocumentTypes.length }}
                             </span>
                             <span
-                                class="text-[11px] font-semibold"
+                                class="text-xs leading-4 font-semibold"
                                 :class="isExpedienteCompleto ? 'text-emerald-600' : 'text-amber-600'"
                             >
                                 {{ isExpedienteCompleto ? 'Completo' : `Faltan ${catalogDocumentTypes.length - docsForSelectedPeriod.length}` }}
@@ -708,12 +724,12 @@ const bankBrand = (rawName) => {
                     <button
                         type="button"
                         @click="activeTab = 'bancos'"
-                        class="px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
+                        class="px-6 py-4 text-left hover:bg-gray-50 transition-colors"
                     >
-                        <span class="text-[11px] font-medium text-gray-500 block">Cuentas Bancarias</span>
+                        <span class="text-xs leading-4 font-medium text-gray-500 block">Cuentas Bancarias</span>
                         <div class="mt-1 flex items-baseline gap-2">
-                            <span class="text-lg font-bold text-gray-900 font-mono">{{ bankSummary.total }}</span>
-                            <span class="text-[11px] font-semibold text-emerald-600">
+                            <span class="text-lg font-bold text-gray-900 font-mono tabular-nums">{{ bankSummary.total }}</span>
+                            <span class="text-xs leading-4 font-semibold text-emerald-600">
                                 {{ bankSummary.verified }} listas para depositar
                             </span>
                         </div>
@@ -722,14 +738,14 @@ const bankBrand = (rawName) => {
                     <button
                         type="button"
                         @click="activeTab = 'bancos'"
-                        class="px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
+                        class="px-6 py-4 text-left hover:bg-gray-50 transition-colors"
                     >
-                        <span class="text-[11px] font-medium text-gray-500 block">Saldo / Adeudo</span>
-                        <div class="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                            <span class="text-base font-bold font-mono text-emerald-700">
+                        <span class="text-xs leading-4 font-medium text-gray-500 block">Saldo / Adeudo</span>
+                        <div class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                            <span class="text-base font-bold font-mono tabular-nums text-emerald-700">
                                 ${{ formatMoney(bankSummary.totalSaldo) }}
                             </span>
-                            <span v-if="bankSummary.totalAdeudo > 0" class="text-xs font-mono font-semibold text-rose-600">
+                            <span v-if="bankSummary.totalAdeudo > 0" class="text-xs font-mono tabular-nums font-semibold text-rose-600">
                                 -${{ formatMoney(bankSummary.totalAdeudo) }}
                             </span>
                         </div>
@@ -738,30 +754,30 @@ const bankBrand = (rawName) => {
                     <button
                         type="button"
                         @click="activeTab = 'bitacora'"
-                        class="px-5 py-3.5 text-left hover:bg-gray-50 transition-colors"
+                        class="px-6 py-4 text-left hover:bg-gray-50 transition-colors"
                     >
-                        <span class="text-[11px] font-medium text-gray-500 block">Bitácora de Actividad</span>
+                        <span class="text-xs leading-4 font-medium text-gray-500 block">Bitácora de Actividad</span>
                         <div class="mt-1 flex items-baseline gap-2">
-                            <span class="text-lg font-bold text-gray-900 font-mono">{{ totalActivityCount }}</span>
-                            <span class="text-[11px] text-gray-500">registros</span>
+                            <span class="text-lg font-bold text-gray-900 font-mono tabular-nums">{{ totalActivityCount }}</span>
+                            <span class="text-xs leading-4 text-gray-500">registros</span>
                         </div>
                     </button>
                 </div>
 
                 <!-- Navegación de Pestañas TailAdmin -->
-                <div class="border-t border-gray-200 px-3 sm:px-6 bg-white overflow-x-auto no-scrollbar">
+                <div class="border-t border-gray-200/70 px-4 sm:px-6 bg-white/85 backdrop-blur-md overflow-x-auto no-scrollbar">
                     <nav class="flex items-center gap-1 sm:gap-6 min-w-max">
                         <button
                             type="button"
                             @click="activeTab = 'expediente'"
-                            class="relative py-3.5 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                            class="relative py-4 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
                             :class="activeTab === 'expediente'
                                 ? 'border-[#465FFF] text-[#465FFF]'
                                 : 'border-transparent text-gray-500 hover:text-gray-800'"
                         >
                             <span>Expediente</span>
                             <span
-                                class="px-1.5 py-0.5 rounded-full text-[11px] font-mono"
+                                class="px-2 py-1 rounded-full text-xs leading-4 font-mono tabular-nums"
                                 :class="activeTab === 'expediente' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-600'"
                             >
                                 {{ docsForSelectedPeriod.length }}/{{ catalogDocumentTypes.length }}
@@ -771,14 +787,14 @@ const bankBrand = (rawName) => {
                         <button
                             type="button"
                             @click="activeTab = 'bancos'"
-                            class="relative py-3.5 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                            class="relative py-4 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
                             :class="activeTab === 'bancos'
                                 ? 'border-[#465FFF] text-[#465FFF]'
                                 : 'border-transparent text-gray-500 hover:text-gray-800'"
                         >
                             <span>Bancos y Cuentas</span>
                             <span
-                                class="px-1.5 py-0.5 rounded-full text-[11px] font-mono"
+                                class="px-2 py-1 rounded-full text-xs leading-4 font-mono tabular-nums"
                                 :class="activeTab === 'bancos' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-600'"
                             >
                                 {{ bankSummary.total }}
@@ -788,7 +804,7 @@ const bankBrand = (rawName) => {
                         <button
                             type="button"
                             @click="activeTab = 'datos'"
-                            class="relative py-3.5 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                            class="relative py-4 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
                             :class="activeTab === 'datos'
                                 ? 'border-[#465FFF] text-[#465FFF]'
                                 : 'border-transparent text-gray-500 hover:text-gray-800'"
@@ -796,7 +812,7 @@ const bankBrand = (rawName) => {
                             <span>Datos Fiscales, SAT y Contacto</span>
                             <span
                                 v-if="client.automotive_credits?.length"
-                                class="px-1.5 py-0.5 rounded-full text-[11px] font-mono bg-gray-100 text-gray-600"
+                                class="px-2 py-1 rounded-full text-xs leading-4 font-mono tabular-nums bg-gray-100 text-gray-600"
                             >
                                 +{{ client.automotive_credits.length }} auto
                             </span>
@@ -805,14 +821,14 @@ const bankBrand = (rawName) => {
                         <button
                             type="button"
                             @click="activeTab = 'bitacora'"
-                            class="relative py-3.5 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                            class="relative py-4 px-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
                             :class="activeTab === 'bitacora'
                                 ? 'border-[#465FFF] text-[#465FFF]'
                                 : 'border-transparent text-gray-500 hover:text-gray-800'"
                         >
                             <span>Bitácora</span>
                             <span
-                                class="px-1.5 py-0.5 rounded-full text-[11px] font-mono"
+                                class="px-2 py-1 rounded-full text-xs leading-4 font-mono tabular-nums"
                                 :class="activeTab === 'bitacora' ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-600'"
                             >
                                 {{ totalActivityCount }}
@@ -820,18 +836,18 @@ const bankBrand = (rawName) => {
                         </button>
                     </nav>
                 </div>
-            </div>
+            </section>
 
             <!-- =================================================================== -->
             <!-- PESTAÑA 1: EXPEDIENTE DIGITAL (GESTOR DE CARPETAS TAILADMIN)        -->
             <!-- =================================================================== -->
-            <div v-if="activeTab === 'expediente'" class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+            <div v-if="activeTab === 'expediente'" class="clients-panel-enter rounded-2xl border border-gray-200/80 bg-white/95 shadow-theme-sm overflow-hidden">
                 <!-- Barra superior de carpeta, progreso y acciones -->
-                <div class="p-5 sm:p-6 border-b border-gray-100 space-y-4">
+                <div class="p-6 border-b border-gray-100 space-y-4">
                     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                        <div class="flex items-start gap-3.5 min-w-0">
+                        <div class="flex items-start gap-4 min-w-0">
                             <div
-                                class="size-11 rounded-xl border flex items-center justify-center shrink-0"
+                                class="size-10 rounded-xl border flex items-center justify-center shrink-0"
                                 :class="isExpedienteCompleto
                                     ? 'bg-emerald-50 text-emerald-600 border-emerald-200/70'
                                     : 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/15'"
@@ -846,14 +862,14 @@ const bankBrand = (rawName) => {
                                         {{ monthNames[selectedDocMonth - 1] }} {{ selectedDocYear }}
                                     </h2>
                                     <span
-                                        class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                                        class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs leading-4 font-semibold"
                                         :class="isExpedienteCompleto ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'"
                                     >
                                         {{ docsForSelectedPeriod.length }} de {{ catalogDocumentTypes.length }} documentos
                                         <template v-if="isExpedienteCompleto"> · Completo</template>
                                     </span>
                                 </div>
-                                <div class="mt-2 flex items-center gap-3 max-w-md">
+                                <div class="mt-2 flex items-center gap-4 max-w-md">
                                     <div class="h-1.5 flex-1 rounded-full bg-gray-100 overflow-hidden">
                                         <div
                                             class="h-full rounded-full transition-all duration-300"
@@ -861,7 +877,7 @@ const bankBrand = (rawName) => {
                                             :style="{ width: `${expedientePct}%` }"
                                         ></div>
                                     </div>
-                                    <span class="text-[11px] font-mono font-semibold text-gray-500 shrink-0">{{ expedientePct }}%</span>
+                                    <span class="text-xs leading-4 font-mono tabular-nums font-semibold text-gray-500 shrink-0">{{ expedientePct }}%</span>
                                 </div>
                             </div>
                         </div>
@@ -869,14 +885,14 @@ const bankBrand = (rawName) => {
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <select
                                 v-model="selectedDocYear"
-                                class="h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs font-semibold text-gray-700 focus:border-[#465FFF] focus:ring-2 focus:ring-[#465FFF]/10"
+                                class="h-10 rounded-lg border border-gray-300 bg-white px-4 text-xs font-semibold text-gray-700 focus:border-[#465FFF] focus:ring-2 focus:ring-[#465FFF]/10"
                             >
                                 <option v-for="y in availableDocYears" :key="y" :value="y">{{ y }}</option>
                             </select>
 
                             <label
                                 v-if="docsForSelectedPeriod.length > 0"
-                                class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-gray-200 bg-gray-50 text-xs font-medium text-gray-700 cursor-pointer select-none hover:bg-gray-100"
+                                class="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-gray-200 bg-gray-50 text-xs font-medium text-gray-700 cursor-pointer select-none hover:bg-gray-100"
                             >
                                 <input
                                     type="checkbox"
@@ -890,7 +906,7 @@ const bankBrand = (rawName) => {
                             <a
                                 v-if="docsForSelectedPeriod.length > 0"
                                 :href="downloadZipUrl"
-                                class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] shadow-theme-xs transition-colors"
+                                class="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] shadow-theme-xs transition-colors"
                                 :title="`${client.rfc}_Expediente_${selectedDocYear}_${String(selectedDocMonth).padStart(2, '0')}.zip`"
                             >
                                 <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -902,14 +918,14 @@ const bankBrand = (rawName) => {
                     </div>
 
                     <!-- Selector horizontal de 12 meses + filtro de estado -->
-                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div class="grid grid-cols-6 sm:grid-cols-12 gap-1 p-1 bg-gray-100/80 rounded-xl flex-1">
                             <button
                                 v-for="(mName, idx) in shortMonths"
                                 :key="idx"
                                 type="button"
                                 @click="selectedDocMonth = idx + 1"
-                                class="py-1.5 px-1 text-xs font-semibold rounded-lg text-center transition-all flex flex-col items-center justify-center leading-tight"
+                                class="py-2 px-1 text-xs font-semibold rounded-lg text-center transition-all flex flex-col items-center justify-center leading-tight"
                                 :class="selectedDocMonth === (idx + 1)
                                     ? 'bg-white text-[#465FFF] shadow-theme-xs'
                                     : 'text-gray-600 hover:text-gray-900'"
@@ -917,16 +933,16 @@ const bankBrand = (rawName) => {
                                 <span>{{ mName }}</span>
                                 <span
                                     v-if="countDocsInMonth(idx + 1) > 0"
-                                    class="text-[9px] font-mono mt-0.5"
+                                    class="text-xs leading-4 font-mono tabular-nums mt-1"
                                     :class="countDocsInMonth(idx + 1) >= catalogDocumentTypes.length ? 'text-emerald-600 font-bold' : 'text-gray-400'"
                                 >
                                     {{ countDocsInMonth(idx + 1) }}/{{ catalogDocumentTypes.length }}
                                 </span>
-                                <span v-else class="text-[9px] text-transparent mt-0.5">0</span>
+                                <span v-else class="text-xs leading-4 text-transparent mt-1">0</span>
                             </button>
                         </div>
 
-                        <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-medium shrink-0 self-start lg:self-auto">
+                        <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-1 text-xs font-medium shrink-0 self-start lg:self-auto">
                             <button
                                 v-for="df in [
                                     { k: 'todos', l: `Todos (${catalogDocumentTypes.length})` },
@@ -936,7 +952,7 @@ const bankBrand = (rawName) => {
                                 :key="df.k"
                                 type="button"
                                 @click="docStatusFilter = df.k"
-                                class="px-2.5 py-1 rounded-md transition-colors"
+                                class="px-2 py-1 rounded-md transition-colors"
                                 :class="docStatusFilter === df.k ? 'bg-white text-[#465FFF] font-semibold shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
                             >
                                 {{ df.l }}
@@ -946,8 +962,8 @@ const bankBrand = (rawName) => {
                 </div>
 
                 <!-- Grid 3x3 de Tarjetas de Documentos con Drag & Drop y Vista Previa -->
-                <div class="p-5 sm:p-6 bg-gray-50/40">
-                    <div v-if="filteredDocumentTypes.length === 0" class="py-12 text-center text-sm text-gray-400">
+                <div class="p-6 bg-gray-50/40">
+                    <div v-if="filteredDocumentTypes.length === 0" class="py-12 text-center text-sm text-gray-500">
                         {{ docStatusFilter === 'pendientes' ? 'Todos los documentos de este mes están completos.' : 'No hay documentos en este filtro.' }}
                     </div>
 
@@ -958,7 +974,7 @@ const bankBrand = (rawName) => {
                             @dragover.prevent="dragOverDocKey = item.key"
                             @dragleave.prevent="dragOverDocKey = dragOverDocKey === item.key ? null : dragOverDocKey"
                             @drop.prevent="handleDocDrop($event, item.key, item.label)"
-                            class="group rounded-2xl border bg-white p-4 flex flex-col justify-between gap-3.5 transition-all"
+                            class="group rounded-2xl border bg-white p-4 flex flex-col justify-between gap-4 transition-all"
                             :class="[
                                 dragOverDocKey === item.key
                                     ? 'border-[#465FFF] ring-2 ring-[#465FFF]/20 bg-[#ECF3FF]/20'
@@ -968,18 +984,18 @@ const bankBrand = (rawName) => {
                             ]"
                         >
                             <!-- Cabecera de la tarjeta -->
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="flex items-start gap-3 min-w-0">
+                            <div class="flex items-start justify-between gap-4">
+                                <div class="flex items-start gap-4 min-w-0">
                                     <div
                                         v-if="getDocForType(item.key)"
-                                        class="size-10 rounded-xl border flex items-center justify-center font-mono font-bold text-[11px] shrink-0"
+                                        class="size-10 rounded-xl border flex items-center justify-center font-mono tabular-nums font-bold text-xs leading-4 shrink-0"
                                         :class="docExtStyle(getDocForType(item.key)).cls"
                                     >
                                         {{ docExtStyle(getDocForType(item.key)).label }}
                                     </div>
                                     <div
                                         v-else
-                                        class="size-10 rounded-xl border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center text-gray-400 shrink-0"
+                                        class="size-10 rounded-xl border border-dashed border-gray-200 bg-gray-50 flex items-center justify-center text-gray-500 shrink-0"
                                     >
                                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -988,7 +1004,7 @@ const bankBrand = (rawName) => {
 
                                     <div class="min-w-0">
                                         <h3 class="text-sm font-semibold text-gray-900 leading-snug">{{ item.label }}</h3>
-                                        <p class="text-[11px] text-gray-400 mt-0.5 line-clamp-1">{{ item.desc }}</p>
+                                        <p class="text-xs leading-4 text-gray-500 mt-1 line-clamp-1">{{ item.desc }}</p>
                                     </div>
                                 </div>
 
@@ -1003,7 +1019,7 @@ const bankBrand = (rawName) => {
                                     />
                                     <span
                                         v-else
-                                        class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500"
+                                        class="inline-flex items-center rounded-full bg-gray-100 px-2 py-1 text-xs leading-4 font-semibold text-gray-500"
                                     >
                                         Pendiente
                                     </span>
@@ -1012,14 +1028,14 @@ const bankBrand = (rawName) => {
 
                             <!-- Cuerpo: Archivo cargado -->
                             <template v-if="getDocForType(item.key)">
-                                <div class="rounded-xl bg-gray-50/80 border border-gray-100 px-3 py-2 text-xs">
+                                <div class="border-t border-gray-100 pt-2 text-xs">
                                     <p
-                                        class="font-mono text-gray-800 truncate text-[11px]"
+                                        class="font-mono tabular-nums text-gray-800 truncate text-xs leading-4"
                                         :title="getDocForType(item.key).file_name"
                                     >
                                         {{ getDocForType(item.key).file_name }}
                                     </p>
-                                    <div class="mt-1 flex items-center justify-between text-[11px] text-gray-400">
+                                    <div class="mt-1 flex items-center justify-between text-xs leading-4 text-gray-500">
                                         <span class="inline-flex items-center gap-1 text-emerald-700 font-medium">
                                             <span class="size-1.5 rounded-full bg-emerald-500"></span>
                                             Cargado
@@ -1030,18 +1046,18 @@ const bankBrand = (rawName) => {
 
                                 <!-- Acciones -->
                                 <div class="flex items-center justify-between gap-2 pt-1 border-t border-gray-100">
-                                    <div class="flex items-center gap-1.5">
+                                    <div class="flex items-center gap-2">
                                         <button
                                             type="button"
                                             @click="openDocPreview(getDocForType(item.key), item.label)"
-                                            class="px-3 py-1.5 rounded-lg bg-[#ECF3FF] text-[#465FFF] text-xs font-semibold hover:bg-[#DCE7FF] transition-colors"
+                                            class="px-4 py-2 rounded-lg bg-[#ECF3FF] text-[#465FFF] text-xs font-semibold hover:bg-[#DCE7FF] transition-colors"
                                         >
                                             Vista previa
                                         </button>
                                         <a
                                             :href="'/storage/' + getDocForType(item.key).file_path"
                                             target="_blank"
-                                            class="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+                                            class="px-2 py-2 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-colors"
                                             title="Abrir en nueva pestaña"
                                         >
                                             Abrir
@@ -1050,7 +1066,7 @@ const bankBrand = (rawName) => {
 
                                     <div class="flex items-center gap-1">
                                         <label
-                                            class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-gray-500 hover:text-gray-900 hover:bg-gray-100 cursor-pointer transition-colors"
+                                            class="px-2 py-2 rounded-lg text-xs font-medium text-gray-500 hover:text-gray-900 hover:bg-gray-100 cursor-pointer transition-colors"
                                             title="Reemplazar archivo (también puedes arrastrar aquí)"
                                         >
                                             <input
@@ -1065,7 +1081,7 @@ const bankBrand = (rawName) => {
                                         <button
                                             type="button"
                                             @click="handleDeleteDoc(getDocForType(item.key))"
-                                            class="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                            class="p-2 rounded-lg text-gray-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                                             title="Eliminar documento"
                                         >
                                             <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1079,7 +1095,7 @@ const bankBrand = (rawName) => {
                             <!-- Cuerpo: Zona Drag & Drop para documento pendiente -->
                             <template v-else>
                                 <label
-                                    class="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50/50 px-3 py-4 text-center cursor-pointer hover:border-[#465FFF] hover:bg-[#ECF3FF]/30 transition-colors"
+                                    class="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 bg-gray-50/50 px-4 py-4 text-center cursor-pointer hover:border-[#465FFF] hover:bg-[#ECF3FF]/30 transition-colors"
                                 >
                                     <input
                                         type="file"
@@ -1094,7 +1110,7 @@ const bankBrand = (rawName) => {
                                     <span class="text-xs font-semibold text-gray-700 group-hover:text-[#465FFF]">
                                         {{ uploadingDocType === item.key ? 'Subiendo archivo...' : 'Subir o arrastrar archivo' }}
                                     </span>
-                                    <span class="text-[10px] text-gray-400 mt-0.5">PDF, Word o Imagen</span>
+                                    <span class="text-xs leading-4 text-gray-500 mt-1">PDF, Word o Imagen</span>
                                 </label>
                             </template>
                         </div>
@@ -1105,13 +1121,13 @@ const bankBrand = (rawName) => {
             <!-- =================================================================== -->
             <!-- PESTAÑA 2: BANCOS Y CUENTAS (LISTA EXPANDIBLE LIMPIA TAILADMIN)     -->
             <!-- =================================================================== -->
-            <div v-else-if="activeTab === 'bancos'" class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+            <div v-else-if="activeTab === 'bancos'" class="clients-panel-enter rounded-2xl border border-gray-200/80 bg-white/95 shadow-theme-sm overflow-hidden">
                 <!-- Barra superior con filtros y búsqueda -->
-                <div class="p-5 sm:p-6 border-b border-gray-100 space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="p-6 border-b border-gray-100 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div>
                             <h2 class="text-base font-semibold text-gray-900">Cuentas Bancarias, Tarjetas y Créditos</h2>
-                            <p class="text-xs text-gray-500 mt-0.5">
+                            <p class="text-xs text-gray-500 mt-1">
                                 Haz clic en cualquier cuenta para desplegar accesos, tarjetas, verificación de banca y contratos.
                             </p>
                         </div>
@@ -1120,22 +1136,22 @@ const bankBrand = (rawName) => {
                                 v-if="filteredBanks.length > 0"
                                 type="button"
                                 @click="toggleExpandAllBanks"
-                                class="inline-flex items-center justify-center px-3 py-2 rounded-lg border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                                class="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-200 bg-gray-50 text-xs font-semibold text-gray-700 hover:bg-gray-100"
                             >
                                 {{ allVisibleBanksExpanded ? 'Contraer todo' : 'Expandir todo' }}
                             </button>
                             <Link
                                 v-if="$page.props.auth.permissions?.includes('clients.edit')"
                                 :href="route('clients.edit', client.id)"
-                                class="inline-flex items-center justify-center px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                                class="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
                             >
                                 Gestionar Cuentas
                             </Link>
                         </div>
                     </div>
 
-                    <div v-if="bankSummary.total > 0" class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        <div class="flex flex-wrap items-center gap-1.5">
+                    <div v-if="bankSummary.total > 0" class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="flex flex-wrap items-center gap-2">
                             <button
                                 v-for="f in [
                                     { key: 'todas', label: `Todas (${bankSummary.total})` },
@@ -1146,7 +1162,7 @@ const bankBrand = (rawName) => {
                                 :key="f.key"
                                 type="button"
                                 @click="bankFilter = f.key"
-                                class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border"
+                                class="px-4 py-2 rounded-lg text-xs font-medium transition-colors border"
                                 :class="bankFilter === f.key
                                     ? 'bg-[#ECF3FF] text-[#465FFF] border-[#465FFF]/30 font-semibold'
                                     : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
@@ -1159,16 +1175,16 @@ const bankBrand = (rawName) => {
                             v-model="bankSearch"
                             type="text"
                             placeholder="Buscar banco, producto o CLABE..."
-                            class="w-full md:w-64 h-9 rounded-lg border border-gray-300 bg-white px-3 text-xs text-gray-800 placeholder:text-gray-400 focus:border-[#465FFF] focus:ring-2 focus:ring-[#465FFF]/10"
+                            class="w-full md:w-64 h-10 rounded-lg border border-gray-300 bg-white px-4 text-xs text-gray-800 placeholder:text-gray-400 focus:border-[#465FFF] focus:ring-2 focus:ring-[#465FFF]/10"
                         />
                     </div>
 
-                    <p v-if="bankContractError" class="text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{{ bankContractError }}</p>
-                    <p v-if="bankVerifError" class="text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{{ bankVerifError }}</p>
+                    <p v-if="bankContractError" class="text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-4 py-2">{{ bankContractError }}</p>
+                    <p v-if="bankVerifError" class="text-xs text-rose-600 font-medium bg-rose-50 border border-rose-200 rounded-lg px-4 py-2">{{ bankVerifError }}</p>
                 </div>
 
                 <!-- Lista vacía -->
-                <div v-if="filteredBanks.length === 0" class="p-10 text-center text-sm text-gray-400">
+                <div v-if="filteredBanks.length === 0" class="p-10 text-center text-sm text-gray-500">
                     {{ bankSummary.total === 0 ? 'No hay cuentas bancarias registradas para este afiliado.' : 'Ninguna cuenta coincide con el filtro actual.' }}
                 </div>
 
@@ -1180,10 +1196,10 @@ const bankBrand = (rawName) => {
                         class="transition-colors"
                     >
                         <!-- Fila Resumen Compacta -->
-                        <div class="px-5 sm:px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-gray-50/70">
+                        <div class="px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-gray-50/70">
                             <!-- Banco + Monograma de Marca + Producto + Estatus -->
                             <div
-                                class="flex items-center gap-3 min-w-0 lg:w-[32%] cursor-pointer"
+                                class="flex items-center gap-4 min-w-0 lg:w-[32%] cursor-pointer"
                                 @click="toggleBankExpand(idx)"
                             >
                                 <div
@@ -1206,11 +1222,11 @@ const bankBrand = (rawName) => {
                                         <span class="text-sm font-bold text-gray-900 uppercase tracking-tight">
                                             {{ b.banco || 'BANCO NO ESPECIFICADO' }}
                                         </span>
-                                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 uppercase">
+                                        <span class="text-xs leading-4 font-semibold px-2 py-1 rounded-md bg-gray-100 text-gray-600 uppercase">
                                             {{ b.categoria || (b.tiene_tdc ? 'tdc' : 'debito') }}
                                         </span>
                                     </div>
-                                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+                                    <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
                                         <span v-if="b.producto" class="truncate">{{ b.producto }}</span>
                                         <span v-if="isBankVerified(b)" class="text-emerald-700 font-semibold">
                                             · Lista para depositar
@@ -1221,42 +1237,42 @@ const bankBrand = (rawName) => {
 
                             <!-- CLABE / Cuenta con Copiar -->
                             <div class="lg:w-[26%] text-xs space-y-1">
-                                <div v-if="b.cuenta_clabe" class="flex items-center gap-1.5">
-                                    <span class="text-gray-400">CLABE:</span>
-                                    <span class="font-mono text-gray-800 font-medium">{{ b.cuenta_clabe }}</span>
+                                <div v-if="b.cuenta_clabe" class="flex items-center gap-2">
+                                    <span class="text-gray-500">CLABE:</span>
+                                    <span class="font-mono tabular-nums text-gray-800 font-medium">{{ b.cuenta_clabe }}</span>
                                     <button
                                         type="button"
                                         @click.stop="copyValue(b.cuenta_clabe, `clabe-${idx}`)"
-                                        class="text-[11px] font-semibold text-[#465FFF] hover:underline ml-1"
+                                        class="text-xs leading-4 font-semibold text-[#465FFF] hover:underline ml-1"
                                     >
                                         {{ copiedTextKey === `clabe-${idx}` ? 'Copiada' : 'Copiar' }}
                                     </button>
                                 </div>
-                                <div v-if="b.numero_cuenta && b.numero_cuenta !== b.cuenta_clabe" class="flex items-center gap-1.5">
-                                    <span class="text-gray-400">Cuenta:</span>
-                                    <span class="font-mono text-gray-700">{{ b.numero_cuenta }}</span>
+                                <div v-if="b.numero_cuenta && b.numero_cuenta !== b.cuenta_clabe" class="flex items-center gap-2">
+                                    <span class="text-gray-500">Cuenta:</span>
+                                    <span class="font-mono tabular-nums text-gray-700">{{ b.numero_cuenta }}</span>
                                     <button
                                         type="button"
                                         @click.stop="copyValue(b.numero_cuenta, `cta-${idx}`)"
-                                        class="text-[11px] font-semibold text-[#465FFF] hover:underline ml-1"
+                                        class="text-xs leading-4 font-semibold text-[#465FFF] hover:underline ml-1"
                                     >
                                         {{ copiedTextKey === `cta-${idx}` ? 'Copiada' : 'Copiar' }}
                                     </button>
                                 </div>
-                                <span v-if="!b.cuenta_clabe && !b.numero_cuenta" class="text-gray-400">Sin CLABE/Cuenta</span>
+                                <span v-if="!b.cuenta_clabe && !b.numero_cuenta" class="text-gray-500">Sin CLABE/Cuenta</span>
                             </div>
 
                             <!-- Saldo / Adeudo / Corte -->
                             <div class="lg:w-[20%] text-xs">
-                                <div v-if="b.saldo !== null && b.saldo !== undefined && b.saldo !== ''" class="font-mono font-bold text-emerald-700 text-sm">
+                                <div v-if="b.saldo !== null && b.saldo !== undefined && b.saldo !== ''" class="font-mono tabular-nums font-bold text-emerald-700 text-sm">
                                     ${{ formatMoney(b.saldo) }}
-                                    <span class="text-[11px] font-sans font-normal text-gray-400">disp.</span>
+                                    <span class="text-xs leading-4 font-sans font-normal text-gray-500">disp.</span>
                                 </div>
-                                <div v-if="b.adeudo_pago !== null && b.adeudo_pago !== undefined && b.adeudo_pago !== ''" class="font-mono font-bold text-rose-600 text-sm">
+                                <div v-if="b.adeudo_pago !== null && b.adeudo_pago !== undefined && b.adeudo_pago !== ''" class="font-mono tabular-nums font-bold text-rose-600 text-sm">
                                     ${{ formatMoney(b.adeudo_pago) }}
-                                    <span class="text-[11px] font-sans font-normal text-gray-400">adeudo</span>
+                                    <span class="text-xs leading-4 font-sans font-normal text-gray-500">adeudo</span>
                                 </div>
-                                <div v-if="b.fecha_corte || b.fecha_pago" class="text-[11px] text-gray-500 mt-0.5">
+                                <div v-if="b.fecha_corte || b.fecha_pago" class="text-xs leading-4 text-gray-500 mt-1">
                                     Corte: <strong>{{ b.fecha_corte_exacta || ('Día ' + (b.fecha_corte || '-')) }}</strong>
                                     · Pago: <strong>{{ b.fecha_pago_exacta || ('Día ' + (b.fecha_pago || '-')) }}</strong>
                                 </div>
@@ -1266,7 +1282,7 @@ const bankBrand = (rawName) => {
                             <div class="flex flex-wrap items-center justify-end gap-2 lg:w-[24%] shrink-0">
                                 <span
                                     v-if="b.contratos?.length"
-                                    class="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-[11px] font-medium"
+                                    class="inline-flex items-center px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-xs leading-4 font-medium"
                                 >
                                     {{ b.contratos.length }} contrato{{ b.contratos.length === 1 ? '' : 's' }}
                                 </span>
@@ -1274,7 +1290,7 @@ const bankBrand = (rawName) => {
                                 <button
                                     type="button"
                                     @click="toggleBankExpand(idx)"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors"
+                                    class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-xs font-semibold transition-colors"
                                     :class="expandedBanks[idx]
                                         ? 'border-[#465FFF] bg-[#ECF3FF] text-[#465FFF]'
                                         : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'"
@@ -1294,8 +1310,8 @@ const bankBrand = (rawName) => {
                         </div>
 
                         <!-- Barra de progreso si está subiendo contrato en esta cuenta -->
-                        <div v-if="uploadingBankIdx === idx" class="px-6 pb-3">
-                            <div class="flex items-center justify-between text-[11px] font-semibold text-[#465FFF] mb-1">
+                        <div v-if="uploadingBankIdx === idx" class="px-6 pb-4">
+                            <div class="flex items-center justify-between text-xs leading-4 font-semibold text-[#465FFF] mb-1">
                                 <span>Subiendo contrato...</span>
                                 <span>{{ bankUploadProgress }}%</span>
                             </div>
@@ -1304,17 +1320,18 @@ const bankBrand = (rawName) => {
                             </div>
                         </div>
 
-                        <!-- Panel Expandido Limpio en 3 Columnas -->
-                        <div v-if="expandedBanks[idx]" class="px-5 sm:px-6 py-5 bg-gray-50/70 border-t border-gray-100 grid grid-cols-1 lg:grid-cols-3 gap-5 text-xs">
+                        <!-- Panel Expandido Limpio en 3 Columnas separadas por hairlines -->
+                        <Transition name="clients-drawer">
+                            <div v-if="expandedBanks[idx]" class="bg-gray-50/60 border-t border-gray-100 grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-gray-200/80 text-xs">
                             <!-- Columna 1: Accesos, Tarjetas y Detalles Financieros -->
-                            <div class="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
+                            <div class="p-6 space-y-4">
                                 <div class="flex items-center justify-between gap-2">
                                     <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">Accesos y Tarjetas</h4>
                                     <button
                                         v-if="b.password || b.nip_app || b.token_app || b.tarjeta_fisica?.cvv || b.tarjeta_digital?.cvv"
                                         type="button"
                                         @click="revealedSecrets[idx] = !revealedSecrets[idx]"
-                                        class="text-[11px] font-semibold text-[#465FFF] hover:underline"
+                                        class="text-xs leading-4 font-semibold text-[#465FFF] hover:underline"
                                     >
                                         {{ revealedSecrets[idx] ? 'Ocultar claves' : 'Mostrar claves' }}
                                     </button>
@@ -1322,118 +1339,118 @@ const bankBrand = (rawName) => {
 
                                 <div v-if="b.limite !== null || b.disponible !== null || b.pago_minimo !== null" class="grid grid-cols-2 gap-2 pb-2 border-b border-gray-100">
                                     <div v-if="b.limite !== null && b.limite !== undefined">
-                                        <span class="text-[11px] text-gray-400 block">Límite</span>
-                                        <span class="font-mono font-semibold text-gray-800">${{ formatMoney(b.limite) }}</span>
+                                        <span class="text-xs leading-4 text-gray-500 block">Límite</span>
+                                        <span class="font-mono tabular-nums font-semibold text-gray-800">${{ formatMoney(b.limite) }}</span>
                                     </div>
                                     <div v-if="b.disponible !== null && b.disponible !== undefined">
-                                        <span class="text-[11px] text-gray-400 block">Disponible</span>
-                                        <span class="font-mono font-semibold text-emerald-700">${{ formatMoney(b.disponible) }}</span>
+                                        <span class="text-xs leading-4 text-gray-500 block">Disponible</span>
+                                        <span class="font-mono tabular-nums font-semibold text-emerald-700">${{ formatMoney(b.disponible) }}</span>
                                     </div>
                                     <div v-if="b.pago_minimo !== null && b.pago_minimo !== undefined">
-                                        <span class="text-[11px] text-gray-400 block">Pago mínimo</span>
-                                        <span class="font-mono font-semibold text-gray-800">${{ formatMoney(b.pago_minimo) }}</span>
+                                        <span class="text-xs leading-4 text-gray-500 block">Pago mínimo</span>
+                                        <span class="font-mono tabular-nums font-semibold text-gray-800">${{ formatMoney(b.pago_minimo) }}</span>
                                     </div>
                                 </div>
 
-                                <dl class="space-y-1.5">
+                                <dl class="space-y-2">
                                     <div v-if="b.usuario" class="flex items-center justify-between gap-2">
-                                        <dt class="text-gray-400">Usuario</dt>
-                                        <dd class="flex items-center gap-1.5 font-mono text-gray-800">
+                                        <dt class="text-gray-500">Usuario</dt>
+                                        <dd class="flex items-center gap-2 font-mono tabular-nums text-gray-800">
                                             <span>{{ b.usuario }}</span>
-                                            <button type="button" @click="copyValue(b.usuario, `usr-${idx}`)" class="font-sans text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                            <button type="button" @click="copyValue(b.usuario, `usr-${idx}`)" class="font-sans text-xs leading-4 font-semibold text-[#465FFF] hover:underline">
                                                 {{ copiedTextKey === `usr-${idx}` ? 'OK' : 'Copiar' }}
                                             </button>
                                         </dd>
                                     </div>
                                     <div v-if="b.password" class="flex items-center justify-between gap-2">
-                                        <dt class="text-gray-400">Contraseña</dt>
-                                        <dd class="flex items-center gap-1.5 font-mono text-gray-800">
+                                        <dt class="text-gray-500">Contraseña</dt>
+                                        <dd class="flex items-center gap-2 font-mono tabular-nums text-gray-800">
                                             <span>{{ maskSecret(b.password, idx) }}</span>
-                                            <button type="button" @click="copyValue(b.password, `pwd-${idx}`)" class="font-sans text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                            <button type="button" @click="copyValue(b.password, `pwd-${idx}`)" class="font-sans text-xs leading-4 font-semibold text-[#465FFF] hover:underline">
                                                 {{ copiedTextKey === `pwd-${idx}` ? 'OK' : 'Copiar' }}
                                             </button>
                                         </dd>
                                     </div>
                                     <div v-if="b.nip_app" class="flex items-center justify-between gap-2">
-                                        <dt class="text-gray-400">NIP App</dt>
-                                        <dd class="flex items-center gap-1.5 font-mono text-gray-800">
+                                        <dt class="text-gray-500">NIP App</dt>
+                                        <dd class="flex items-center gap-2 font-mono tabular-nums text-gray-800">
                                             <span>{{ maskSecret(b.nip_app, idx) }}</span>
-                                            <button type="button" @click="copyValue(b.nip_app, `nip-${idx}`)" class="font-sans text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                            <button type="button" @click="copyValue(b.nip_app, `nip-${idx}`)" class="font-sans text-xs leading-4 font-semibold text-[#465FFF] hover:underline">
                                                 {{ copiedTextKey === `nip-${idx}` ? 'OK' : 'Copiar' }}
                                             </button>
                                         </dd>
                                     </div>
                                     <div v-if="b.token_app" class="flex items-center justify-between gap-2">
-                                        <dt class="text-gray-400">Token</dt>
-                                        <dd class="flex items-center gap-1.5 font-mono text-gray-800">
+                                        <dt class="text-gray-500">Token</dt>
+                                        <dd class="flex items-center gap-2 font-mono tabular-nums text-gray-800">
                                             <span>{{ maskSecret(b.token_app, idx) }}</span>
-                                            <button type="button" @click="copyValue(b.token_app, `tok-${idx}`)" class="font-sans text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                            <button type="button" @click="copyValue(b.token_app, `tok-${idx}`)" class="font-sans text-xs leading-4 font-semibold text-[#465FFF] hover:underline">
                                                 {{ copiedTextKey === `tok-${idx}` ? 'OK' : 'Copiar' }}
                                             </button>
                                         </dd>
                                     </div>
                                     <div v-if="b.cliente_banco" class="flex justify-between gap-2">
-                                        <dt class="text-gray-400">No. Cliente</dt>
-                                        <dd class="font-mono text-gray-800">{{ b.cliente_banco }}</dd>
+                                        <dt class="text-gray-500">No. Cliente</dt>
+                                        <dd class="font-mono tabular-nums text-gray-800">{{ b.cliente_banco }}</dd>
                                     </div>
                                     <div v-if="b.sucursal" class="flex justify-between gap-2">
-                                        <dt class="text-gray-400">Sucursal</dt>
-                                        <dd class="font-mono text-gray-800">{{ b.sucursal }}</dd>
+                                        <dt class="text-gray-500">Sucursal</dt>
+                                        <dd class="font-mono tabular-nums text-gray-800">{{ b.sucursal }}</dd>
                                     </div>
                                     <div v-if="b.fecha_apertura" class="flex justify-between gap-2">
-                                        <dt class="text-gray-400">Apertura</dt>
+                                        <dt class="text-gray-500">Apertura</dt>
                                         <dd class="text-gray-800">{{ b.fecha_apertura }}</dd>
                                     </div>
                                 </dl>
 
                                 <div v-if="b.tarjeta_fisica" class="pt-2 border-t border-gray-100">
                                     <div class="flex items-center justify-between">
-                                        <span class="text-[11px] font-semibold text-gray-500">Tarjeta Física</span>
-                                        <button v-if="b.tarjeta_fisica.numero" type="button" @click="copyValue(b.tarjeta_fisica.numero, `tf-${idx}`)" class="text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                        <span class="text-xs leading-4 font-semibold text-gray-500">Tarjeta Física</span>
+                                        <button v-if="b.tarjeta_fisica.numero" type="button" @click="copyValue(b.tarjeta_fisica.numero, `tf-${idx}`)" class="text-xs leading-4 font-semibold text-[#465FFF] hover:underline">
                                             {{ copiedTextKey === `tf-${idx}` ? 'Copiada' : 'Copiar' }}
                                         </button>
                                     </div>
-                                    <div class="font-mono text-gray-800 mt-0.5">{{ b.tarjeta_fisica.numero || '-' }}</div>
-                                    <div class="text-[11px] font-mono text-gray-500">
+                                    <div class="font-mono tabular-nums text-gray-800 mt-1">{{ b.tarjeta_fisica.numero || '-' }}</div>
+                                    <div class="text-xs leading-4 font-mono tabular-nums text-gray-500">
                                         Vig: {{ b.tarjeta_fisica.vigencia || '-' }} · CVV: {{ b.tarjeta_fisica.cvv ? maskSecret(b.tarjeta_fisica.cvv, idx) : '-' }} · NIP: {{ b.tarjeta_fisica.nip ? maskSecret(b.tarjeta_fisica.nip, idx) : '-' }}
                                     </div>
                                 </div>
 
                                 <div v-if="b.tarjeta_digital" class="pt-2 border-t border-gray-100">
                                     <div class="flex items-center justify-between">
-                                        <span class="text-[11px] font-semibold text-gray-500">Tarjeta Digital</span>
-                                        <button v-if="b.tarjeta_digital.numero" type="button" @click="copyValue(b.tarjeta_digital.numero, `td-${idx}`)" class="text-[10px] font-semibold text-[#465FFF] hover:underline">
+                                        <span class="text-xs leading-4 font-semibold text-gray-500">Tarjeta Digital</span>
+                                        <button v-if="b.tarjeta_digital.numero" type="button" @click="copyValue(b.tarjeta_digital.numero, `td-${idx}`)" class="text-xs leading-4 font-semibold text-[#465FFF] hover:underline">
                                             {{ copiedTextKey === `td-${idx}` ? 'Copiada' : 'Copiar' }}
                                         </button>
                                     </div>
-                                    <div class="font-mono text-gray-800 mt-0.5">{{ b.tarjeta_digital.numero || '-' }}</div>
-                                    <div class="text-[11px] font-mono text-gray-500">
+                                    <div class="font-mono tabular-nums text-gray-800 mt-1">{{ b.tarjeta_digital.numero || '-' }}</div>
+                                    <div class="text-xs leading-4 font-mono tabular-nums text-gray-500">
                                         Vig: {{ b.tarjeta_digital.vigencia || '-' }} · CVV: {{ b.tarjeta_digital.cvv ? maskSecret(b.tarjeta_digital.cvv, idx) : '-' }} · NIP: {{ b.tarjeta_digital.nip ? maskSecret(b.tarjeta_digital.nip, idx) : '-' }}
                                     </div>
                                 </div>
 
                                 <div v-if="b.banca_linea && Object.keys(b.banca_linea).length > 0" class="pt-2 border-t border-gray-100 space-y-1">
-                                    <span class="text-[11px] font-semibold text-gray-500 block">Banca en Línea</span>
-                                    <div v-for="(val, key) in b.banca_linea" :key="key" class="flex justify-between gap-2 text-[11px]">
-                                        <span class="text-gray-400 capitalize">{{ String(key).replace(/_/g, ' ') }}</span>
-                                        <span class="font-mono text-gray-800">{{ val }}</span>
+                                    <span class="text-xs leading-4 font-semibold text-gray-500 block">Banca en Línea</span>
+                                    <div v-for="(val, key) in b.banca_linea" :key="key" class="flex justify-between gap-2 text-xs leading-4">
+                                        <span class="text-gray-500 capitalize">{{ String(key).replace(/_/g, ' ') }}</span>
+                                        <span class="font-mono tabular-nums text-gray-800">{{ val }}</span>
                                     </div>
                                 </div>
 
                                 <p v-if="b.observaciones" class="pt-2 border-t border-gray-100 text-gray-500 italic">{{ b.observaciones }}</p>
-                                <p v-if="!b.usuario && !b.password && !b.tarjeta_fisica && !b.tarjeta_digital && !b.observaciones && !b.cliente_banco" class="text-gray-400 italic">
+                                <p v-if="!b.usuario && !b.password && !b.tarjeta_fisica && !b.tarjeta_digital && !b.observaciones && !b.cliente_banco" class="text-gray-500 italic">
                                     Sin credenciales o tarjetas adicionales registradas.
                                 </p>
                             </div>
 
                             <!-- Columna 2: Verificación de Acceso Banca -->
-                            <div class="rounded-xl border border-gray-200 bg-white p-4 flex flex-col justify-between gap-3">
-                                <div class="space-y-3">
+                            <div class="p-6 flex flex-col justify-between gap-4">
+                                <div class="space-y-4">
                                     <div class="flex items-center justify-between gap-2">
                                         <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">Verificación de Banca</h4>
                                         <label
                                             v-if="$page.props.auth.permissions?.includes('clients.edit')"
-                                            class="inline-flex items-center px-2.5 py-1 rounded-lg border border-gray-300 bg-white text-[11px] font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-700 cursor-pointer transition-colors"
+                                            class="inline-flex items-center px-2 py-1 rounded-lg border border-gray-300 bg-white text-xs leading-4 font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-700 cursor-pointer transition-colors"
                                             :class="uploadingVerifBankIdx === idx ? 'opacity-60 pointer-events-none' : ''"
                                         >
                                             <input
@@ -1447,7 +1464,7 @@ const bankBrand = (rawName) => {
                                         </label>
                                     </div>
 
-                                    <div v-if="b.verificacion_banca?.path" class="space-y-2.5">
+                                    <div v-if="b.verificacion_banca?.path" class="space-y-2">
                                         <button
                                             type="button"
                                             @click="verifImageViewer = { url: '/storage/' + b.verificacion_banca.path, banco: b.banco, producto: b.producto, uploaded_at: b.verificacion_banca.uploaded_at, verified_by: b.verificacion_banca.verified_by }"
@@ -1458,7 +1475,7 @@ const bankBrand = (rawName) => {
                                         <div class="flex items-center justify-between gap-2">
                                             <div class="min-w-0">
                                                 <p class="text-xs font-semibold text-emerald-700">Lista para depositar</p>
-                                                <p class="text-[11px] text-gray-400 truncate">
+                                                <p class="text-xs leading-4 text-gray-500 truncate">
                                                     {{ b.verificacion_banca.uploaded_at || '' }}
                                                     <span v-if="b.verificacion_banca.verified_by"> · {{ b.verificacion_banca.verified_by }}</span>
                                                 </p>
@@ -1474,20 +1491,20 @@ const bankBrand = (rawName) => {
                                         </div>
                                     </div>
 
-                                    <p v-else class="text-xs text-gray-400 py-4 text-center border border-dashed border-gray-200 rounded-lg">
+                                    <p v-else class="text-xs text-gray-500 py-4 text-center border border-dashed border-gray-200 rounded-lg">
                                         Sube una captura del acceso a la banca para marcar esta cuenta como lista para depositar.
                                     </p>
                                 </div>
                             </div>
 
                             <!-- Columna 3: Contratos PDF / Word -->
-                            <div class="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
+                            <div class="p-6 space-y-4">
                                 <div class="flex items-center justify-between gap-2">
                                     <h4 class="text-xs font-bold uppercase tracking-wider text-gray-500">
                                         Contratos ({{ b.contratos?.length || 0 }})
                                     </h4>
                                     <label
-                                        class="inline-flex items-center px-2.5 py-1 rounded-lg border border-[#465FFF]/30 bg-[#ECF3FF] text-[11px] font-semibold text-[#465FFF] hover:bg-[#DDE9FF] cursor-pointer transition-colors"
+                                        class="inline-flex items-center px-2 py-1 rounded-lg border border-[#465FFF]/30 bg-[#ECF3FF] text-xs leading-4 font-semibold text-[#465FFF] hover:bg-[#DDE9FF] cursor-pointer transition-colors"
                                         :class="uploadingBankIdx === idx ? 'opacity-60 pointer-events-none' : ''"
                                     >
                                         <input
@@ -1506,31 +1523,31 @@ const bankBrand = (rawName) => {
                                     <div
                                         v-for="(contrato, cIdx) in b.contratos"
                                         :key="contrato.path || cIdx"
-                                        class="p-2.5 flex items-center justify-between gap-2"
+                                        class="p-2 flex items-center justify-between gap-2"
                                     >
                                         <div class="flex items-center gap-2 min-w-0">
                                             <span
-                                                class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase shrink-0"
+                                                class="px-2 py-1 rounded text-xs leading-4 font-bold uppercase shrink-0"
                                                 :class="(contrato.ext || '').toLowerCase() === 'pdf' ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-blue-700'"
                                             >
                                                 {{ contrato.ext || 'DOC' }}
                                             </span>
                                             <div class="min-w-0">
                                                 <p class="truncate text-xs font-medium text-gray-800" :title="contrato.name">{{ contrato.name }}</p>
-                                                <p v-if="contrato.size" class="text-[10px] text-gray-400">{{ formatDocSize(contrato.size) }}</p>
+                                                <p v-if="contrato.size" class="text-xs leading-4 text-gray-500">{{ formatDocSize(contrato.size) }}</p>
                                             </div>
                                         </div>
                                         <div class="flex items-center gap-1 shrink-0">
                                             <button
                                                 type="button"
                                                 @click="openBankContractViewer(idx, cIdx, contrato)"
-                                                class="px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-[11px] font-semibold hover:text-[#465FFF]"
+                                                class="px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-xs leading-4 font-semibold hover:text-[#465FFF]"
                                             >
                                                 Ver
                                             </button>
                                             <a
                                                 :href="getBankContractUrl(idx, cIdx, true)"
-                                                class="px-2 py-1 rounded-md text-gray-500 text-[11px] hover:bg-gray-100"
+                                                class="px-2 py-1 rounded-md text-gray-500 text-xs leading-4 hover:bg-gray-100"
                                                 title="Descargar"
                                             >
                                                 Desc.
@@ -1538,7 +1555,7 @@ const bankBrand = (rawName) => {
                                             <button
                                                 type="button"
                                                 @click="handleDeleteBankContract(idx, cIdx, contrato)"
-                                                class="px-1.5 py-1 rounded-md text-rose-500 hover:bg-rose-50"
+                                                class="px-2 py-1 rounded-md text-rose-500 hover:bg-rose-50"
                                                 title="Eliminar"
                                             >
                                                 ×
@@ -1546,11 +1563,12 @@ const bankBrand = (rawName) => {
                                         </div>
                                     </div>
                                 </div>
-                                <p v-else class="text-xs text-gray-400 py-4 text-center border border-dashed border-gray-200 rounded-lg">
+                                <p v-else class="text-xs text-gray-500 py-4 text-center border border-dashed border-gray-200 rounded-lg">
                                     Sin contratos PDF o Word cargados.
                                 </p>
                             </div>
-                        </div>
+                            </div>
+                        </Transition>
                     </div>
                 </div>
             </div>
@@ -1558,18 +1576,18 @@ const bankBrand = (rawName) => {
             <!-- =================================================================== -->
             <!-- PESTAÑA 3: DATOS FISCALES, SAT, CRÉDITOS Y CONTACTO                 -->
             <!-- =================================================================== -->
-            <div v-else-if="activeTab === 'datos'" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div v-else-if="activeTab === 'datos'" class="clients-panel-enter grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <!-- Columna Principal (7 col) -->
                 <div class="lg:col-span-7 space-y-6">
                     <!-- Información Fiscal y Padrón -->
-                    <div class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs">
-                        <div class="flex items-center justify-between border-b border-gray-100 pb-3.5 mb-4">
+                    <div class="rounded-2xl border border-gray-200/80 bg-white/95 p-6 shadow-theme-sm">
+                        <div class="flex items-center justify-between border-b border-gray-100 pb-4 mb-4">
                             <h2 class="text-base font-semibold text-gray-900">Información Fiscal y Padrón</h2>
                             <a
                                 v-if="client.constancia_path"
                                 :href="'/storage/' + client.constancia_path"
                                 target="_blank"
-                                class="inline-flex items-center gap-1.5 rounded-lg bg-[#ECF3FF] px-3 py-1.5 text-xs font-semibold text-[#465FFF] hover:bg-[#DCE7FF]"
+                                class="inline-flex items-center gap-2 rounded-lg bg-[#ECF3FF] px-4 py-2 text-xs font-semibold text-[#465FFF] hover:bg-[#DCE7FF]"
                             >
                                 Descargar Constancia PDF
                             </a>
@@ -1577,32 +1595,32 @@ const bankBrand = (rawName) => {
 
                         <dl class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
                             <div>
-                                <dt class="text-xs text-gray-400">Clave Padrón</dt>
-                                <dd class="font-mono font-semibold text-gray-900 mt-0.5">{{ client.clave || '—' }}</dd>
+                                <dt class="text-xs text-gray-500">Clave Padrón</dt>
+                                <dd class="font-mono tabular-nums font-semibold text-gray-900 mt-1">{{ client.clave || '—' }}</dd>
                             </div>
                             <div>
-                                <dt class="text-xs text-gray-400">RFC</dt>
-                                <dd class="font-mono font-semibold text-gray-900 mt-0.5">{{ client.rfc }}</dd>
+                                <dt class="text-xs text-gray-500">RFC</dt>
+                                <dd class="font-mono tabular-nums font-semibold text-gray-900 mt-1">{{ client.rfc }}</dd>
                             </div>
                             <div>
-                                <dt class="text-xs text-gray-400">CURP</dt>
-                                <dd class="font-mono text-gray-800 mt-0.5">{{ client.curp || '—' }}</dd>
+                                <dt class="text-xs text-gray-500">CURP</dt>
+                                <dd class="font-mono tabular-nums text-gray-800 mt-1">{{ client.curp || '—' }}</dd>
                             </div>
                             <div>
-                                <dt class="text-xs text-gray-400">Tipo de Persona</dt>
-                                <dd class="text-gray-800 mt-0.5">{{ client.tipo_persona === 'fisica' ? 'Persona Física' : 'Persona Moral' }}</dd>
+                                <dt class="text-xs text-gray-500">Tipo de Persona</dt>
+                                <dd class="text-gray-800 mt-1">{{ client.tipo_persona === 'fisica' ? 'Persona Física' : 'Persona Moral' }}</dd>
                             </div>
                             <div class="sm:col-span-2">
-                                <dt class="text-xs text-gray-400">Régimen Fiscal</dt>
-                                <dd class="text-gray-800 font-medium mt-0.5">{{ client.regimen_fiscal || 'Sin régimen especificado' }}</dd>
+                                <dt class="text-xs text-gray-500">Régimen Fiscal</dt>
+                                <dd class="text-gray-800 font-medium mt-1">{{ client.regimen_fiscal || 'Sin régimen especificado' }}</dd>
                             </div>
                             <div v-if="client.especialidades" class="sm:col-span-2">
-                                <dt class="text-xs text-gray-400">Especialidades en Padrón de Proveedores</dt>
-                                <dd class="text-xs text-gray-700 mt-1 whitespace-pre-line bg-gray-50 p-3 rounded-xl border border-gray-100">{{ client.especialidades }}</dd>
+                                <dt class="text-xs text-gray-500">Especialidades en Padrón de Proveedores</dt>
+                                <dd class="text-sm leading-5 text-gray-700 mt-2 whitespace-pre-line border-l-2 border-[#465FFF]/30 pl-4 py-1">{{ client.especialidades }}</dd>
                             </div>
                             <div v-if="client.actividades_padron" class="sm:col-span-2">
-                                <dt class="text-xs text-gray-400">Actividades en Constancia de Situación Fiscal</dt>
-                                <dd class="text-xs text-gray-700 mt-1 whitespace-pre-line bg-gray-50 p-3 rounded-xl border border-gray-100">{{ client.actividades_padron }}</dd>
+                                <dt class="text-xs text-gray-500">Actividades en Constancia de Situación Fiscal</dt>
+                                <dd class="text-sm leading-5 text-gray-700 mt-2 whitespace-pre-line border-l-2 border-gray-200 pl-4 py-1">{{ client.actividades_padron }}</dd>
                             </div>
                         </dl>
                     </div>
@@ -1618,9 +1636,9 @@ const bankBrand = (rawName) => {
                     <!-- Créditos Automotrices -->
                     <div
                         v-if="client.automotive_credits && client.automotive_credits.length > 0"
-                        class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs space-y-4"
+                        class="rounded-2xl border border-gray-200/80 bg-white/95 p-6 shadow-theme-sm space-y-4"
                     >
-                        <div class="border-b border-gray-100 pb-3.5 flex items-center justify-between">
+                        <div class="border-b border-gray-100 pb-4 flex items-center justify-between">
                             <h2 class="text-base font-semibold text-gray-900">
                                 Créditos Automotrices ({{ client.automotive_credits.length }})
                             </h2>
@@ -1633,60 +1651,66 @@ const bankBrand = (rawName) => {
                             </Link>
                         </div>
 
-                        <div
-                            v-for="credit in client.automotive_credits"
-                            :key="credit.id"
-                            class="rounded-xl border border-gray-200 bg-gray-50/50 p-4 space-y-3 text-xs"
-                        >
-                            <div class="flex flex-wrap items-start justify-between gap-2">
-                                <div>
-                                    <p class="font-bold text-gray-900 text-sm">
-                                        {{ credit.vehiculo_marca }} {{ credit.vehiculo_linea }}
-                                        <span v-if="credit.vehiculo_modelo" class="text-gray-500 font-medium">({{ credit.vehiculo_modelo }})</span>
-                                    </p>
-                                    <p v-if="credit.vehiculo_serie" class="font-mono text-[11px] text-gray-500 mt-0.5">Serie: {{ credit.vehiculo_serie }}</p>
+                        <div class="divide-y divide-gray-100">
+                            <div
+                                v-for="credit in client.automotive_credits"
+                                :key="credit.id"
+                                class="py-4 first:pt-0 last:pb-0 space-y-4 text-xs"
+                            >
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div>
+                                        <p class="font-semibold text-gray-900 text-sm leading-5">
+                                            {{ credit.vehiculo_marca }} {{ credit.vehiculo_linea }}
+                                            <span v-if="credit.vehiculo_modelo" class="text-gray-500 font-medium">({{ credit.vehiculo_modelo }})</span>
+                                        </p>
+                                        <p v-if="credit.vehiculo_serie" class="font-mono tabular-nums text-xs leading-4 text-gray-500 mt-1">Serie: {{ credit.vehiculo_serie }}</p>
+                                    </div>
+                                    <span class="px-2 py-1 rounded-full bg-[#ECF3FF] text-[#465FFF] font-semibold">
+                                        {{ credit.plazo_meses }} meses
+                                    </span>
                                 </div>
-                                <span class="px-2.5 py-0.5 rounded-full bg-[#ECF3FF] text-[#465FFF] font-semibold">
-                                    {{ credit.plazo_meses }} meses
-                                </span>
-                            </div>
 
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white rounded-lg p-3 border border-gray-100">
-                                <div>
-                                    <span class="text-gray-400 block">Acreedor</span>
-                                    <span class="font-semibold text-gray-800">{{ credit.acreedor }}</span>
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 border-y border-gray-100 py-4">
+                                    <div>
+                                        <span class="text-gray-500 block">Acreedor</span>
+                                        <span class="font-semibold text-gray-800">{{ credit.acreedor }}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-gray-500 block">Inicio</span>
+                                        <span class="font-semibold text-gray-800 tabular-nums">{{ credit.fecha_inicio ? String(credit.fecha_inicio).slice(0, 10) : '-' }}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-gray-500 block">Monto Crédito</span>
+                                        <span class="font-mono tabular-nums font-semibold text-gray-800">${{ formatMoney(credit.monto_credito) }}</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-gray-500 block">Total a Pagar</span>
+                                        <span class="font-mono tabular-nums font-bold text-[#465FFF]">${{ formatMoney(credit.monto_total_pagar) }}</span>
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="text-gray-400 block">Inicio</span>
-                                    <span class="font-semibold text-gray-800">{{ credit.fecha_inicio ? String(credit.fecha_inicio).slice(0, 10) : '-' }}</span>
-                                </div>
-                                <div>
-                                    <span class="text-gray-400 block">Monto Crédito</span>
-                                    <span class="font-mono font-semibold text-gray-800">${{ formatMoney(credit.monto_credito) }}</span>
-                                </div>
-                                <div>
-                                    <span class="text-gray-400 block">Total a Pagar</span>
-                                    <span class="font-mono font-bold text-[#465FFF]">${{ formatMoney(credit.monto_total_pagar) }}</span>
-                                </div>
-                            </div>
 
-                            <div class="space-y-1">
-                                <p class="font-semibold text-gray-700">{{ credit.fecha_pago_texto }}</p>
-                                <div v-if="credit.pago_inicial_fecha" class="flex justify-between bg-amber-50/70 border border-amber-200/70 rounded px-3 py-1.5">
-                                    <span>{{ credit.pago_inicial_concepto || 'Pago Inicial' }} ({{ String(credit.pago_inicial_fecha).slice(0, 10) }})</span>
-                                    <strong class="font-mono">${{ formatMoney(credit.pago_inicial_importe) }}</strong>
+                                <div class="space-y-2">
+                                    <p class="font-semibold text-gray-700">{{ credit.fecha_pago_texto }}</p>
+                                    <div v-if="credit.pago_inicial_fecha" class="flex justify-between bg-amber-50/70 border border-amber-200/70 rounded-lg px-4 py-2">
+                                        <span>{{ credit.pago_inicial_concepto || 'Pago Inicial' }} ({{ String(credit.pago_inicial_fecha).slice(0, 10) }})</span>
+                                        <strong class="font-mono tabular-nums">${{ formatMoney(credit.pago_inicial_importe) }}</strong>
+                                    </div>
+                                    <div v-if="(credit.pagos_detalle || []).length" class="divide-y divide-gray-100 border-t border-gray-100">
+                                        <div v-for="(tier, tIdx) in credit.pagos_detalle" :key="tIdx" class="flex justify-between py-2">
+                                            <span class="text-gray-700">{{ tier.etiqueta }}</span>
+                                            <strong class="font-mono tabular-nums text-gray-900">${{ formatMoney(tier.importe) }}</strong>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div v-for="(tier, tIdx) in credit.pagos_detalle || []" :key="tIdx" class="flex justify-between bg-white border border-gray-200 rounded px-3 py-1.5">
-                                    <span class="text-gray-700">{{ tier.etiqueta }}</span>
-                                    <strong class="font-mono text-gray-900">${{ formatMoney(tier.importe) }}</strong>
-                                </div>
-                            </div>
 
-                            <div v-if="(credit.instituciones_pago || []).length" class="space-y-1">
-                                <p class="font-semibold text-gray-500">Instituciones de Pago:</p>
-                                <p v-for="(inst, iIdx) in credit.instituciones_pago" :key="iIdx" class="bg-white border border-gray-200 rounded px-3 py-1.5 text-gray-700">
-                                    {{ inst }}
-                                </p>
+                                <div v-if="(credit.instituciones_pago || []).length" class="space-y-1">
+                                    <p class="font-semibold text-gray-500">Instituciones de Pago:</p>
+                                    <ul class="divide-y divide-gray-100 text-gray-700">
+                                        <li v-for="(inst, iIdx) in credit.instituciones_pago" :key="iIdx" class="py-2">
+                                            {{ inst }}
+                                        </li>
+                                    </ul>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1695,10 +1719,10 @@ const bankBrand = (rawName) => {
                 <!-- Columna Secundaria: Domicilio y Contactos (5 col) -->
                 <div class="lg:col-span-5 space-y-6">
                     <!-- Domicilio -->
-                    <div class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs space-y-3">
-                        <div class="border-b border-gray-100 pb-3.5 flex items-center justify-between">
+                    <div class="rounded-2xl border border-gray-200/80 bg-white/95 p-6 shadow-theme-sm space-y-4">
+                        <div class="border-b border-gray-100 pb-4 flex items-center justify-between">
                             <h2 class="text-base font-semibold text-gray-900">Domicilio</h2>
-                            <div class="flex items-center gap-3 text-xs">
+                            <div class="flex items-center gap-4 text-xs">
                                 <a :href="googleMapsUrl" target="_blank" class="font-semibold text-[#465FFF] hover:underline">Abrir Mapa</a>
                                 <button type="button" @click="copyToClipboard" class="font-medium text-gray-500 hover:text-gray-800">
                                     {{ copied ? 'Copiado' : 'Copiar' }}
@@ -1706,7 +1730,7 @@ const bankBrand = (rawName) => {
                             </div>
                         </div>
 
-                        <div class="text-sm text-gray-800 space-y-0.5">
+                        <div class="text-sm text-gray-800 space-y-1">
                             <p class="font-medium">{{ client.calle }} <span v-if="client.numero_ext">#{{ client.numero_ext }}</span></p>
                             <p class="text-xs text-gray-500">Col. {{ client.colonia }}, CP {{ client.cp }}</p>
                             <p class="text-xs font-semibold text-gray-600 uppercase">{{ client.municipio }}, {{ client.estado }}</p>
@@ -1727,10 +1751,10 @@ const bankBrand = (rawName) => {
                     </div>
 
                     <!-- Contactos Clave -->
-                    <div class="rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-theme-xs">
-                        <h2 class="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3.5 mb-3">Contactos Clave</h2>
+                    <div class="rounded-2xl border border-gray-200/80 bg-white/95 p-6 shadow-theme-sm">
+                        <h2 class="text-base font-semibold text-gray-900 border-b border-gray-100 pb-4 mb-4">Contactos Clave</h2>
                         <div v-if="client.contactos && client.contactos.length > 0" class="divide-y divide-gray-100">
-                            <div v-for="(contact, idx) in client.contactos" :key="idx" class="py-3 first:pt-0 last:pb-0 space-y-1.5">
+                            <div v-for="(contact, idx) in client.contactos" :key="idx" class="py-4 first:pt-0 last:pb-0 space-y-2">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-sm font-semibold text-gray-900">{{ contact.nombre }}</span>
                                     <span class="text-xs text-gray-500">{{ contact.puesto || 'Contacto' }}</span>
@@ -1739,16 +1763,16 @@ const bankBrand = (rawName) => {
                                     {{ contact.email }}
                                 </a>
                                 <div v-if="contact.telefono || contact.whatsapp" class="flex flex-wrap gap-2 pt-1">
-                                    <a v-if="contact.telefono" :href="'tel:' + contact.telefono" class="px-2.5 py-1 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-[#465FFF]">
+                                    <a v-if="contact.telefono" :href="'tel:' + contact.telefono" class="px-2 py-1 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:border-[#465FFF]">
                                         {{ contact.telefono }}
                                     </a>
-                                    <a v-if="contact.whatsapp" :href="'https://wa.me/52' + contact.whatsapp.replace(/\D/g, '')" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100">
+                                    <a v-if="contact.whatsapp" :href="'https://wa.me/52' + contact.whatsapp.replace(/\D/g, '')" target="_blank" class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100">
                                         WhatsApp
                                     </a>
                                 </div>
                             </div>
                         </div>
-                        <p v-else class="text-xs text-gray-400">No hay contactos registrados.</p>
+                        <p v-else class="text-xs text-gray-500">No hay contactos registrados.</p>
                     </div>
                 </div>
             </div>
@@ -1756,24 +1780,24 @@ const bankBrand = (rawName) => {
             <!-- =================================================================== -->
             <!-- PESTAÑA 4: BITÁCORA DE ACTIVIDAD                                    -->
             <!-- =================================================================== -->
-            <div v-else class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
-                <div class="p-5 sm:p-6 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3">
+            <div v-else class="clients-panel-enter rounded-2xl border border-gray-200/80 bg-white/95 shadow-theme-sm overflow-hidden">
+                <div class="p-6 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4">
                     <div class="flex items-center gap-2">
                         <h2 class="text-base font-semibold text-gray-900">Bitácora de Actividad</h2>
-                        <span v-if="selectedDate" class="inline-flex items-center gap-1 rounded-full bg-[#ECF3FF] px-2.5 py-0.5 text-xs font-semibold text-[#465FFF]">
+                        <span v-if="selectedDate" class="inline-flex items-center gap-1 rounded-full bg-[#ECF3FF] px-2 py-1 text-xs font-semibold text-[#465FFF]">
                             {{ formatJustDate(selectedDate) }}
                             <button type="button" @click="selectedDate = null" class="hover:text-rose-600 font-bold ml-1">×</button>
                         </span>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 text-xs font-medium">
+                        <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-1 text-xs font-medium">
                             <button
                                 v-for="tab in [{ k: 'todo', l: 'Todo' }, { k: 'movimientos', l: 'Movimientos' }, { k: 'notas', l: 'Notas' }]"
                                 :key="tab.k"
                                 type="button"
                                 @click="bitacoraFilter = tab.k"
-                                class="px-3 py-1 rounded-md transition-colors"
+                                class="px-4 py-1 rounded-md transition-colors"
                                 :class="bitacoraFilter === tab.k ? 'bg-white text-[#465FFF] font-semibold shadow-theme-xs' : 'text-gray-600 hover:text-gray-900'"
                             >
                                 {{ tab.l }}
@@ -1782,7 +1806,7 @@ const bankBrand = (rawName) => {
                         <button
                             type="button"
                             @click="showCalendar = true"
-                            class="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                            class="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
                         >
                             Filtrar por Fecha
                         </button>
@@ -1790,8 +1814,8 @@ const bankBrand = (rawName) => {
                 </div>
 
                 <!-- Resumen IA opcional -->
-                <div v-if="client.ai_summary" class="px-5 sm:px-6 py-4 border-b border-gray-100 bg-gray-50/70">
-                    <div class="flex items-center justify-between mb-1.5">
+                <div v-if="client.ai_summary" class="px-6 py-4 border-b border-gray-100 bg-gray-50/70">
+                    <div class="flex items-center justify-between mb-2">
                         <span class="text-xs font-semibold uppercase tracking-wider text-[#465FFF]">Resumen con IA</span>
                         <button type="button" @click="refreshSummary" :disabled="processingSummary" class="text-xs text-gray-500 hover:text-[#465FFF] disabled:opacity-50">
                             {{ processingSummary ? 'Actualizando...' : 'Actualizar' }}
@@ -1801,33 +1825,33 @@ const bankBrand = (rawName) => {
                 </div>
 
                 <!-- Formulario rápido para publicar nota -->
-                <div class="p-5 sm:p-6 border-b border-gray-100 bg-gray-50/40">
-                    <div v-if="form.file" class="flex items-center justify-between bg-[#ECF3FF] px-3 py-1.5 rounded-lg mb-2 text-xs text-[#465FFF]">
+                <div class="p-6 border-b border-gray-100 bg-gray-50/40">
+                    <div v-if="form.file" class="flex items-center justify-between bg-[#ECF3FF] px-4 py-2 rounded-lg mb-2 text-xs text-[#465FFF]">
                         <span class="truncate">{{ form.file.name }}</span>
                         <button type="button" @click="removeFile" class="text-gray-500 hover:text-rose-600 font-bold ml-2">×</button>
                     </div>
 
-                    <form @submit.prevent="submitComment" class="space-y-2.5">
+                    <form @submit.prevent="submitComment" class="space-y-2">
                         <input type="file" ref="fileInput" @change="handleFileChange" class="hidden" accept="image/*,.pdf,.doc,.docx">
                         <textarea
                             v-model="form.content"
                             rows="2"
                             placeholder="Escribe una nota, seguimiento o llamada con el afiliado..."
-                            class="w-full rounded-xl border border-gray-300 bg-white p-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10 resize-none"
+                            class="w-full rounded-xl border border-gray-300 bg-white p-4 text-sm text-gray-800 placeholder:text-gray-400 focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10 resize-none"
                             required
                         ></textarea>
                         <div class="flex items-center justify-between gap-2">
                             <button
                                 type="button"
                                 @click="triggerFileInput"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 bg-white text-xs font-medium text-gray-700 hover:bg-gray-50"
                             >
                                 Adjuntar archivo
                             </button>
                             <button
                                 type="submit"
                                 :disabled="!form.content && !form.file"
-                                class="inline-flex items-center px-4 py-1.5 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5] disabled:opacity-50"
+                                class="inline-flex items-center px-4 py-2 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5] disabled:opacity-50"
                             >
                                 Publicar Nota
                             </button>
@@ -1836,12 +1860,12 @@ const bankBrand = (rawName) => {
                 </div>
 
                 <!-- Línea de tiempo limpia con carril vertical -->
-                <div class="p-5 sm:p-6 max-h-[600px] overflow-y-auto">
-                    <div v-if="filteredTimeline.length === 0" class="py-10 text-center text-sm text-gray-400">
+                <div class="p-6 max-h-[600px] overflow-y-auto">
+                    <div v-if="filteredTimeline.length === 0" class="py-10 text-center text-sm text-gray-500">
                         No hay actividad registrada para este filtro.
                     </div>
 
-                    <div v-else class="relative border-l-2 border-gray-100 ml-3.5 space-y-5 pl-6">
+                    <div v-else class="relative border-l-2 border-gray-100 ml-4 space-y-6 pl-6">
                         <template v-for="entry in filteredTimeline" :key="entry.kind + '-' + entry.data.id">
                             <!-- Movimiento automático -->
                             <div v-if="entry.kind === 'log'" class="relative">
@@ -1849,28 +1873,35 @@ const bankBrand = (rawName) => {
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex items-center gap-2 min-w-0">
                                         <span class="text-xs font-semibold text-gray-900 truncate">{{ entry.data.user_name }}</span>
-                                        <span class="px-2 py-0.5 rounded bg-gray-100 text-[10px] font-medium text-gray-600">{{ entry.data.module }}</span>
+                                        <span class="px-2 py-1 rounded bg-gray-100 text-xs leading-4 font-medium text-gray-600">{{ entry.data.module }}</span>
                                     </div>
-                                    <span class="text-[11px] text-gray-400 shrink-0">{{ formatDate(entry.data.created_at) }}</span>
+                                    <span class="text-xs leading-4 text-gray-500 shrink-0">{{ formatDate(entry.data.created_at) }}</span>
                                 </div>
                                 <p class="text-xs text-gray-600 mt-1">{{ entry.data.description }}</p>
                             </div>
 
                             <!-- Nota manual -->
                             <div v-else class="relative">
-                                <span class="absolute -left-[35px] top-1 size-5 rounded-full bg-gray-100 border border-gray-200 text-gray-700 flex items-center justify-center text-[9px] font-bold overflow-hidden ring-4 ring-white">
+                                <span class="absolute -left-[35px] top-1 size-5 rounded-full bg-gray-100 border border-gray-200 text-gray-700 flex items-center justify-center text-xs leading-4 font-bold overflow-hidden ring-4 ring-white">
                                     <img v-if="entry.data.user?.foto_path" :src="'/storage/' + entry.data.user.foto_path" class="h-full w-full object-cover" />
                                     <span v-else>{{ getInitials(entry.data.user?.name) }}</span>
                                 </span>
-                                <div class="rounded-xl border border-gray-200/80 bg-gray-50/60 p-3.5 space-y-1.5">
+                                <div class="rounded-xl border border-gray-200/80 bg-gray-50/60 p-4 space-y-2">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="text-xs sm:text-sm font-semibold text-gray-900 truncate">{{ entry.data.user?.name }}</span>
-                                        <span class="text-[11px] text-gray-400 shrink-0">{{ formatDate(entry.data.created_at) }}</span>
+                                        <span class="text-xs leading-4 text-gray-500 shrink-0">{{ formatDate(entry.data.created_at) }}</span>
                                     </div>
                                     <div class="text-xs sm:text-sm text-gray-700 leading-relaxed whitespace-pre-wrap break-words" v-html="renderCommentText(entry.data.content)"></div>
                                     <div v-if="entry.data.file_path" class="pt-1">
-                                        <img v-if="isImage(entry.data.file_path)" :src="getFileUrl(entry.data.file_path)" class="max-w-full sm:max-w-xs rounded-xl border border-gray-200 cursor-pointer hover:opacity-95" onclick="window.open(this.src)" />
-                                        <a v-else :href="getFileUrl(entry.data.file_path)" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#465FFF] hover:bg-gray-50">
+                                        <button
+                                            v-if="isImage(entry.data.file_path)"
+                                            type="button"
+                                            @click="verifImageViewer = { url: getFileUrl(entry.data.file_path), banco: entry.data.user?.name || 'Adjunto de Bitácora', producto: formatDate(entry.data.created_at), uploaded_at: null, verified_by: null }"
+                                            class="block text-left group/img"
+                                        >
+                                            <img :src="getFileUrl(entry.data.file_path)" class="max-w-full sm:max-w-xs rounded-xl border border-gray-200 cursor-pointer group-hover/img:opacity-90 transition-opacity" alt="Adjunto de bitácora" />
+                                        </button>
+                                        <a v-else :href="getFileUrl(entry.data.file_path)" target="_blank" class="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-medium text-[#465FFF] hover:bg-gray-50">
                                             Descargar archivo adjunto
                                         </a>
                                     </div>
@@ -1885,83 +1916,150 @@ const bankBrand = (rawName) => {
         <!-- MODALES -->
         <Teleport to="body">
             <!-- Calendario -->
-            <div v-if="showCalendar" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm" @click.self="showCalendar = false">
-                <div class="bg-white rounded-2xl shadow-theme-lg border border-gray-200 max-w-sm w-full p-6">
-                    <div class="flex justify-between items-center mb-4">
-                        <span class="text-xs font-semibold text-gray-500 uppercase">{{ monthNames[month] }} {{ year }}</span>
-                        <div class="flex items-center gap-1">
-                            <button type="button" @click="prevMonth" class="p-1 text-gray-500 hover:text-gray-800 rounded">‹</button>
-                            <button type="button" @click="nextMonth" class="p-1 text-gray-500 hover:text-gray-800 rounded">›</button>
+            <Transition name="clients-modal">
+                <div v-if="showCalendar" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/50 backdrop-blur-sm" @click.self="showCalendar = false">
+                    <div class="bg-white/95 backdrop-blur-xl rounded-2xl shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80 max-w-sm w-full p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-xs font-semibold text-gray-500 uppercase">{{ monthNames[month] }} {{ year }}</span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" @click="prevMonth" class="p-1 text-gray-500 hover:text-gray-800 rounded">‹</button>
+                                <button type="button" @click="nextMonth" class="p-1 text-gray-500 hover:text-gray-800 rounded">›</button>
+                            </div>
                         </div>
-                    </div>
-                    <div class="grid grid-cols-7 gap-1 text-center text-xs">
-                        <span v-for="d in ['D','L','M','M','J','V','S']" :key="d" class="font-semibold text-gray-400 py-1">{{ d }}</span>
-                        <div v-for="(date, i) in calendarDays" :key="i" class="p-1">
-                            <button
-                                v-if="date"
-                                type="button"
-                                @click="selectDay(date)"
-                                class="w-8 h-8 rounded-lg flex items-center justify-center text-xs transition-colors"
-                                :class="[
-                                    selectedDate && date.getTime() === selectedDate.getTime() ? 'bg-[#465FFF] text-white font-bold' : 'hover:bg-gray-100 text-gray-700',
-                                    hasNotes(date) && (!selectedDate || date.getTime() !== selectedDate.getTime()) ? 'border border-[#465FFF] text-[#465FFF] font-semibold' : ''
-                                ]"
-                            >
-                                {{ date.getDate() }}
-                            </button>
+                        <div class="grid grid-cols-7 gap-1 text-center text-xs">
+                            <span v-for="d in ['D','L','M','M','J','V','S']" :key="d" class="font-semibold text-gray-500 py-1">{{ d }}</span>
+                            <div v-for="(date, i) in calendarDays" :key="i" class="p-1">
+                                <button
+                                    v-if="date"
+                                    type="button"
+                                    @click="selectDay(date)"
+                                    class="w-8 h-8 rounded-lg flex items-center justify-center text-xs transition-colors"
+                                    :class="[
+                                        selectedDate && date.getTime() === selectedDate.getTime() ? 'bg-[#465FFF] text-white font-bold' : 'hover:bg-gray-100 text-gray-700',
+                                        hasNotes(date) && (!selectedDate || date.getTime() !== selectedDate.getTime()) ? 'border border-[#465FFF] text-[#465FFF] font-semibold' : ''
+                                    ]"
+                                >
+                                    {{ date.getDate() }}
+                                </button>
+                            </div>
                         </div>
-                    </div>
-                    <div class="mt-4 pt-3 border-t border-gray-100 flex justify-end">
-                        <button type="button" @click="showCalendar = false" class="text-xs font-semibold text-gray-600 hover:text-gray-800">Cerrar</button>
+                        <div class="mt-4 pt-4 border-t border-gray-100 flex justify-end">
+                            <button type="button" @click="showCalendar = false" class="text-xs font-semibold text-gray-600 hover:text-gray-800">Cerrar</button>
+                        </div>
                     </div>
                 </div>
-            </div>
+            </Transition>
 
-            <!-- Visor Imagen Verificación Banca -->
-            <div v-if="verifImageViewer" class="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-gray-900/75 backdrop-blur-xs" @click.self="verifImageViewer = null">
-                <div class="w-full max-w-2xl rounded-2xl bg-white border border-gray-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-                    <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between gap-3 bg-gray-50">
+            <!-- Visor Inmersivo Pantalla Completa: Imagen (Verificación / Expediente / Bitácora) -->
+            <Transition name="clients-modal">
+                <div v-if="verifImageViewer" class="fixed inset-0 z-[105] flex flex-col bg-gray-950/95 backdrop-blur-md" @click.self="verifImageViewer = null">
+                    <header class="px-6 py-4 border-b border-white/10 bg-gray-950/70 backdrop-blur-md flex items-center justify-between gap-4 shrink-0">
                         <div class="min-w-0">
-                            <p class="text-xs font-semibold text-emerald-700">Verificación de acceso banca · Lista para depositar</p>
-                            <h3 class="text-sm font-bold text-gray-900 truncate">
-                                {{ verifImageViewer.banco }} <span v-if="verifImageViewer.producto">— {{ verifImageViewer.producto }}</span>
+                            <p class="text-xs font-semibold text-emerald-400">Vista previa a pantalla completa</p>
+                            <h3 class="text-base leading-6 font-semibold text-white truncate">
+                                {{ verifImageViewer.banco }} <span v-if="verifImageViewer.producto" class="text-gray-300 font-normal">— {{ verifImageViewer.producto }}</span>
                             </h3>
-                        </div>
-                        <button type="button" @click="verifImageViewer = null" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-100">
-                            Cerrar
-                        </button>
-                    </div>
-                    <div class="flex-1 overflow-auto bg-gray-950/5 p-4 flex items-center justify-center">
-                        <img :src="verifImageViewer.url" class="max-h-[70vh] w-auto rounded-lg shadow-sm border border-gray-200" alt="Verificación de acceso banca" />
-                    </div>
-                    <div v-if="verifImageViewer.uploaded_at || verifImageViewer.verified_by" class="px-5 py-2.5 border-t border-gray-100 text-xs text-gray-500 flex justify-between">
-                        <span>Verificado: {{ verifImageViewer.uploaded_at || '-' }}</span>
-                        <span v-if="verifImageViewer.verified_by">Por: {{ verifImageViewer.verified_by }}</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Visor Contratos PDF / Word -->
-            <div v-if="contractViewer" class="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 bg-gray-900/70 backdrop-blur-xs" @click.self="contractViewer = null">
-                <div class="w-full max-w-5xl h-[90vh] rounded-2xl bg-white border border-gray-200 shadow-2xl flex flex-col overflow-hidden">
-                    <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between gap-3 bg-gray-50">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0" :class="contractViewer.ext === 'pdf' ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700'">
-                                {{ contractViewer.ext || 'DOC' }}
-                            </span>
-                            <h3 class="text-sm font-bold text-gray-900 truncate">{{ contractViewer.name }}</h3>
+                            <p v-if="verifImageViewer.uploaded_at || verifImageViewer.verified_by" class="text-xs text-gray-300 mt-1">
+                                <span v-if="verifImageViewer.uploaded_at">{{ verifImageViewer.uploaded_at }}</span>
+                                <span v-if="verifImageViewer.verified_by"> · {{ verifImageViewer.verified_by }}</span>
+                            </p>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
-                            <a :href="contractViewer.viewUrl" target="_blank" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-100">Abrir en pestaña</a>
-                            <a :href="contractViewer.downloadUrl" class="px-3 py-1.5 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]">Descargar</a>
-                            <button type="button" @click="contractViewer = null" class="px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-gray-600 hover:bg-gray-100">Cerrar</button>
+                            <a :href="verifImageViewer.url" target="_blank" class="inline-flex items-center h-8 px-4 rounded-lg border border-white/15 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 transition-colors">
+                                Abrir original
+                            </a>
+                            <button type="button" @click="verifImageViewer = null" class="inline-flex items-center h-8 px-4 rounded-lg bg-white text-xs font-semibold text-gray-900 hover:bg-gray-100 transition-colors">
+                                Cerrar · Esc
+                            </button>
                         </div>
+                    </header>
+                    <div class="flex-1 overflow-auto p-6 flex items-center justify-center" @click.self="verifImageViewer = null">
+                        <img :src="verifImageViewer.url" class="max-h-[calc(100vh-120px)] max-w-[94vw] w-auto object-contain rounded-xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.65)] ring-1 ring-white/10" alt="Vista previa" />
                     </div>
-                    <div class="flex-1 bg-gray-100">
+                </div>
+            </Transition>
+
+            <!-- Visor Inmersivo Pantalla Completa: Documentos y Contratos PDF / Word -->
+            <Transition name="clients-modal">
+                <div v-if="contractViewer" class="fixed inset-0 z-[100] flex flex-col bg-gray-950/95 backdrop-blur-md">
+                    <header class="px-6 py-4 border-b border-white/10 bg-gray-950/70 backdrop-blur-md flex items-center justify-between gap-4 shrink-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-1 rounded-md text-xs leading-4 font-bold uppercase shrink-0" :class="contractViewer.ext === 'pdf' ? 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/30' : 'bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/30'">
+                                {{ contractViewer.ext || 'DOC' }}
+                            </span>
+                            <h3 class="text-base leading-6 font-semibold text-white truncate">{{ contractViewer.name }}</h3>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <a :href="contractViewer.viewUrl" target="_blank" class="inline-flex items-center h-8 px-4 rounded-lg border border-white/15 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 transition-colors">Abrir en pestaña</a>
+                            <a :href="contractViewer.downloadUrl" class="inline-flex items-center h-8 px-4 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5] transition-colors">Descargar</a>
+                            <button type="button" @click="contractViewer = null" class="inline-flex items-center h-8 px-4 rounded-lg bg-white text-xs font-semibold text-gray-900 hover:bg-gray-100 transition-colors">Cerrar · Esc</button>
+                        </div>
+                    </header>
+                    <div class="flex-1 bg-white">
                         <iframe :src="contractViewer.viewUrl" class="w-full h-full border-0"></iframe>
                     </div>
                 </div>
-            </div>
+            </Transition>
         </Teleport>
     </AuthenticatedLayout>
 </template>
+
+<style scoped>
+.clients-hero {
+    background-image:
+        radial-gradient(640px 220px at 0% 0%, rgba(70, 95, 255, 0.065), transparent 65%),
+        radial-gradient(480px 200px at 100% 0%, rgba(18, 183, 106, 0.05), transparent 65%);
+}
+
+@keyframes clientsRise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.clients-rise {
+    animation: clientsRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.clients-panel-enter {
+    animation: clientsRise 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.clients-drawer-enter-active,
+.clients-drawer-leave-active {
+    transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.clients-drawer-enter-from,
+.clients-drawer-leave-to {
+    opacity: 0;
+    transform: translateY(-4px);
+}
+
+.clients-modal-enter-active,
+.clients-modal-leave-active {
+    transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.clients-modal-enter-from,
+.clients-modal-leave-to {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .clients-rise,
+    .clients-panel-enter,
+    .clients-drawer-enter-active,
+    .clients-drawer-leave-active,
+    .clients-modal-enter-active,
+    .clients-modal-leave-active {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+</style>
