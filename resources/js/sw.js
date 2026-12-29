@@ -1,7 +1,34 @@
 import { precacheAndRoute } from 'workbox-precaching';
 
+// Normaliza rutas relativas al servir sw.js desde la raíz ("/sw.js")
+const manifest = (self.__WB_MANIFEST || []).map((entry) => {
+    if (typeof entry === 'string') {
+        return entry.startsWith('/') || entry.startsWith('http') ? entry : `/build/${entry}`;
+    }
+    const url = entry?.url || '';
+    return {
+        ...entry,
+        url: url.startsWith('/') || url.startsWith('http') ? url : `/build/${url}`,
+    };
+});
+
 // Precarga los recursos compilados por Vite
-precacheAndRoute(self.__WB_MANIFEST || []);
+precacheAndRoute(manifest);
+
+// Activa actualizaciones inmediatamente (clave para PWAs instaladas en iPhone/Android)
+self.addEventListener('install', () => {
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
+});
 
 // Manejo de Notificaciones Push PWA
 self.addEventListener('push', function (e) {

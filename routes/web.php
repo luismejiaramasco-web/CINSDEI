@@ -230,4 +230,16 @@ Route::middleware('auth')->group(function () {
     });
 });
 
+// Service Worker servido desde la raíz para controlar scope "/" (Chrome, Android e iOS PWA)
+Route::get('/sw.js', function () {
+    $path = public_path('build/sw.js');
+    abort_unless(is_file($path), 404);
+
+    return response()->file($path, [
+        'Content-Type' => 'application/javascript; charset=utf-8',
+        'Cache-Control' => 'no-cache, no-store, must-revalidate',
+        'Service-Worker-Allowed' => '/',
+    ]);
+})->name('pwa.sw');
+
 require __DIR__.'/auth.php';

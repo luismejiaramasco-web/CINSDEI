@@ -162,4 +162,10 @@ class PaymentDueRemindersTest extends TestCase
 
         Notification::assertSentTo($user, PaymentDueReminder::class);
     }
+
+    public function test_root_service_worker_route_is_registered(): void
+    {
+        $this->assertTrue(\Illuminate\Support\Facades\Route::has('pwa.sw'));
+        $this->assertSame('/sw.js', parse_url(route('pwa.sw'), PHP_URL_PATH));
+    }
 }

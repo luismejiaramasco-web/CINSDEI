@@ -61,6 +61,7 @@ onMounted(() => {
     removeNavigateListener = router.on('navigate', () => {
         isMobileSidebarOpen.value = false;
     });
+    checkDevicePushStatus();
 });
 
 onBeforeUnmount(() => {
@@ -209,47 +210,175 @@ function urlBase64ToUint8Array(base64String) {
 const pushBusy = ref(false);
 const pushFeedback = ref('');
 const pushSubscribedLocal = ref(false);
+const showPushUpdateModal = ref(false);
+const isIOSDevice = ref(false);
+const isStandalonePwa = ref(false);
+const PUSH_PROMPT_SESSION_KEY = 'cinsdei_push_prompt_dismissed';
 
 const pushEnabledCount = computed(() => Number(page.props.auth?.push_subscriptions_count || 0));
 const paymentAlertsAllowed = computed(() => Boolean(page.props.auth?.user?.notify_payment_reminders));
 const isPushActive = computed(() => pushSubscribedLocal.value || pushEnabledCount.value > 0);
+const needsIosHomeScreen = computed(() => isIOSDevice.value && !isStandalonePwa.value);
+
+const ensureServiceWorkerReady = async () => {
+    const existingRegs = await navigator.serviceWorker.getRegistrations();
+    for (const reg of existingRegs) {
+        const scriptUrl = reg.active?.scriptURL || reg.installing?.scriptURL || reg.waiting?.scriptURL || '';
+        if (scriptUrl.includes('/build/sw.js')) {
+            await reg.unregister();
+        }
+    }
+
+    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    registration.update().catch(() => {});
+
+    if (registration.active) {
+        return registration;
+    }
+
+    const worker = registration.installing || registration.waiting;
+    if (worker) {
+        await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('Tiempo de espera agotado al activar el Service Worker.')), 10000);
+            const onStateChange = () => {
+                if (worker.state === 'activated' || registration.active) {
+                    clearTimeout(timer);
+                    worker.removeEventListener('statechange', onStateChange);
+                    resolve();
+                } else if (worker.state === 'redundant') {
+                    clearTimeout(timer);
+                    worker.removeEventListener('statechange', onStateChange);
+                    reject(new Error('El Service Worker no se pudo instalar. Recarga la página e intenta de nuevo.'));
+                }
+            };
+            worker.addEventListener('statechange', onStateChange);
+            if (worker.state === 'installed') {
+                worker.postMessage({ type: 'SKIP_WAITING' });
+            }
+        });
+    }
+
+    if (registration.active) {
+        return registration;
+    }
+
+    return await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('El Service Worker tardó demasiado en responder. Recarga con Ctrl+Shift+R.')), 10000)),
+    ]);
+};
+
+const checkDevicePushStatus = async () => {
+    isIOSDevice.value =
+        (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    isStandalonePwa.value =
+        window.navigator.standalone === true ||
+        window.matchMedia('(display-mode: standalone)').matches;
+
+    let hasLocalSubscription = false;
+
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+        try {
+            const reg = await navigator.serviceWorker.getRegistration('/');
+            const sub = reg ? await reg.pushManager.getSubscription() : null;
+            if (sub) {
+                hasLocalSubscription = true;
+                pushSubscribedLocal.value = true;
+                if (pushEnabledCount.value === 0) {
+                    axios.post(route('push.subscribe'), sub.toJSON()).catch(() => {});
+                }
+            }
+        } catch {
+            // Ignorar si el navegador restringe consulta inicial
+        }
+    }
+
+    if (paymentAlertsAllowed.value && !hasLocalSubscription) {
+        let dismissed = false;
+        try {
+            dismissed = sessionStorage.getItem(PUSH_PROMPT_SESSION_KEY) === '1';
+        } catch {
+            dismissed = false;
+        }
+        if (!dismissed) {
+            showPushUpdateModal.value = true;
+        }
+    }
+};
+
+const dismissPushUpdateModal = () => {
+    showPushUpdateModal.value = false;
+    try {
+        sessionStorage.setItem(PUSH_PROMPT_SESSION_KEY, '1');
+    } catch {
+        // Ignorar
+    }
+};
 
 const subscribeToPush = async () => {
     pushFeedback.value = '';
+
+    if (needsIosHomeScreen.value) {
+        pushFeedback.value = 'En iPhone debes abrir CINSDEI desde el icono de tu Pantalla de inicio (Compartir -> Añadir a pantalla de inicio).';
+        return;
+    }
+
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        pushFeedback.value = 'Este navegador no soporta notificaciones Push PWA (en iPhone usa iOS 16.4+ desde el icono en pantalla de inicio).';
+        return;
+    }
+
+    const vapidPublicKey = page.props.vapid_public_key || import.meta.env.VITE_VAPID_PUBLIC_KEY;
+    if (!vapidPublicKey) {
+        pushFeedback.value = 'Falta configurar VAPID_PUBLIC_KEY en el servidor.';
+        return;
+    }
+
     pushBusy.value = true;
     try {
-        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-            pushFeedback.value = 'Este navegador no soporta notificaciones Push PWA (en iPhone instala la app en pantalla de inicio).';
-            return;
-        }
+        // En iOS Safari PWA, requestPermission debe ser el primer await directo del toque del usuario
+        const permission = Notification.permission === 'granted'
+            ? 'granted'
+            : await Notification.requestPermission();
 
-        const vapidPublicKey = page.props.vapid_public_key || import.meta.env.VITE_VAPID_PUBLIC_KEY;
-        if (!vapidPublicKey) {
-            pushFeedback.value = 'Falta configurar VAPID_PUBLIC_KEY en el servidor.';
-            return;
-        }
-
-        const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
-            pushFeedback.value = 'Permiso bloqueado. Habilita notificaciones para este sitio en tu navegador.';
+            pushFeedback.value = 'Permiso bloqueado. Habilita notificaciones para CINSDEI en los ajustes del navegador o de iPhone.';
             return;
         }
 
-        const registration = await navigator.serviceWorker.ready;
+        const registration = await ensureServiceWorkerReady();
+        const appServerKey = urlBase64ToUint8Array(vapidPublicKey);
+
         let subscription = await registration.pushManager.getSubscription();
         if (!subscription) {
-            subscription = await registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-            });
+            try {
+                subscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: appServerKey,
+                });
+            } catch (subErr) {
+                // Si existía una clave VAPID anterior, limpiar suscripción vieja y reintentar una vez
+                const stale = await registration.pushManager.getSubscription();
+                if (stale) {
+                    await stale.unsubscribe();
+                    subscription = await registration.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: appServerKey,
+                    });
+                } else {
+                    throw subErr;
+                }
+            }
         }
 
         await axios.post(route('push.subscribe'), subscription.toJSON());
         pushSubscribedLocal.value = true;
-        pushFeedback.value = 'Dispositivo PWA vinculado correctamente.';
+        pushFeedback.value = 'Dispositivo PWA actualizado y vinculado correctamente.';
+        showPushUpdateModal.value = false;
     } catch (e) {
         console.error('Error suscribiendo a push:', e);
-        pushFeedback.value = e?.response?.data?.message || 'No se pudo activar las notificaciones en este dispositivo.';
+        pushFeedback.value = e?.response?.data?.message || e?.message || 'No se pudo activar las notificaciones en este dispositivo.';
     } finally {
         pushBusy.value = false;
     }
@@ -273,6 +402,64 @@ const sendTestPush = async () => {
     <div class="flex h-[100dvh] w-full overflow-hidden bg-gray-50 font-sans text-gray-800 antialiased">
         <!-- PWA Banner -->
         <PWAInstallBanner />
+
+        <!-- Aviso de actualización y activación de notificaciones Push (solo usuarios con alertas habilitadas) -->
+        <div
+            v-if="showPushUpdateModal"
+            class="fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-gray-900/45 backdrop-blur-[2px] p-4"
+        >
+            <div class="w-full max-w-md rounded-2xl border border-gray-200 bg-white shadow-theme-lg overflow-hidden">
+                <div class="border-t-4 border-t-[#465FFF] p-6 space-y-4">
+                    <div class="flex items-start gap-4">
+                        <div class="size-10 rounded-xl bg-[#ECF3FF] text-[#465FFF] flex items-center justify-center shrink-0">
+                            <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                            </svg>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <span class="inline-flex items-center rounded-full bg-[#ECF3FF] px-2 py-0.5 text-[11px] font-semibold text-[#465FFF]">
+                                Actualización disponible
+                            </span>
+                            <h3 class="mt-1 text-base font-semibold text-gray-900">
+                                Activar alertas de fechas límite de pago
+                            </h3>
+                            <p v-if="!needsIosHomeScreen" class="mt-1 text-xs leading-5 text-gray-600">
+                                Actualizamos CINSDEI para enviarte recordatorios automáticos de pagos desde 7 días antes. Toca el botón para finalizar la actualización y habilitar las notificaciones en este dispositivo.
+                            </p>
+                            <p v-else class="mt-1 text-xs leading-5 text-gray-600">
+                                Tienes alertas de pago activadas. En iPhone, Apple solo permite notificaciones desde la app instalada: abre CINSDEI desde el icono de tu <span class="font-semibold text-gray-900">Pantalla de inicio</span> (o usa Compartir → Añadir a pantalla de inicio) y toca actualizar.
+                            </p>
+                        </div>
+                    </div>
+
+                    <p
+                        v-if="pushFeedback"
+                        class="rounded-lg bg-[#ECF3FF] border border-[#465FFF]/20 p-2 text-xs leading-4 font-medium text-[#465FFF]"
+                    >
+                        {{ pushFeedback }}
+                    </p>
+
+                    <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            @click="dismissPushUpdateModal"
+                            class="inline-flex h-10 items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                        >
+                            Más tarde
+                        </button>
+                        <button
+                            v-if="!needsIosHomeScreen"
+                            type="button"
+                            :disabled="pushBusy"
+                            @click="subscribeToPush"
+                            class="inline-flex h-10 items-center justify-center rounded-lg bg-[#465FFF] px-4 text-xs font-semibold text-white hover:bg-[#3641F5] active:scale-[0.98] disabled:opacity-50 transition-all"
+                        >
+                            {{ pushBusy ? 'Actualizando...' : 'Actualizar y activar notificaciones' }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <!-- Toasts -->
         <div v-if="$page.props.flash?.success" class="fixed top-20 sm:top-5 right-0 sm:right-5 z-[150] w-full sm:max-w-sm p-4 sm:p-0 pt-safe">
@@ -638,9 +825,9 @@ const sendTestPush = async () => {
                                             <span class="text-gray-500">Este dispositivo:</span>
                                             <span
                                                 class="font-semibold"
-                                                :class="isPushActive ? 'text-emerald-700' : 'text-amber-700'"
+                                                :class="pushSubscribedLocal ? 'text-emerald-700' : 'text-amber-700'"
                                             >
-                                                {{ isPushActive ? 'Vinculado' : 'Sin vincular' }}
+                                                {{ pushSubscribedLocal ? 'Vinculado' : 'Sin vincular' }}
                                             </span>
                                         </div>
                                     </div>
@@ -660,7 +847,7 @@ const sendTestPush = async () => {
                                             @click.stop="subscribeToPush"
                                             class="inline-flex h-8 w-full items-center justify-center rounded-lg bg-[#465FFF] px-4 text-xs font-semibold text-white hover:bg-[#3641F5] active:scale-[0.98] disabled:opacity-50 transition-all"
                                         >
-                                            {{ pushBusy ? 'Procesando...' : (isPushActive ? 'Re-vincular este dispositivo' : 'Activar en este dispositivo') }}
+                                            {{ pushBusy ? 'Procesando...' : (pushSubscribedLocal ? 'Re-vincular este dispositivo' : 'Activar en este dispositivo') }}
                                         </button>
                                         <button
                                             v-if="isPushActive"
