@@ -1,5 +1,6 @@
 <script setup>
 import GuestLayout from '@/Layouts/GuestLayout.vue';
+import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import TextInput from '@/Components/TextInput.vue';
@@ -24,51 +25,70 @@ const submit = () => {
     <GuestLayout>
         <Head title="Recuperar Contraseña" />
 
-        <div class="w-full max-w-md mx-auto">
-            <div class="mb-6 sm:mb-8">
-                <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Recuperar Contraseña</h1>
-                <p class="text-sm text-gray-500 mt-2">
-                    Ingresa tu correo electrónico registrado y te enviaremos un enlace para restablecer tu contraseña.
-                </p>
+        <div class="flex min-h-screen w-full items-center justify-center px-6 py-12">
+            <div class="auth-card w-full max-w-md overflow-hidden rounded-2xl border border-gray-200/80 bg-white/95 shadow-theme-sm">
+                <div class="h-[2px] w-full bg-gradient-to-r from-[#465FFF]/75 via-[#465FFF]/25 to-emerald-500/45"></div>
+                <div class="p-8">
+                    <div class="mb-6 flex items-center gap-4">
+                        <div class="flex size-10 items-center justify-center rounded-xl border border-gray-200/80 bg-white p-2 shadow-theme-xs">
+                            <ApplicationLogo class="h-full w-auto" />
+                        </div>
+                        <span class="text-base leading-6 font-semibold tracking-tight text-gray-900">CINSDEI</span>
+                    </div>
+
+                    <div class="mb-6">
+                        <h1 class="text-2xl leading-8 font-semibold tracking-tight text-gray-900">Recuperar Contraseña</h1>
+                        <p class="mt-2 text-sm leading-5 text-gray-500">
+                            Ingresa tu correo electrónico registrado y te enviaremos un enlace para restablecer tu contraseña.
+                        </p>
+                    </div>
+
+                    <div v-if="status" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 text-sm leading-5 font-medium text-emerald-800">
+                        {{ status }}
+                    </div>
+
+                    <form @submit.prevent="submit" class="space-y-6">
+                        <div>
+                            <InputLabel for="email" value="Correo Electrónico" class="mb-2" />
+                            <TextInput
+                                id="email"
+                                type="email"
+                                class="w-full"
+                                v-model="form.email"
+                                required
+                                autofocus
+                                autocomplete="username"
+                                placeholder="tu@correo.com"
+                            />
+                            <InputError class="mt-2" :message="form.errors.email" />
+                        </div>
+
+                        <button
+                            type="submit"
+                            :disabled="form.processing"
+                            class="inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#465FFF] px-4 text-sm leading-5 font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] active:scale-[0.98] disabled:opacity-50 transition-all"
+                        >
+                            <span v-if="form.processing">Enviando enlace...</span>
+                            <span v-else>Enviar Enlace de Recuperación</span>
+                        </button>
+
+                        <div class="border-t border-gray-100 pt-4 text-center">
+                            <Link :href="route('login')" class="text-xs leading-4 font-semibold text-[#465FFF] hover:text-[#3641F5]">
+                                Volver a Iniciar Sesión
+                            </Link>
+                        </div>
+                    </form>
+                </div>
             </div>
-
-            <div v-if="status" class="mb-4 rounded-lg bg-[#E8F8F0] p-3 text-sm font-medium text-[#12B76A] border border-[#12B76A]/20">
-                {{ status }}
-            </div>
-
-            <form @submit.prevent="submit" class="space-y-5">
-                <div>
-                    <InputLabel for="email" value="Correo Electrónico" class="mb-1.5" />
-                    <TextInput
-                        id="email"
-                        type="email"
-                        class="w-full"
-                        v-model="form.email"
-                        required
-                        autofocus
-                        autocomplete="username"
-                        placeholder="tu@correo.com"
-                    />
-                    <InputError class="mt-1" :message="form.errors.email" />
-                </div>
-
-                <div>
-                    <button
-                        type="submit"
-                        :disabled="form.processing"
-                        class="w-full inline-flex items-center justify-center rounded-lg bg-[#465FFF] py-3 px-5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50 transition-colors"
-                    >
-                        <span v-if="form.processing">Enviando enlace...</span>
-                        <span v-else>Enviar Enlace de Recuperación</span>
-                    </button>
-                </div>
-
-                <div class="text-center pt-2">
-                    <Link :href="route('login')" class="text-xs font-semibold text-[#465FFF] hover:text-[#3641F5]">
-                        Volver a Iniciar Sesión
-                    </Link>
-                </div>
-            </form>
         </div>
     </GuestLayout>
 </template>
+
+<style scoped>
+@keyframes authRise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.auth-card { animation: authRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) { .auth-card { animation: none !important; } }
+</style>

@@ -94,15 +94,15 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
 
 <template>
     <div class="relative w-full" ref="selectRef">
-        <label v-if="label" class="block text-sm font-medium text-gray-700 mb-1.5">
+        <label v-if="label" class="block text-sm font-medium text-gray-700 mb-2">
             {{ label }} <span v-if="required" class="text-[#F04438]">*</span>
         </label>
         
         <div 
             @click="toggleDropdown"
-            class="h-11 relative w-full bg-white border border-gray-300 rounded-lg px-4 py-2.5 text-sm text-gray-800 cursor-pointer shadow-theme-xs transition-colors hover:border-[#465FFF] focus-within:ring-3 focus-within:ring-[#465FFF]/10 focus-within:border-[#465FFF]"
+            class="h-10 relative w-full bg-white border border-gray-300 rounded-lg px-4 py-2 text-sm text-gray-800 cursor-pointer shadow-theme-xs transition-colors hover:border-[#465FFF] focus-within:ring-2 focus-within:ring-[#465FFF]/10 focus-within:border-[#465FFF]"
             :class="[
-                { 'ring-3 ring-[#465FFF]/10 border-[#465FFF]': isOpen },
+                { 'ring-2 ring-[#465FFF]/10 border-[#465FFF]': isOpen },
                 { 'border-[#F04438] bg-red-50/20': error },
                 { 'opacity-50 cursor-not-allowed bg-gray-50': disabled }
             ]"
@@ -110,7 +110,7 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
             <div class="flex items-center justify-between gap-2 h-full overflow-hidden">
                 <span v-if="!isOpen" 
                     class="truncate"
-                    :class="selectedLabel ? 'text-gray-800 font-medium' : 'text-gray-400'"
+                    :class="selectedLabel ? 'text-gray-800 font-medium' : 'text-gray-500'"
                 >
                     {{ selectedLabel || placeholder }}
                 </span>
@@ -125,8 +125,8 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
                     autofocus
                 />
 
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button v-if="modelValue && !disabled" @click="clearSelection" type="button" class="text-gray-400 hover:text-[#F04438] transition-colors p-0.5">
+                <div class="flex items-center gap-2 shrink-0">
+                    <button v-if="modelValue && !disabled" @click="clearSelection" type="button" class="text-gray-500 hover:text-[#F04438] transition-colors p-1">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
                     </button>
                     <button v-if="searchColumns.length > 0 && !disabled" @click.stop="isModalOpen = true" type="button" class="text-[#465FFF] hover:text-[#3641F5] p-1 rounded-md bg-[#ECF3FF] shadow-theme-xs" title="Explorar catálogo completo">
@@ -151,13 +151,13 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
 
         <!-- Dropdown Panel -->
         <div v-show="isOpen" 
-            class="absolute z-[100] w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-theme-lg overflow-hidden"
+            class="absolute z-[100] w-full mt-2 bg-white border border-gray-200 rounded-xl shadow-theme-lg overflow-hidden"
         >
             <div class="max-h-[260px] overflow-y-auto">
                 <ul class="divide-y divide-gray-100">
                     <li v-for="option in filteredOptions" :key="option[valueProp]"
                         @click="selectOption(option)"
-                        class="px-4 py-2.5 hover:bg-[#ECF3FF] cursor-pointer transition-colors group/item"
+                        class="px-4 py-2 hover:bg-[#ECF3FF] cursor-pointer transition-colors group/item"
                     >
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-medium text-gray-700 group-hover/item:text-[#465FFF]">{{ option[labelProp] }}</span>
@@ -169,7 +169,7 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside));
                         </div>
                     </li>
                     <li v-if="filteredOptions.length === 0" class="px-4 py-6 text-center">
-                        <span class="text-xs text-gray-400">Sin coincidencias para "{{ searchQuery }}"</span>
+                        <span class="text-xs text-gray-500">Sin coincidencias para "{{ searchQuery }}"</span>
                     </li>
                 </ul>
             </div>

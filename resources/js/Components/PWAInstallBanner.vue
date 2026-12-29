@@ -82,7 +82,7 @@ const dismissBanner = () => {
         <div class="bg-white rounded-2xl shadow-theme-lg border border-gray-200 overflow-hidden relative border-t-4 border-t-[#465FFF]">
             
             <!-- CONTENIDO -->
-            <div class="p-5 flex items-center gap-4">
+            <div class="p-6 flex items-center gap-4">
                 <!-- LOGO/ICONO -->
                 <div class="h-12 w-12 bg-white rounded-xl flex items-center justify-center border border-gray-200 shrink-0 p-1">
                     <img src="/logo.png" alt="CINSDEI" class="h-full w-full object-contain" />
@@ -95,26 +95,26 @@ const dismissBanner = () => {
                     </p>
                 </div>
 
-                <button @click="dismissBanner" class="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-400">
+                <button @click="dismissBanner" class="p-2 hover:bg-gray-100 rounded-lg transition-colors text-gray-500">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
             </div>
 
             <!-- ACCIONES -->
-            <div class="px-5 pb-5 pt-1">
+            <div class="px-6 pb-6 pt-1">
                 <template v-if="!isIOS">
-                    <AppButton @click="handleInstall" variant="primary" class="w-full py-2.5 text-xs font-semibold shadow-theme-xs">
+                    <AppButton @click="handleInstall" variant="primary" class="w-full py-2 text-xs font-semibold shadow-theme-xs">
                         Instalar Aplicación
                     </AppButton>
                 </template>
                 
                 <template v-else>
-                    <div class="bg-gray-50 rounded-xl p-3 border border-gray-200">
+                    <div class="bg-gray-50 rounded-xl p-4 border border-gray-200">
                         <div class="flex items-center gap-2 text-xs font-semibold text-[#465FFF]">
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                             Para instalar en iPhone/iPad:
                         </div>
-                        <p class="text-xs text-gray-600 mt-1.5 flex items-center gap-1.5 leading-snug">
+                        <p class="text-xs text-gray-600 mt-2 flex items-center gap-2 leading-snug">
                             Toca <svg class="h-4 w-4 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 19v-7m0 0l-3 3m3-3l3 3M7 10h10M5 8h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V10a2 2 0 012-2z" /></svg> (Compartir) y luego <span class="font-semibold text-gray-900">"Añadir a pantalla de inicio"</span>.
                         </p>
                     </div>

@@ -115,32 +115,32 @@ const maxWidthClass = {
                     leave-from-class="opacity-100 translate-y-0 sm:scale-100"
                     leave-to-class="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                 >
-                    <div v-show="show" class="mb-6 bg-white rounded-2xl overflow-hidden shadow-theme-lg transform transition-all sm:w-full sm:mx-auto border border-gray-200"
+                    <div v-show="show" class="mb-6 bg-white/95 backdrop-blur-xl rounded-2xl overflow-hidden shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] transform transition-all sm:w-full sm:mx-auto border border-gray-200/80"
                         :class="maxWidthClass">
                         
                         <!-- MODO NORMAL CON DECORACIÓN -->
                         <template v-if="!raw">
-                            <div class="h-2 w-full absolute top-0 left-0 z-10" :class="headerColor[type] || headerColor.info"></div>
+                            <div class="h-[2px] w-full absolute top-0 left-0 z-10" :class="headerColor[type] || headerColor.info"></div>
 
-                            <div class="p-6 sm:p-10 text-center relative z-20">
-                                <div v-if="title" class="mx-auto flex items-center justify-center h-20 w-20 rounded-full border-4 mb-6 shadow-md transition-colors"
+                            <div class="p-6 sm:p-8 text-center relative z-20">
+                                <div v-if="title" class="mx-auto flex items-center justify-center size-16 rounded-2xl border mb-6 shadow-theme-xs transition-colors"
                                     :class="iconColor[type] || iconColor.info">
                                     <slot name="icon">
-                                        <svg class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        <svg class="size-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                         </svg>
                                     </slot>
                                 </div>
 
-                                <h3 v-if="title" class="text-2xl font-black text-slate-900 mb-3 tracking-tighter uppercase transition-colors">
+                                <h3 v-if="title" class="text-lg leading-7 font-semibold text-gray-900 mb-2 tracking-tight transition-colors">
                                     {{ title }}
                                 </h3>
 
-                                <div class="text-xs sm:text-sm text-gray-500 mb-8 font-black uppercase tracking-wide leading-relaxed transition-colors">
+                                <div class="text-sm leading-5 text-gray-600 mb-6 transition-colors">
                                     <slot />
                                 </div>
 
-                                <div class="flex flex-col gap-3">
+                                <div class="flex flex-col gap-2">
                                     <slot name="footer" />
                                 </div>
                             </div>

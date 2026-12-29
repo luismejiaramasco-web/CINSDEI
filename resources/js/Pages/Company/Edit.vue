@@ -43,13 +43,17 @@ const onLogoChange = (e) => {
     <Head title="Configuración de Empresa" />
 
     <AuthenticatedLayout>
-        <div class="space-y-6">
-            <div>
-                <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Configuración de Empresa</h1>
-                <p class="text-sm text-gray-500 mt-1">Datos institucionales y logo de la empresa</p>
-            </div>
+        <div class="space-y-6 max-w-4xl mx-auto">
+            <section class="page-hero page-rise rounded-2xl border border-gray-200/80 bg-white/95 shadow-theme-sm overflow-hidden">
+                <div class="h-[2px] w-full bg-gradient-to-r from-[#465FFF]/75 via-[#465FFF]/25 to-emerald-500/45"></div>
+                <div class="p-6">
+                    <p class="text-xs leading-4 font-semibold uppercase tracking-wider text-gray-500">Identidad Institucional</p>
+                    <h1 class="mt-1 text-2xl leading-8 font-semibold text-gray-900 tracking-tight">Configuración de Empresa</h1>
+                    <p class="text-sm leading-5 text-gray-500 mt-1">Datos institucionales, dirección fiscal y logotipo oficial.</p>
+                </div>
+            </section>
 
-            <div class="rounded-2xl border border-gray-200 bg-white p-6 sm:p-8 shadow-theme-xs">
+            <div class="rounded-2xl border border-gray-200/80 bg-white/95 p-6 sm:p-8 shadow-theme-sm">
                 <form @submit.prevent="submit" class="space-y-6">
                         
                         <!-- LOGO SECTION -->
@@ -76,37 +80,37 @@ const onLogoChange = (e) => {
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div class="md:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Nombre / Razón Social *</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Nombre / Razón Social *</label>
                                 <TextInput id="nombre" type="text" class="w-full" v-model="form.nombre" required placeholder="Nombre de la empresa" />
                                 <InputError class="mt-1" :message="form.errors.nombre" />
                             </div>
 
                             <div class="md:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-1.5">RFC</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">RFC</label>
                                 <TextInput id="rfc" type="text" class="w-full uppercase" v-model="form.rfc" placeholder="XAXX010101000" />
                                 <InputError class="mt-1" :message="form.errors.rfc" />
                             </div>
 
                             <div class="md:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Dirección Completa</label>
-                                <textarea id="direccion" class="w-full rounded-lg border border-gray-300 bg-transparent p-3 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" v-model="form.direccion" rows="2" placeholder="Calle, número, colonia, municipio, estado"></textarea>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Dirección Completa</label>
+                                <textarea id="direccion" class="w-full rounded-lg border border-gray-300 bg-transparent p-4 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10" v-model="form.direccion" rows="2" placeholder="Calle, número, colonia, municipio, estado"></textarea>
                                 <InputError class="mt-1" :message="form.errors.direccion" />
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Código Postal</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Código Postal</label>
                                 <TextInput id="codigo_postal" type="text" maxlength="5" class="w-full" v-model="form.codigo_postal" placeholder="Ej. 43800" />
                                 <InputError class="mt-1" :message="form.errors.codigo_postal" />
                             </div>
 
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Teléfono de Contacto</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Teléfono de Contacto</label>
                                 <TextInput id="telefono" type="text" class="w-full" v-model="form.telefono" placeholder="Ej. 55 1234 5678" />
                                 <InputError class="mt-1" :message="form.errors.telefono" />
                             </div>
 
                             <div class="md:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-1.5">Correo Electrónico de Empresa</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Correo Electrónico de Empresa</label>
                                 <TextInput id="email" type="email" class="w-full" v-model="form.email" placeholder="contacto@empresa.com" />
                                 <InputError class="mt-1" :message="form.errors.email" />
                             </div>
@@ -117,7 +121,7 @@ const onLogoChange = (e) => {
                             <button
                                 type="submit"
                                 :disabled="form.processing"
-                                class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-6 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50 transition-colors"
+                                class="inline-flex items-center justify-center rounded-lg h-10 bg-[#465FFF] px-6 text-sm font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] active:scale-[0.98] disabled:opacity-50 transition-all transition-colors"
                             >
                                 <span v-if="form.processing">Guardando...</span>
                                 <span v-else>Guardar Cambios</span>
@@ -128,3 +132,51 @@ const onLogoChange = (e) => {
         </div>
     </AuthenticatedLayout>
 </template>
+
+<style scoped>
+.page-hero {
+    background-image:
+        radial-gradient(640px 220px at 0% 0%, rgba(70, 95, 255, 0.065), transparent 65%),
+        radial-gradient(480px 200px at 100% 0%, rgba(18, 183, 106, 0.05), transparent 65%);
+}
+
+@keyframes pageRise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.page-rise {
+    animation: pageRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-modal-enter-active,
+.page-modal-leave-active,
+.zenfi-modal-enter-active,
+.zenfi-modal-leave-active {
+    transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-modal-enter-from,
+.page-modal-leave-to,
+.zenfi-modal-enter-from,
+.zenfi-modal-leave-to {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-rise,
+    .page-modal-enter-active,
+    .page-modal-leave-active,
+    .zenfi-modal-enter-active,
+    .zenfi-modal-leave-active {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+</style>

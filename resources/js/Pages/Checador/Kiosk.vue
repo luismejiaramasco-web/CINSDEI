@@ -481,26 +481,27 @@ onBeforeUnmount(() => {
     <Head title="Reloj Checador - CINSDEI" />
 
     <!-- Diseño vertical centrado para Samsung Galaxy Tab SM-X133 (sin encabezado, modo claro alto contraste) -->
-    <div class="relative h-[100dvh] w-full bg-gradient-to-b from-[#EEF2FF] via-slate-50 to-slate-100 text-gray-900 flex flex-col overflow-hidden pt-safe pb-safe select-none">
+    <div class="kiosk-stage relative h-[100dvh] w-full bg-gradient-to-b from-[#EEF2FF] via-slate-50 to-slate-100 text-gray-900 flex flex-col overflow-hidden pt-safe pb-safe select-none">
+        <div class="h-[2px] w-full bg-gradient-to-r from-[#465FFF]/75 via-[#465FFF]/25 to-emerald-500/50 shrink-0"></div>
         <!-- Controles discretos en esquinas superiores (sin barra de encabezado) -->
         <button
             type="button"
             @click="toggleSound"
-            class="absolute top-3 left-3 z-20 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold shadow-sm transition-colors"
-            :class="soundEnabled ? 'border-blue-200 bg-white/90 text-[#465FFF]' : 'border-gray-300 bg-white/80 text-gray-500'"
+            class="absolute top-4 left-4 z-20 h-8 px-4 rounded-xl border backdrop-blur-md text-xs leading-4 font-semibold shadow-theme-xs active:scale-[0.98] transition-all"
+            :class="soundEnabled ? 'border-[#465FFF]/25 bg-white/85 text-[#465FFF]' : 'border-gray-300/80 bg-white/80 text-gray-600'"
         >
             {{ soundEnabled ? 'Voz: ON' : 'Silencio' }}
         </button>
         <button
             type="button"
             @click="toggleFacingMode"
-            class="absolute top-3 right-3 z-20 px-2.5 py-1.5 rounded-xl border border-gray-300 bg-white/90 text-[11px] font-bold text-gray-700 shadow-sm hover:bg-white"
+            class="absolute top-4 right-4 z-20 h-8 px-4 rounded-xl border border-gray-300/80 bg-white/85 backdrop-blur-md text-xs leading-4 font-semibold text-gray-700 shadow-theme-xs hover:bg-white active:scale-[0.98] transition-all"
         >
             Cambiar cámara
         </button>
 
         <!-- Contenedor vertical centrado (sin scroll en SM-X133 vertical) -->
-        <main class="flex-1 flex flex-col items-center justify-between gap-2.5 px-4 py-3 max-w-lg w-full mx-auto min-h-0">
+        <main class="flex-1 flex flex-col items-center justify-between gap-2 px-4 py-4 max-w-lg w-full mx-auto min-h-0">
             <!-- 1. CÁMARA CENTRADA ARRIBA DEL RELOJ -->
             <section class="w-full flex flex-col items-center shrink-0 pt-1">
                 <div
@@ -518,8 +519,8 @@ onBeforeUnmount(() => {
                     <canvas ref="canvasEl" class="hidden"></canvas>
 
                     <span
-                        class="absolute bottom-1.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold whitespace-nowrap shadow-sm"
-                        :class="cameraReady ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'"
+                        class="absolute bottom-2 left-1/2 -translate-x-1/2 px-2 py-1 rounded-full text-xs leading-4 font-semibold whitespace-nowrap shadow-theme-xs"
+                        :class="cameraReady ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'"
                     >
                         {{ cameraReady ? 'Cámara lista' : 'Sin cámara' }}
                     </span>
@@ -535,11 +536,11 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- 2. RELOJ GRANDE, VISUAL Y CENTRADO -->
-                <div class="mt-2.5 text-center">
-                    <span class="inline-flex items-center px-3 py-0.5 rounded-full bg-[#465FFF] text-white text-[11px] font-extrabold uppercase tracking-wider shadow-sm">
+                <div class="mt-2 text-center">
+                    <span class="inline-flex items-center px-4 py-1 rounded-full bg-[#465FFF] text-white text-xs leading-4 font-extrabold uppercase tracking-wider shadow-sm">
                         {{ greetingText }} — Bienvenido
                     </span>
-                    <div class="mt-1.5 flex items-baseline justify-center gap-1 font-mono leading-none">
+                    <div class="mt-2 flex items-baseline justify-center gap-1 font-mono tabular-nums leading-none">
                         <span class="text-6xl sm:text-7xl font-black tracking-tight text-slate-900">
                             {{ formattedTimeHM }}
                         </span>
@@ -557,22 +558,22 @@ onBeforeUnmount(() => {
             <section class="flex-1 w-full rounded-3xl bg-white border-2 border-slate-200 shadow-lg p-4 flex flex-col justify-between min-h-0">
                 <div
                     v-if="cameraError"
-                    class="mb-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 text-center"
+                    class="mb-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 text-center"
                 >
                     {{ cameraError }}
                 </div>
 
                 <div
                     v-if="errorMsg"
-                    class="mb-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs sm:text-sm font-bold text-red-700 text-center"
+                    class="mb-2 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs sm:text-sm font-bold text-red-700 text-center"
                 >
                     {{ errorMsg }}
                 </div>
 
                 <!-- PASO 1: LOGO GRANDE + PIN + TECLADO NUMÉRICO DE ALTO CONTRASTE -->
-                <div v-if="step === 'pin'" class="flex-1 flex flex-col justify-between gap-3 min-h-0">
+                <div v-if="step === 'pin'" class="flex-1 flex flex-col justify-between gap-4 min-h-0">
                     <div class="text-center space-y-2 shrink-0">
-                        <div class="flex items-center justify-center py-0.5">
+                        <div class="flex items-center justify-center py-1">
                             <img
                                 :src="companyLogo"
                                 :alt="companyName"
@@ -583,7 +584,7 @@ onBeforeUnmount(() => {
                             Ingresa tu PIN de 4 dígitos
                         </h1>
                         <!-- 4 casillas de PIN con bordes bien marcados -->
-                        <div class="flex items-center justify-center gap-3">
+                        <div class="flex items-center justify-center gap-4">
                             <div
                                 v-for="i in 4"
                                 :key="i"
@@ -599,7 +600,7 @@ onBeforeUnmount(() => {
                     </div>
 
                     <!-- Teclado numérico de alto contraste sobre bandeja gris-azulada -->
-                    <div class="flex-1 rounded-2xl bg-slate-100 border border-slate-200 p-2.5 grid grid-cols-3 gap-2.5">
+                    <div class="flex-1 rounded-2xl bg-slate-100 border border-slate-200 p-2 grid grid-cols-3 gap-2">
                         <button
                             v-for="n in [1, 2, 3, 4, 5, 6, 7, 8, 9]"
                             :key="n"
@@ -638,8 +639,8 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- PASO 2: EMPLEADO IDENTIFICADO -> 4 BOTONES GRANDES DE ALTO CONTRASTE -->
-                <div v-else-if="step === 'select_tipo' && employee" class="flex-1 flex flex-col justify-between gap-3">
-                    <div class="flex items-start justify-between gap-2 border-b border-gray-100 pb-2.5">
+                <div v-else-if="step === 'select_tipo' && employee" class="flex-1 flex flex-col justify-between gap-4">
+                    <div class="flex items-start justify-between gap-2 border-b border-gray-100 pb-2">
                         <div class="min-w-0">
                             <span class="text-xs font-bold uppercase tracking-wider text-[#465FFF] block">
                                 {{ greetingText }}
@@ -654,22 +655,22 @@ onBeforeUnmount(() => {
                         <button
                             type="button"
                             @click="resetFlow"
-                            class="px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-xs font-bold text-gray-700 hover:bg-gray-50 shrink-0"
+                            class="px-4 py-2 rounded-xl border border-gray-300 bg-white text-xs font-bold text-gray-700 hover:bg-gray-50 shrink-0"
                         >
                             Cancelar
                         </button>
                     </div>
 
-                    <div v-if="todayPunches.length > 0" class="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2 flex flex-wrap items-center gap-1.5">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mr-1">
+                    <div v-if="todayPunches.length > 0" class="rounded-xl bg-gray-50 border border-gray-200 px-4 py-2 flex flex-wrap items-center gap-2">
+                        <span class="text-xs leading-4 font-bold uppercase tracking-wider text-gray-500 mr-1">
                             Hoy:
                         </span>
                         <span
                             v-for="(p, i) in todayPunches"
                             :key="i"
-                            class="px-2 py-0.5 rounded-md bg-white border border-gray-200 text-[11px] font-semibold text-gray-700"
+                            class="px-2 py-1 rounded-md bg-white border border-gray-200 text-xs leading-4 font-semibold text-gray-700"
                         >
-                            {{ p.tipo_label }} <strong class="font-mono text-gray-900">{{ p.hora }}</strong>
+                            {{ p.tipo_label }} <strong class="font-mono tabular-nums text-gray-900">{{ p.hora }}</strong>
                         </span>
                     </div>
 
@@ -677,19 +678,19 @@ onBeforeUnmount(() => {
                         Toca tu movimiento para registrar y tomar foto
                     </p>
 
-                    <div class="grid grid-cols-1 gap-3 flex-1">
+                    <div class="grid grid-cols-1 gap-4 flex-1">
                         <button
                             v-for="btn in punchButtons"
                             :key="btn.key"
                             type="button"
                             @click="submitPunch(btn.key)"
                             :disabled="loading || !cameraReady"
-                            class="relative min-h-[78px] rounded-2xl border-2 px-5 py-3 shadow-md transition-all disabled:opacity-50 flex items-center justify-between gap-3 text-left"
+                            class="relative min-h-[78px] rounded-2xl border-2 px-6 py-4 shadow-md transition-all disabled:opacity-50 flex items-center justify-between gap-4 text-left"
                             :class="[btn.baseClass, suggestedTipo === btn.key ? btn.ringClass : 'opacity-95']"
                         >
-                            <div class="flex items-center gap-3.5 min-w-0">
+                            <div class="flex items-center gap-4 min-w-0">
                                 <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/20">
-                                    <svg class="h-7 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                    <svg class="h-8 w-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                                         <path stroke-linecap="round" stroke-linejoin="round" :d="btn.iconPath" />
                                     </svg>
                                 </div>
@@ -705,7 +706,7 @@ onBeforeUnmount(() => {
 
                             <span
                                 v-if="suggestedTipo === btn.key"
-                                class="px-3 py-1 rounded-full bg-white text-gray-900 text-[11px] font-black uppercase tracking-wider shadow-sm shrink-0"
+                                class="px-4 py-1 rounded-full bg-white text-gray-900 text-xs leading-4 font-black uppercase tracking-wider shadow-sm shrink-0"
                             >
                                 Recomendado
                             </span>
@@ -714,9 +715,9 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- PASO 3: CONFIRMACIÓN VISUAL + FOTO + SONIDO Y VOZ -->
-                <div v-else-if="step === 'done' && lastConfirmation" class="flex-1 flex flex-col items-center justify-center text-center gap-3.5">
+                <div v-else-if="step === 'done' && lastConfirmation" class="flex-1 flex flex-col items-center justify-center text-center gap-4">
                     <div class="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 border-4 border-emerald-50">
-                        <svg class="h-9 w-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <svg class="h-10 w-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                         </svg>
                     </div>
@@ -725,7 +726,7 @@ onBeforeUnmount(() => {
                         <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 block">
                             Asistencia registrada
                         </span>
-                        <h2 class="text-2xl font-black text-gray-900 mt-0.5">
+                        <h2 class="text-2xl font-black text-gray-900 mt-1">
                             {{ lastConfirmation.empleado }}
                         </h2>
                         <p class="text-base font-extrabold text-[#465FFF] mt-1">
@@ -733,13 +734,13 @@ onBeforeUnmount(() => {
                         </p>
                         <span
                             v-if="lastConfirmation.es_retardo"
-                            class="inline-block mt-2 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold"
+                            class="inline-block mt-2 px-4 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold"
                         >
                             Retardo (+{{ lastConfirmation.minutos_retardo }} min)
                         </span>
                         <span
                             v-else-if="lastConfirmation.tipo === 'entrada'"
-                            class="inline-block mt-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold"
+                            class="inline-block mt-2 px-4 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold"
                         >
                             Entrada puntual
                         </span>
@@ -755,7 +756,7 @@ onBeforeUnmount(() => {
                     <button
                         type="button"
                         @click="resetFlow"
-                        class="w-full max-w-xs py-3.5 rounded-2xl bg-[#465FFF] text-white text-sm font-extrabold hover:bg-[#3641F5] shadow-theme-xs"
+                        class="w-full max-w-xs py-4 rounded-2xl bg-[#465FFF] text-white text-sm font-extrabold hover:bg-[#3641F5] shadow-theme-xs"
                     >
                         Listo (Siguiente empleado)
                     </button>
@@ -764,3 +765,17 @@ onBeforeUnmount(() => {
         </main>
     </div>
 </template>
+<style scoped>
+.kiosk-stage {
+    background-image:
+        radial-gradient(560px 260px at 50% 0%, rgba(70, 95, 255, 0.11), transparent 65%),
+        radial-gradient(420px 220px at 100% 100%, rgba(18, 183, 106, 0.07), transparent 65%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kiosk-stage * {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+</style>

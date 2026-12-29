@@ -47,11 +47,11 @@ onMounted(() => {
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                         </svg>
                     </div>
-                    <div class="ml-3 w-0 flex-1 pt-0.5">
+                    <div class="ml-4 w-0 flex-1 pt-1">
                         <p class="text-xs font-black text-gray-900 uppercase tracking-tight">
                             {{ type === 'success' ? '¡Éxito!' : 'Error detectado' }}
                         </p>
-                        <p class="mt-1 text-[10px] font-bold text-gray-500 lowercase leading-tight">
+                        <p class="mt-1 text-xs font-bold text-gray-500 lowercase leading-tight">
                             {{ message }}
                         </p>
                     </div>

@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 
 const props = defineProps({
     reports: { type: Array, default: () => [] },
@@ -28,6 +28,19 @@ const search = ref('');
 const quickFilter = ref('todos'); // todos | con_score | altos | mejorables | sin_score
 const onlyWithImages = ref(false);
 const sortBy = ref('clave_asc');
+
+const onGlobalKeydown = (e) => {
+    if (lightboxIndex.value !== null) {
+        if (e.key === 'Escape') { lightboxIndex.value = null; return; }
+        if (e.key === 'ArrowLeft') { prevLightbox(); return; }
+        if (e.key === 'ArrowRight') { nextLightbox(); return; }
+    }
+    if (e.key === 'Escape' && selectedId.value !== null) {
+        closeReport();
+    }
+};
+onMounted(() => window.addEventListener('keydown', onGlobalKeydown));
+onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown));
 
 const selectedId = ref(null);
 const selectedReport = computed(() => localReports.value.find((r) => r.id === selectedId.value) || null);
@@ -400,96 +413,105 @@ const formatDateTime = (iso) => {
 
     <AuthenticatedLayout>
         <div class="space-y-6">
-            <!-- Encabezado -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">
-                        Observaciones Financieras (ZENFIS)
-                    </h1>
-                    <p class="text-sm text-gray-500 mt-0.5">
-                        Concentrado de calificación crediticia, alertas, puntualidad, galería de capturas y diagnóstico con IA.
-                    </p>
-                </div>
-                <div class="flex items-center gap-2 text-xs text-gray-500">
-                    <span class="px-3 py-1.5 rounded-lg bg-white border border-gray-200 font-semibold text-gray-700">
-                        {{ stats.totalImages }} capturas cargadas
-                    </span>
-                </div>
-            </div>
-
-            <!-- Tarjetas KPI / Filtros rápidos -->
-            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-                <button
-                    type="button"
-                    @click="quickFilter = 'todos'"
-                    class="text-left rounded-2xl border p-4 transition-all bg-white shadow-theme-xs"
-                    :class="quickFilter === 'todos' ? 'border-[#465FFF] ring-2 ring-[#465FFF]/15' : 'border-gray-200 hover:border-gray-300'"
-                >
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">Todos</span>
-                    <div class="mt-1 text-2xl font-extrabold text-gray-900">{{ stats.total }}</div>
-                    <span class="text-[11px] text-gray-400">Afiliados en concentrado</span>
-                </button>
-
-                <button
-                    type="button"
-                    @click="quickFilter = 'con_score'"
-                    class="text-left rounded-2xl border p-4 transition-all bg-white shadow-theme-xs"
-                    :class="quickFilter === 'con_score' ? 'border-[#465FFF] ring-2 ring-[#465FFF]/15' : 'border-gray-200 hover:border-gray-300'"
-                >
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600 block">Con Puntaje</span>
-                    <div class="mt-1 flex items-baseline gap-2">
-                        <span class="text-2xl font-extrabold text-gray-900">{{ stats.withScore }}</span>
-                        <span v-if="stats.avg" class="text-xs font-bold text-[#465FFF]">Prom. {{ stats.avg }} pts</span>
+            <!-- Encabezado Ejecutivo + Banda KPI Continua -->
+            <section class="page-hero page-rise rounded-2xl border border-gray-200/80 bg-white/95 shadow-theme-sm overflow-hidden">
+                <div class="h-[2px] w-full bg-gradient-to-r from-[#465FFF]/75 via-[#465FFF]/25 to-emerald-500/45"></div>
+                <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <p class="text-xs leading-4 font-semibold uppercase tracking-wider text-gray-500">Evaluación Crediticia</p>
+                        <h1 class="mt-1 text-2xl leading-8 font-semibold text-gray-900 tracking-tight">
+                            Observaciones Financieras (ZENFIS)
+                        </h1>
+                        <p class="text-sm leading-5 text-gray-500 mt-1">
+                            Concentrado de calificación crediticia, alertas, puntualidad, galería de capturas y diagnóstico con IA.
+                        </p>
                     </div>
-                    <span class="text-[11px] text-gray-400">Escala Zenfi 456–760</span>
-                </button>
+                    <div class="flex items-center gap-2 text-xs leading-4 text-gray-500 shrink-0">
+                        <span class="px-4 py-2 rounded-lg bg-gray-50/80 border border-gray-200/80 font-semibold text-gray-700 tabular-nums">
+                            {{ stats.totalImages }} capturas cargadas
+                        </span>
+                    </div>
+                </div>
 
-                <button
-                    type="button"
-                    @click="quickFilter = 'altos'"
-                    class="text-left rounded-2xl border p-4 transition-all bg-white shadow-theme-xs"
-                    :class="quickFilter === 'altos' ? 'border-emerald-500 ring-2 ring-emerald-500/15' : 'border-gray-200 hover:border-gray-300'"
-                >
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">Score Alto (650+)</span>
-                    <div class="mt-1 text-2xl font-extrabold text-emerald-700">{{ stats.altos }}</div>
-                    <span class="text-[11px] text-gray-400">Perfil crediticio sano</span>
-                </button>
+                <!-- Banda de 5 KPIs / Filtros rápidos -->
+                <div class="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 divide-x divide-gray-100 border-t border-gray-100 bg-gray-50/40">
+                    <button
+                        type="button"
+                        @click="quickFilter = 'todos'"
+                        class="relative px-4 py-4 text-left transition-colors hover:bg-gray-50"
+                        :class="quickFilter === 'todos' ? 'bg-[#ECF3FF]/45' : ''"
+                    >
+                        <span v-if="quickFilter === 'todos'" class="absolute inset-x-0 top-0 h-0.5 bg-[#465FFF]"></span>
+                        <span class="text-xs leading-4 font-semibold uppercase tracking-wider text-gray-500 block">Todos</span>
+                        <div class="mt-1 text-2xl leading-8 font-bold text-gray-900 tabular-nums">{{ stats.total }}</div>
+                        <span class="text-xs leading-4 text-gray-500">Afiliados en concentrado</span>
+                    </button>
 
-                <button
-                    type="button"
-                    @click="quickFilter = 'mejorables'"
-                    class="text-left rounded-2xl border p-4 transition-all bg-white shadow-theme-xs"
-                    :class="quickFilter === 'mejorables' ? 'border-amber-500 ring-2 ring-amber-500/15' : 'border-gray-200 hover:border-gray-300'"
-                >
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 block">Score Mejorable (&lt;650)</span>
-                    <div class="mt-1 text-2xl font-extrabold text-amber-700">{{ stats.mejorables }}</div>
-                    <span class="text-[11px] text-gray-400">Requieren seguimiento</span>
-                </button>
+                    <button
+                        type="button"
+                        @click="quickFilter = 'con_score'"
+                        class="relative px-4 py-4 text-left transition-colors hover:bg-gray-50"
+                        :class="quickFilter === 'con_score' ? 'bg-[#ECF3FF]/45' : ''"
+                    >
+                        <span v-if="quickFilter === 'con_score'" class="absolute inset-x-0 top-0 h-0.5 bg-[#465FFF]"></span>
+                        <span class="text-xs leading-4 font-semibold uppercase tracking-wider text-[#465FFF] block">Con Puntaje</span>
+                        <div class="mt-1 flex items-baseline gap-2">
+                            <span class="text-2xl leading-8 font-bold text-gray-900 tabular-nums">{{ stats.withScore }}</span>
+                            <span v-if="stats.avg" class="text-xs leading-4 font-semibold text-[#465FFF] tabular-nums">Prom. {{ stats.avg }}</span>
+                        </div>
+                        <span class="text-xs leading-4 text-gray-500">Escala Zenfi 456–760</span>
+                    </button>
 
-                <button
-                    type="button"
-                    @click="quickFilter = 'sin_score'"
-                    class="col-span-2 lg:col-span-1 text-left rounded-2xl border p-4 transition-all bg-white shadow-theme-xs"
-                    :class="quickFilter === 'sin_score' ? 'border-gray-500 ring-2 ring-gray-400/20' : 'border-gray-200 hover:border-gray-300'"
-                >
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500 block">Sin Calificación</span>
-                    <div class="mt-1 text-2xl font-extrabold text-gray-700">{{ stats.sinScore }}</div>
-                    <span class="text-[11px] text-gray-400">Sin créditos o sin consulta</span>
-                </button>
-            </div>
+                    <button
+                        type="button"
+                        @click="quickFilter = 'altos'"
+                        class="relative px-4 py-4 text-left transition-colors hover:bg-gray-50"
+                        :class="quickFilter === 'altos' ? 'bg-emerald-50/60' : ''"
+                    >
+                        <span v-if="quickFilter === 'altos'" class="absolute inset-x-0 top-0 h-0.5 bg-emerald-500"></span>
+                        <span class="text-xs leading-4 font-semibold uppercase tracking-wider text-emerald-700 block">Score Alto (650+)</span>
+                        <div class="mt-1 text-2xl leading-8 font-bold text-emerald-700 tabular-nums">{{ stats.altos }}</div>
+                        <span class="text-xs leading-4 text-gray-500">Perfil crediticio sano</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="quickFilter = 'mejorables'"
+                        class="relative px-4 py-4 text-left transition-colors hover:bg-gray-50"
+                        :class="quickFilter === 'mejorables' ? 'bg-amber-50/60' : ''"
+                    >
+                        <span v-if="quickFilter === 'mejorables'" class="absolute inset-x-0 top-0 h-0.5 bg-amber-500"></span>
+                        <span class="text-xs leading-4 font-semibold uppercase tracking-wider text-amber-700 block">Mejorable (&lt;650)</span>
+                        <div class="mt-1 text-2xl leading-8 font-bold text-amber-700 tabular-nums">{{ stats.mejorables }}</div>
+                        <span class="text-xs leading-4 text-gray-500">Requieren seguimiento</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="quickFilter = 'sin_score'"
+                        class="relative col-span-2 lg:col-span-1 px-4 py-4 text-left transition-colors hover:bg-gray-50"
+                        :class="quickFilter === 'sin_score' ? 'bg-gray-100/80' : ''"
+                    >
+                        <span v-if="quickFilter === 'sin_score'" class="absolute inset-x-0 top-0 h-0.5 bg-gray-500"></span>
+                        <span class="text-xs leading-4 font-semibold uppercase tracking-wider text-gray-500 block">Sin Calificación</span>
+                        <div class="mt-1 text-2xl leading-8 font-bold text-gray-700 tabular-nums">{{ stats.sinScore }}</div>
+                        <span class="text-xs leading-4 text-gray-500">Sin créditos o consulta</span>
+                    </button>
+                </div>
+            </section>
 
             <!-- Barra de búsqueda y ordenamiento -->
-            <div class="rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+            <div class="rounded-2xl border border-gray-200/80 bg-white/95 p-4 shadow-theme-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
                     <input
                         v-model="search"
                         type="text"
                         placeholder="Buscar por clave, nombre o estatus..."
-                        class="h-10 w-full sm:max-w-xs rounded-lg border border-gray-300 bg-white px-3.5 text-sm text-gray-800 focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/15"
+                        class="h-10 w-full sm:max-w-xs rounded-lg border border-gray-300 bg-white px-4 text-sm text-gray-800 focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/15"
                     />
                     <select
                         v-model="sortBy"
-                        class="h-10 rounded-lg border border-gray-300 bg-white pl-3 pr-8 text-xs font-semibold text-gray-700 focus:border-[#465FFF] focus:outline-none"
+                        class="h-10 rounded-lg border border-gray-300 bg-white pl-4 pr-8 text-xs font-semibold text-gray-700 focus:border-[#465FFF] focus:outline-none"
                     >
                         <option value="clave_asc">Orden: Clave (0001+)</option>
                         <option value="puntos_desc">Puntos: Mayor a menor</option>
@@ -514,29 +536,29 @@ const formatDateTime = (iso) => {
             >
                 <p class="text-sm font-bold text-gray-700">Aún no hay registros de ZENFIS importados.</p>
                 <p class="text-xs text-gray-500">
-                    Copia el archivo ZENFIS*.zip a la raíz del proyecto y ejecuta <code class="font-mono bg-gray-100 px-1.5 py-0.5 rounded">php artisan cinsdei:import-zenfi</code>.
+                    Copia el archivo ZENFIS*.zip a la raíz del proyecto y ejecuta <code class="font-mono tabular-nums bg-gray-100 px-2 py-1 rounded">php artisan cinsdei:import-zenfi</code>.
                 </p>
             </div>
 
             <!-- Tabla Desktop del Concentrado -->
-            <div v-else class="hidden md:block rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden">
+            <div v-else class="hidden md:block rounded-2xl border border-gray-200/80 bg-white/95 shadow-theme-sm overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-200 text-xs">
-                        <thead class="bg-gray-50 text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                        <thead class="sticky top-0 z-10 bg-gray-50/90 backdrop-blur-md text-xs leading-4 font-bold uppercase tracking-wider text-gray-500">
                             <tr>
-                                <th class="px-4 py-3 text-left">Clave</th>
-                                <th class="px-4 py-3 text-left">Afiliado</th>
-                                <th class="px-3 py-3 text-center">Fecha</th>
-                                <th class="px-4 py-3 text-left">Puntos Zenfi</th>
-                                <th class="px-3 py-3 text-center">Cuentas</th>
-                                <th class="px-3 py-3 text-center">Buró</th>
-                                <th class="px-3 py-3 text-center">Alertas</th>
-                                <th class="px-3 py-3 text-center">Puntualidad</th>
-                                <th class="px-3 py-3 text-center">Uso Créd.</th>
-                                <th class="px-3 py-3 text-center">Exp.</th>
-                                <th class="px-3 py-3 text-center">Fotos</th>
-                                <th class="px-3 py-3 text-center">IA</th>
-                                <th class="px-4 py-3 text-right">Reporte</th>
+                                <th class="px-4 py-4 text-left">Clave</th>
+                                <th class="px-4 py-4 text-left">Afiliado</th>
+                                <th class="px-4 py-4 text-center">Fecha</th>
+                                <th class="px-4 py-4 text-left">Puntos Zenfi</th>
+                                <th class="px-4 py-4 text-center">Cuentas</th>
+                                <th class="px-4 py-4 text-center">Buró</th>
+                                <th class="px-4 py-4 text-center">Alertas</th>
+                                <th class="px-4 py-4 text-center">Puntualidad</th>
+                                <th class="px-4 py-4 text-center">Uso Créd.</th>
+                                <th class="px-4 py-4 text-center">Exp.</th>
+                                <th class="px-4 py-4 text-center">Fotos</th>
+                                <th class="px-4 py-4 text-center">IA</th>
+                                <th class="px-4 py-4 text-right">Reporte</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 bg-white">
@@ -546,19 +568,19 @@ const formatDateTime = (iso) => {
                                 class="hover:bg-blue-50/30 transition-colors cursor-pointer"
                                 @click="openReport(r)"
                             >
-                                <td class="px-4 py-3 whitespace-nowrap font-mono font-bold text-[#465FFF]">
+                                <td class="px-4 py-4 whitespace-nowrap font-mono tabular-nums font-bold text-[#465FFF]">
                                     {{ r.clave }}
                                 </td>
-                                <td class="px-4 py-3 font-semibold text-gray-800 max-w-xs truncate">
+                                <td class="px-4 py-4 font-semibold text-gray-800 max-w-xs truncate">
                                     {{ r.nombre_completo }}
                                 </td>
-                                <td class="px-3 py-3 text-center whitespace-nowrap font-mono text-gray-500">
+                                <td class="px-4 py-4 text-center whitespace-nowrap font-mono tabular-nums text-gray-500">
                                     {{ r.fecha_consulta || '—' }}
                                 </td>
-                                <td class="px-4 py-3 whitespace-nowrap">
+                                <td class="px-4 py-4 whitespace-nowrap">
                                     <div v-if="r.puntos !== null" class="flex items-center gap-2">
                                         <span
-                                            class="inline-flex items-center px-2 py-0.5 rounded-md border font-bold text-xs"
+                                            class="inline-flex items-center px-2 py-1 rounded-md border font-bold text-xs"
                                             :class="scoreColorClass(r.puntos)"
                                         >
                                             {{ r.puntos }} pts
@@ -573,60 +595,60 @@ const formatDateTime = (iso) => {
                                     </div>
                                     <span
                                         v-else-if="r.estatus_calificacion"
-                                        class="inline-block max-w-[200px] truncate text-[11px] text-gray-500"
+                                        class="inline-block max-w-[200px] truncate text-xs leading-4 text-gray-500"
                                         :title="r.estatus_calificacion"
                                     >
                                         {{ r.estatus_calificacion }}
                                     </span>
-                                    <span v-else class="text-gray-400">Sin datos</span>
+                                    <span v-else class="text-gray-500">Sin datos</span>
                                 </td>
-                                <td class="px-3 py-3 text-center font-medium text-gray-700">
+                                <td class="px-4 py-4 text-center font-medium text-gray-700">
                                     {{ r.cuentas_activas !== null ? r.cuentas_activas : '—' }}
                                 </td>
-                                <td class="px-3 py-3 text-center font-medium text-gray-700">
+                                <td class="px-4 py-4 text-center font-medium text-gray-700">
                                     {{ r.consultas_buro !== null ? r.consultas_buro : '—' }}
                                 </td>
-                                <td class="px-3 py-3 text-center">
+                                <td class="px-4 py-4 text-center">
                                     <span
                                         v-if="r.alertas !== null && r.alertas > 0"
-                                        class="inline-flex px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 font-bold"
+                                        class="inline-flex px-2 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 font-bold"
                                     >
                                         {{ r.alertas }}
                                     </span>
                                     <span v-else-if="r.alertas === 0" class="text-emerald-700 font-semibold">0</span>
-                                    <span v-else class="text-gray-400">—</span>
+                                    <span v-else class="text-gray-500">—</span>
                                 </td>
-                                <td class="px-3 py-3 text-center" :class="puntualidadClass(r.puntualidad)">
+                                <td class="px-4 py-4 text-center" :class="puntualidadClass(r.puntualidad)">
                                     {{ r.puntualidad !== null ? r.puntualidad + '%' : '—' }}
                                 </td>
-                                <td class="px-3 py-3 text-center" :class="usoClass(r.uso_creditos)">
+                                <td class="px-4 py-4 text-center" :class="usoClass(r.uso_creditos)">
                                     {{ r.uso_creditos !== null ? r.uso_creditos + '%' : '—' }}
                                 </td>
-                                <td class="px-3 py-3 text-center text-gray-700">
+                                <td class="px-4 py-4 text-center text-gray-700">
                                     {{ r.anos_experiencia !== null ? r.anos_experiencia + ' a' : '—' }}
                                 </td>
-                                <td class="px-3 py-3 text-center">
+                                <td class="px-4 py-4 text-center">
                                     <span
-                                        class="inline-flex px-2 py-0.5 rounded-md font-semibold"
-                                        :class="r.images?.length ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-400'"
+                                        class="inline-flex px-2 py-1 rounded-md font-semibold"
+                                        :class="r.images?.length ? 'bg-[#ECF3FF] text-[#465FFF]' : 'bg-gray-100 text-gray-500'"
                                     >
                                         {{ r.images?.length || 0 }}
                                     </span>
                                 </td>
-                                <td class="px-3 py-3 text-center">
+                                <td class="px-4 py-4 text-center">
                                     <span
                                         v-if="r.ai_analysis"
-                                        class="inline-flex px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold"
+                                        class="inline-flex px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs leading-4 font-bold"
                                     >
                                         Listo
                                     </span>
-                                    <span v-else class="text-[10px] text-gray-400">Pendiente</span>
+                                    <span v-else class="text-xs leading-4 text-gray-500">Pendiente</span>
                                 </td>
-                                <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <td class="px-4 py-4 text-right whitespace-nowrap">
                                     <button
                                         type="button"
                                         @click.stop="openReport(r)"
-                                        class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#465FFF] text-white text-[11px] font-semibold hover:bg-[#3641F5]"
+                                        class="inline-flex items-center px-2 py-1 rounded-lg bg-[#465FFF] text-white text-xs leading-4 font-semibold hover:bg-[#3641F5]"
                                     >
                                         Ver Reporte
                                     </button>
@@ -638,48 +660,48 @@ const formatDateTime = (iso) => {
             </div>
 
             <!-- Tarjetas Móvil -->
-            <div v-if="localReports.length > 0" class="md:hidden space-y-3">
+            <div v-if="localReports.length > 0" class="md:hidden space-y-4">
                 <div
                     v-for="r in filteredReports"
                     :key="'mob-' + r.id"
                     @click="openReport(r)"
-                    class="rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs space-y-2.5 cursor-pointer"
+                    class="rounded-2xl border border-gray-200/80 bg-white/95 p-4 shadow-theme-sm space-y-2 cursor-pointer"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <span class="font-mono text-xs font-bold text-[#465FFF]">{{ r.clave }}</span>
+                                <span class="font-mono tabular-nums text-xs font-bold text-[#465FFF]">{{ r.clave }}</span>
                                 <span class="text-xs font-bold text-gray-900 truncate">{{ r.nombre_completo }}</span>
                             </div>
-                            <span class="text-[11px] text-gray-400 font-mono">{{ r.fecha_consulta || 'Sin fecha' }}</span>
+                            <span class="text-xs leading-4 text-gray-500 font-mono tabular-nums">{{ r.fecha_consulta || 'Sin fecha' }}</span>
                         </div>
                         <span
                             v-if="r.puntos !== null"
-                            class="px-2.5 py-0.5 rounded-lg border text-xs font-bold shrink-0"
+                            class="px-2 py-1 rounded-lg border text-xs font-bold shrink-0"
                             :class="scoreColorClass(r.puntos)"
                         >
                             {{ r.puntos }} pts
                         </span>
-                        <span v-else class="px-2 py-0.5 rounded-lg bg-gray-100 text-[11px] text-gray-500 shrink-0">
+                        <span v-else class="px-2 py-1 rounded-lg bg-gray-100 text-xs leading-4 text-gray-500 shrink-0">
                             Sin score
                         </span>
                     </div>
 
-                    <div class="grid grid-cols-4 gap-2 text-center bg-gray-50 rounded-xl p-2 text-[11px]">
+                    <div class="grid grid-cols-4 gap-2 text-center bg-gray-50 rounded-xl p-2 text-xs leading-4">
                         <div>
-                            <span class="text-gray-400 block">Alertas</span>
+                            <span class="text-gray-500 block">Alertas</span>
                             <strong :class="r.alertas > 0 ? 'text-red-600' : 'text-gray-700'">{{ r.alertas ?? '—' }}</strong>
                         </div>
                         <div>
-                            <span class="text-gray-400 block">Puntual.</span>
+                            <span class="text-gray-500 block">Puntual.</span>
                             <span :class="puntualidadClass(r.puntualidad)">{{ r.puntualidad !== null ? r.puntualidad + '%' : '—' }}</span>
                         </div>
                         <div>
-                            <span class="text-gray-400 block">Uso</span>
+                            <span class="text-gray-500 block">Uso</span>
                             <span :class="usoClass(r.uso_creditos)">{{ r.uso_creditos !== null ? r.uso_creditos + '%' : '—' }}</span>
                         </div>
                         <div>
-                            <span class="text-gray-400 block">Fotos</span>
+                            <span class="text-gray-500 block">Fotos</span>
                             <strong class="text-[#465FFF]">{{ r.images?.length || 0 }}</strong>
                         </div>
                     </div>
@@ -690,15 +712,15 @@ const formatDateTime = (iso) => {
         <!-- MODAL REPORTE ESPECIAL POR AFILIADO -->
         <div
             v-if="selectedReport"
-            class="fixed inset-0 z-50 flex items-start justify-center bg-gray-900/60 backdrop-blur-[1px] p-2 sm:p-5 overflow-y-auto"
+            class="fixed inset-0 z-50 flex items-start justify-center bg-gray-900/60 backdrop-blur-sm p-2 sm:p-6 overflow-y-auto"
             @click.self="closeReport"
         >
-            <div class="w-full max-w-5xl rounded-2xl bg-white shadow-2xl border border-gray-200 overflow-hidden my-4">
+            <div class="w-full max-w-5xl rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80 overflow-hidden my-4">
                 <!-- Header del modal -->
-                <div class="p-4 sm:p-5 border-b border-gray-200 bg-gray-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="p-4 sm:p-6 border-b border-gray-200 bg-gray-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-mono text-xs font-bold">
+                            <span class="px-2 py-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-mono tabular-nums text-xs font-bold">
                                 {{ selectedReport.clave }}
                             </span>
                             <h2 class="text-base sm:text-lg font-bold text-gray-900 truncate">
@@ -706,14 +728,14 @@ const formatDateTime = (iso) => {
                             </h2>
                             <span
                                 v-if="selectedReport.puntos !== null"
-                                class="px-2.5 py-0.5 rounded-full border text-xs font-extrabold"
+                                class="px-2 py-1 rounded-full border text-xs font-extrabold"
                                 :class="scoreColorClass(selectedReport.puntos)"
                             >
                                 {{ selectedReport.puntos }} pts ({{ selectedReport.estatus_calificacion || 'Calificado' }})
                             </span>
                         </div>
                         <p class="text-xs text-gray-500 mt-1">
-                            Consulta Zenfi: <strong class="font-mono text-gray-700">{{ selectedReport.fecha_consulta || 'Sin fecha' }}</strong>
+                            Consulta Zenfi: <strong class="font-mono tabular-nums text-gray-700">{{ selectedReport.fecha_consulta || 'Sin fecha' }}</strong>
                             | {{ selectedReport.images?.length || 0 }} capturas disponibles
                         </p>
                     </div>
@@ -723,7 +745,7 @@ const formatDateTime = (iso) => {
                             type="button"
                             @click="runAiAnalysis"
                             :disabled="aiLoading"
-                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] disabled:opacity-60"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] disabled:opacity-60"
                         >
                             <svg v-if="aiLoading" class="size-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -734,21 +756,21 @@ const formatDateTime = (iso) => {
                         <button
                             type="button"
                             @click="startEdit"
-                            class="px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                            class="px-4 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
                         >
                             {{ showEditForm ? 'Cerrar Edición' : 'Editar Datos' }}
                         </button>
                         <Link
                             v-if="selectedReport.client_id"
                             :href="route('clients.show', selectedReport.client_id)"
-                            class="px-3 py-2 rounded-lg bg-[#ECF3FF] text-xs font-semibold text-[#465FFF] hover:bg-[#d8e6ff]"
+                            class="px-4 py-2 rounded-lg bg-[#ECF3FF] text-xs font-semibold text-[#465FFF] hover:bg-[#d8e6ff]"
                         >
                             Ver Expediente
                         </Link>
                         <button
                             type="button"
                             @click="closeReport"
-                            class="px-2.5 py-2 rounded-lg text-gray-500 hover:bg-gray-200 text-xs font-bold"
+                            class="px-2 py-2 rounded-lg text-gray-500 hover:bg-gray-200 text-xs font-bold"
                             title="Cerrar"
                         >
                             Cerrar
@@ -761,12 +783,12 @@ const formatDateTime = (iso) => {
                     <form
                         v-if="showEditForm"
                         @submit.prevent="saveEdit"
-                        class="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3"
+                        class="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-4"
                     >
                         <h3 class="text-xs font-bold uppercase tracking-wider text-[#465FFF]">
                             Actualizar Datos del Concentrado Zenfi
                         </h3>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                             <div>
                                 <label class="block text-gray-600 font-semibold mb-1">Fecha consulta</label>
                                 <input v-model="editForm.fecha_consulta" type="date" class="w-full rounded-lg border-gray-300 text-xs" />
@@ -805,45 +827,45 @@ const formatDateTime = (iso) => {
                             </div>
                         </div>
                         <div class="flex justify-end gap-2">
-                            <button type="button" @click="showEditForm = false" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700">
+                            <button type="button" @click="showEditForm = false" class="px-4 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700">
                                 Cancelar
                             </button>
-                            <button type="submit" :disabled="editForm.processing" class="px-3.5 py-1.5 rounded-lg bg-[#465FFF] text-white text-xs font-semibold">
+                            <button type="submit" :disabled="editForm.processing" class="px-4 py-2 rounded-lg bg-[#465FFF] text-white text-xs font-semibold">
                                 {{ editForm.processing ? 'Guardando...' : 'Guardar Cambios' }}
                             </button>
                         </div>
                     </form>
 
                     <!-- Indicadores Zenfi -->
-                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                        <div class="rounded-xl border border-gray-200 p-3 bg-gray-50/50">
-                            <span class="text-[10px] font-bold uppercase text-gray-500 block">Cuentas Activas</span>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                        <div class="rounded-xl border border-gray-200 p-4 bg-gray-50/50">
+                            <span class="text-xs leading-4 font-bold uppercase text-gray-500 block">Cuentas Activas</span>
                             <span class="text-lg font-extrabold text-gray-900">{{ selectedReport.cuentas_activas ?? '—' }}</span>
                         </div>
-                        <div class="rounded-xl border border-gray-200 p-3 bg-gray-50/50">
-                            <span class="text-[10px] font-bold uppercase text-gray-500 block">Consultas Buró</span>
+                        <div class="rounded-xl border border-gray-200 p-4 bg-gray-50/50">
+                            <span class="text-xs leading-4 font-bold uppercase text-gray-500 block">Consultas Buró</span>
                             <span class="text-lg font-extrabold text-gray-900">{{ selectedReport.consultas_buro ?? '—' }}</span>
                         </div>
-                        <div class="rounded-xl border border-gray-200 p-3 bg-gray-50/50">
-                            <span class="text-[10px] font-bold uppercase text-gray-500 block">Alertas</span>
+                        <div class="rounded-xl border border-gray-200 p-4 bg-gray-50/50">
+                            <span class="text-xs leading-4 font-bold uppercase text-gray-500 block">Alertas</span>
                             <span class="text-lg font-extrabold" :class="selectedReport.alertas > 0 ? 'text-red-600' : 'text-emerald-700'">
                                 {{ selectedReport.alertas ?? '—' }}
                             </span>
                         </div>
-                        <div class="rounded-xl border border-gray-200 p-3 bg-gray-50/50">
-                            <span class="text-[10px] font-bold uppercase text-gray-500 block">Puntualidad</span>
+                        <div class="rounded-xl border border-gray-200 p-4 bg-gray-50/50">
+                            <span class="text-xs leading-4 font-bold uppercase text-gray-500 block">Puntualidad</span>
                             <span class="text-lg font-extrabold" :class="puntualidadClass(selectedReport.puntualidad)">
                                 {{ selectedReport.puntualidad !== null ? selectedReport.puntualidad + '%' : '—' }}
                             </span>
                         </div>
-                        <div class="rounded-xl border border-gray-200 p-3 bg-gray-50/50">
-                            <span class="text-[10px] font-bold uppercase text-gray-500 block">Uso Créditos</span>
+                        <div class="rounded-xl border border-gray-200 p-4 bg-gray-50/50">
+                            <span class="text-xs leading-4 font-bold uppercase text-gray-500 block">Uso Créditos</span>
                             <span class="text-lg font-extrabold" :class="usoClass(selectedReport.uso_creditos)">
                                 {{ selectedReport.uso_creditos !== null ? selectedReport.uso_creditos + '%' : '—' }}
                             </span>
                         </div>
-                        <div class="rounded-xl border border-gray-200 p-3 bg-gray-50/50">
-                            <span class="text-[10px] font-bold uppercase text-gray-500 block">Experiencia</span>
+                        <div class="rounded-xl border border-gray-200 p-4 bg-gray-50/50">
+                            <span class="text-xs leading-4 font-bold uppercase text-gray-500 block">Experiencia</span>
                             <span class="text-lg font-extrabold text-gray-900">
                                 {{ selectedReport.anos_experiencia !== null ? selectedReport.anos_experiencia + ' años' : '—' }}
                             </span>
@@ -852,19 +874,19 @@ const formatDateTime = (iso) => {
 
                     <div
                         v-if="selectedReport.puntos === null && selectedReport.estatus_calificacion"
-                        class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900"
+                        class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4 text-xs font-medium text-amber-900"
                     >
                         Nota Zenfi: {{ selectedReport.estatus_calificacion }}
                     </div>
 
-                    <div v-if="aiError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+                    <div v-if="aiError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-4 text-xs font-medium text-red-700">
                         {{ aiError }}
                     </div>
 
                     <!-- Bloque Diagnóstico IA (Groq) -->
                     <div
                         v-if="selectedReport.ai_analysis"
-                        class="rounded-2xl border border-[#465FFF]/25 bg-gradient-to-br from-[#F8FAFF] to-white p-4 sm:p-5 space-y-4"
+                        class="rounded-2xl border border-[#465FFF]/25 bg-gradient-to-br from-[#F8FAFF] to-white p-4 sm:p-6 space-y-4"
                     >
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-2">
@@ -872,7 +894,7 @@ const formatDateTime = (iso) => {
                                     Resumen Ejecutivo IA (Groq)
                                 </span>
                                 <span
-                                    class="px-2.5 py-0.5 rounded-full border text-[11px] font-bold"
+                                    class="px-2 py-1 rounded-full border text-xs leading-4 font-bold"
                                     :class="levelBadgeClass(selectedReport.ai_analysis.nivel)"
                                 >
                                     {{ selectedReport.ai_analysis.nivel }}
@@ -882,14 +904,14 @@ const formatDateTime = (iso) => {
                                 <button
                                     type="button"
                                     @click="copyAiSummary"
-                                    class="px-2.5 py-1 rounded-lg border border-gray-300 bg-white text-[11px] font-semibold text-gray-700 hover:bg-gray-50"
+                                    class="px-2 py-1 rounded-lg border border-gray-300 bg-white text-xs leading-4 font-semibold text-gray-700 hover:bg-gray-50"
                                 >
                                     {{ aiCopied ? 'Copiado' : 'Copiar Resumen' }}
                                 </button>
                             </div>
                         </div>
 
-                        <div class="border-l-4 border-[#465FFF] pl-3.5 space-y-1">
+                        <div class="border-l-4 border-[#465FFF] pl-4 space-y-1">
                             <p class="text-xs font-bold text-[#465FFF]">
                                 {{ selectedReport.ai_analysis.puntos_resumen }}
                             </p>
@@ -899,34 +921,34 @@ const formatDateTime = (iso) => {
                         </div>
 
                         <!-- Hallazgos y Recomendaciones -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div class="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
-                                <h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                                <h4 class="text-xs leading-4 font-bold uppercase tracking-wider text-gray-500">
                                     Hallazgos Clave
                                 </h4>
-                                <ul class="space-y-1.5">
+                                <ul class="space-y-2">
                                     <li
                                         v-for="(h, i) in selectedReport.ai_analysis.hallazgos_clave"
                                         :key="'h-' + i"
                                         class="flex items-start gap-2 text-xs text-gray-700 leading-relaxed"
                                     >
-                                        <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                                        <span class="mt-2 h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0"></span>
                                         <span>{{ h }}</span>
                                     </li>
                                 </ul>
                             </div>
 
                             <div class="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
-                                <h4 class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                                <h4 class="text-xs leading-4 font-bold uppercase tracking-wider text-emerald-700">
                                     Recomendaciones para Mejorar
                                 </h4>
-                                <ol class="space-y-1.5">
+                                <ol class="space-y-2">
                                     <li
                                         v-for="(rec, i) in selectedReport.ai_analysis.recomendaciones"
                                         :key="'rec-' + i"
                                         class="flex items-start gap-2 text-xs text-gray-800 leading-relaxed"
                                     >
-                                        <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">
+                                        <span class="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs leading-4 font-bold text-white">
                                             {{ i + 1 }}
                                         </span>
                                         <span>{{ rec }}</span>
@@ -937,29 +959,29 @@ const formatDateTime = (iso) => {
 
                         <!-- Explicación por Imagen -->
                         <div v-if="selectedReport.ai_analysis.imagenes_explicadas?.length" class="space-y-2">
-                            <h4 class="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                            <h4 class="text-xs leading-4 font-bold uppercase tracking-wider text-gray-500">
                                 Qué Explica Cada Imagen ({{ selectedReport.ai_analysis.imagenes_explicadas.length }})
                             </h4>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div
                                     v-for="(imgExp, i) in selectedReport.ai_analysis.imagenes_explicadas"
                                     :key="'exp-' + i"
-                                    class="rounded-xl border border-gray-200/90 bg-white p-3 space-y-1"
+                                    class="rounded-xl border border-gray-200/90 bg-white p-4 space-y-1"
                                 >
                                     <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[11px] font-bold text-[#465FFF] truncate">
+                                        <span class="text-xs leading-4 font-bold text-[#465FFF] truncate">
                                             {{ imgExp.categoria || 'Captura' }}
                                         </span>
                                         <button
                                             v-if="imgExp.archivo"
                                             type="button"
                                             @click="openLightboxByFilename(imgExp.archivo)"
-                                            class="text-[10px] font-semibold text-gray-500 hover:text-[#465FFF] underline shrink-0"
+                                            class="text-xs leading-4 font-semibold text-gray-500 hover:text-[#465FFF] underline shrink-0"
                                         >
                                             Ver foto
                                         </button>
                                     </div>
-                                    <p v-if="imgExp.archivo" class="text-[10px] font-mono text-gray-400 truncate">
+                                    <p v-if="imgExp.archivo" class="text-xs leading-4 font-mono tabular-nums text-gray-500 truncate">
                                         {{ imgExp.archivo }}
                                     </p>
                                     <p class="text-xs text-gray-700 leading-relaxed">
@@ -969,7 +991,7 @@ const formatDateTime = (iso) => {
                             </div>
                         </div>
 
-                        <p class="text-[10px] text-gray-400">
+                        <p class="text-xs leading-4 text-gray-500">
                             Generado: {{ formatDateTime(selectedReport.ai_generated_at) }}
                             | Modo lectura de fotos:
                             <strong class="text-gray-600">
@@ -980,13 +1002,13 @@ const formatDateTime = (iso) => {
 
                     <div
                         v-else
-                        class="rounded-xl border border-dashed border-[#465FFF]/35 bg-[#F8FAFF] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        class="rounded-xl border border-dashed border-[#465FFF]/35 bg-[#F8FAFF] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                         <div>
                             <p class="text-xs sm:text-sm font-bold text-gray-800">
                                 Diagnóstico IA pendiente para este afiliado
                             </p>
-                            <p class="text-xs text-gray-500 mt-0.5">
+                            <p class="text-xs text-gray-500 mt-1">
                                 Genera el resumen de sus puntos, la explicación de cada captura de Zenfi y recomendaciones concretas para mejorar su perfil.
                             </p>
                         </div>
@@ -1001,12 +1023,12 @@ const formatDateTime = (iso) => {
                     </div>
 
                     <!-- Galería de Capturas Zenfi + Carga masiva en un solo movimiento -->
-                    <div class="space-y-3">
+                    <div class="space-y-4">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <h3 class="text-xs font-bold uppercase tracking-wider text-gray-700">
                                 Galería de Capturas Zenfi ({{ selectedReport.images?.length || 0 }})
                             </h3>
-                            <span class="text-[11px] text-gray-400">
+                            <span class="text-xs leading-4 text-gray-500">
                                 Sube todas las fotos juntas; el sistema y la IA las separan solas
                             </span>
                         </div>
@@ -1016,15 +1038,15 @@ const formatDateTime = (iso) => {
                             @dragover.prevent="isDraggingUpload = true"
                             @dragleave.prevent="isDraggingUpload = false"
                             @drop.prevent="handleDropFiles"
-                            class="rounded-xl border-2 border-dashed p-4 transition-colors space-y-3"
+                            class="rounded-xl border-2 border-dashed p-4 transition-colors space-y-4"
                             :class="isDraggingUpload ? 'border-[#465FFF] bg-[#ECF3FF]/60' : 'border-gray-300 bg-gray-50/70'"
                         >
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 <div class="min-w-0">
                                     <p class="text-xs font-bold text-gray-800">
                                         Subir o actualizar todas las capturas de Zenfi en un solo paso
                                     </p>
-                                    <p class="text-[11px] text-gray-500 mt-0.5">
+                                    <p class="text-xs leading-4 text-gray-500 mt-1">
                                         Arrastra aquí o selecciona varias imágenes a la vez (hasta 25). Se clasifican automáticamente (Calificación, Alertas, Puntualidad, Uso, Buró) y se actualiza el resumen IA.
                                     </p>
                                 </div>
@@ -1041,7 +1063,7 @@ const formatDateTime = (iso) => {
                                         type="button"
                                         @click="uploadFileInput?.click()"
                                         :disabled="uploadLoading"
-                                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50"
+                                        class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50"
                                     >
                                         Seleccionar Fotos
                                     </button>
@@ -1050,13 +1072,13 @@ const formatDateTime = (iso) => {
 
                             <div
                                 v-if="selectedUploadFiles.length > 0"
-                                class="pt-2.5 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                                class="pt-2 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                             >
-                                <div class="flex flex-wrap items-center gap-3 text-xs">
-                                    <span class="px-2.5 py-0.5 rounded-full bg-[#ECF3FF] text-[#465FFF] font-bold">
+                                <div class="flex flex-wrap items-center gap-4 text-xs">
+                                    <span class="px-2 py-1 rounded-full bg-[#ECF3FF] text-[#465FFF] font-bold">
                                         {{ selectedUploadFiles.length }} {{ selectedUploadFiles.length === 1 ? 'imagen lista' : 'imágenes listas' }}
                                     </span>
-                                    <label class="inline-flex items-center gap-1.5 text-gray-700 font-medium cursor-pointer select-none">
+                                    <label class="inline-flex items-center gap-2 text-gray-700 font-medium cursor-pointer select-none">
                                         <input
                                             v-model="replaceExisting"
                                             type="checkbox"
@@ -1067,7 +1089,7 @@ const formatDateTime = (iso) => {
                                     <button
                                         type="button"
                                         @click="clearSelectedUploadFiles"
-                                        class="text-[11px] text-gray-400 hover:text-gray-700 underline"
+                                        class="text-xs leading-4 text-gray-500 hover:text-gray-700 underline"
                                     >
                                         Limpiar
                                     </button>
@@ -1089,18 +1111,18 @@ const formatDateTime = (iso) => {
 
                             <div
                                 v-if="uploadSuccessMsg"
-                                class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700"
+                                class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-700"
                             >
                                 {{ uploadSuccessMsg }}
                             </div>
                         </div>
 
                         <!-- Filtros de categoría de fotos -->
-                        <div v-if="reportImageCategories.length > 1" class="flex flex-wrap gap-1.5">
+                        <div v-if="reportImageCategories.length > 1" class="flex flex-wrap gap-2">
                             <button
                                 type="button"
                                 @click="activeImgCategory = 'all'"
-                                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors"
+                                class="px-2 py-1 rounded-lg text-xs leading-4 font-semibold border transition-colors"
                                 :class="activeImgCategory === 'all' ? 'bg-[#465FFF] text-white border-[#465FFF]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
                             >
                                 Todas ({{ selectedReport.images.length }})
@@ -1110,14 +1132,14 @@ const formatDateTime = (iso) => {
                                 :key="cat.key"
                                 type="button"
                                 @click="activeImgCategory = cat.key"
-                                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors"
+                                class="px-2 py-1 rounded-lg text-xs leading-4 font-semibold border transition-colors"
                                 :class="activeImgCategory === cat.key ? 'bg-[#465FFF] text-white border-[#465FFF]' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
                             >
                                 {{ cat.label }} ({{ cat.count }})
                             </button>
                         </div>
 
-                        <div v-if="reportImages.length > 0" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                        <div v-if="reportImages.length > 0" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
                             <button
                                 v-for="(img, idx) in reportImages"
                                 :key="img.path + idx"
@@ -1133,17 +1155,17 @@ const formatDateTime = (iso) => {
                                         class="h-full w-full object-cover object-top group-hover:scale-105 transition-transform duration-200"
                                     />
                                 </div>
-                                <div class="p-2 bg-white space-y-0.5">
-                                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#465FFF] block truncate">
+                                <div class="p-2 bg-white space-y-1">
+                                    <span class="text-xs leading-4 font-bold uppercase tracking-wider text-[#465FFF] block truncate">
                                         {{ img.label || imageCategories[img.category] || 'Captura' }}
                                     </span>
-                                    <span class="text-[11px] text-gray-600 block truncate" :title="img.file_name">
+                                    <span class="text-xs leading-4 text-gray-600 block truncate" :title="img.file_name">
                                         {{ img.file_name }}
                                     </span>
                                 </div>
                             </button>
                         </div>
-                        <p v-else class="text-xs text-gray-400 italic">
+                        <p v-else class="text-xs text-gray-500 italic">
                             Este afiliado no tiene capturas registradas todavía.
                         </p>
                     </div>
@@ -1155,20 +1177,20 @@ const formatDateTime = (iso) => {
                         </h3>
                         <div class="overflow-x-auto rounded-xl border border-gray-200">
                             <table class="min-w-full divide-y divide-gray-200 text-xs">
-                                <thead class="bg-gray-50 text-[11px] font-bold text-gray-500">
+                                <thead class="sticky top-0 z-10 bg-gray-50/90 backdrop-blur-md text-xs leading-4 font-bold text-gray-500">
                                     <tr>
-                                        <th class="px-3 py-2 text-left">Tipo / Otorgante</th>
-                                        <th class="px-3 py-2 text-center">Uso de Crédito</th>
-                                        <th class="px-3 py-2 text-center">Puntualidad</th>
+                                        <th class="px-4 py-2 text-left">Tipo / Otorgante</th>
+                                        <th class="px-4 py-2 text-center">Uso de Crédito</th>
+                                        <th class="px-4 py-2 text-center">Puntualidad</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-100 bg-white">
                                     <tr v-for="(d, idx) in selectedReport.detalle_cuentas" :key="'det-' + idx">
-                                        <td class="px-3 py-2 font-medium text-gray-800">{{ d.tipo }}</td>
-                                        <td class="px-3 py-2 text-center" :class="usoClass(d.uso)">
+                                        <td class="px-4 py-2 font-medium text-gray-800">{{ d.tipo }}</td>
+                                        <td class="px-4 py-2 text-center" :class="usoClass(d.uso)">
                                             {{ d.uso !== null && d.uso !== undefined ? d.uso + '%' : '—' }}
                                         </td>
-                                        <td class="px-3 py-2 text-center" :class="puntualidadClass(d.puntualidad)">
+                                        <td class="px-4 py-2 text-center" :class="puntualidadClass(d.puntualidad)">
                                             {{ d.puntualidad !== null && d.puntualidad !== undefined ? d.puntualidad + '%' : '—' }}
                                         </td>
                                     </tr>
@@ -1180,60 +1202,112 @@ const formatDateTime = (iso) => {
             </div>
         </div>
 
-        <!-- LIGHTBOX PANTALLA COMPLETA PARA VER CAPTURAS -->
-        <div
-            v-if="activeLightboxImage"
-            class="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-black/90 p-4"
-            @click.self="lightboxIndex = null"
-        >
-            <div class="w-full max-w-3xl flex items-center justify-between text-white mb-3 gap-2">
-                <div class="min-w-0">
-                    <span class="text-xs font-bold uppercase tracking-wider text-blue-300 block">
-                        {{ activeLightboxImage.label || activeLightboxImage.category }} ({{ lightboxIndex + 1 }} / {{ reportImages.length }})
-                    </span>
-                    <span class="text-xs text-gray-300 truncate block">{{ activeLightboxImage.file_name }}</span>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <a
-                        :href="`/storage/${activeLightboxImage.path}`"
-                        target="_blank"
-                        class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white"
-                    >
-                        Abrir original
-                    </a>
-                    <button
-                        type="button"
-                        @click="lightboxIndex = null"
-                        class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold text-white"
-                    >
-                        Cerrar
-                    </button>
-                </div>
-            </div>
+        <!-- LIGHTBOX INMERSIVO PANTALLA COMPLETA PARA VER CAPTURAS -->
+        <Teleport to="body">
+            <Transition name="zenfi-modal">
+                <div
+                    v-if="activeLightboxImage"
+                    class="fixed inset-0 z-[105] flex flex-col bg-gray-950/95 backdrop-blur-md"
+                    @click.self="lightboxIndex = null"
+                >
+                    <header class="px-6 py-4 border-b border-white/10 bg-gray-950/70 backdrop-blur-md flex items-center justify-between gap-4 shrink-0">
+                        <div class="min-w-0">
+                            <span class="text-xs leading-4 font-semibold uppercase tracking-wider text-[#93A8FF] block tabular-nums">
+                                {{ activeLightboxImage.label || activeLightboxImage.category }} · {{ lightboxIndex + 1 }} / {{ reportImages.length }}
+                            </span>
+                            <span class="text-sm leading-5 text-white truncate block">{{ activeLightboxImage.file_name }}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <a
+                                :href="`/storage/${activeLightboxImage.path}`"
+                                target="_blank"
+                                class="inline-flex items-center h-8 px-4 rounded-lg border border-white/15 bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors"
+                            >
+                                Abrir original
+                            </a>
+                            <button
+                                type="button"
+                                @click="lightboxIndex = null"
+                                class="inline-flex items-center h-8 px-4 rounded-lg bg-white hover:bg-gray-100 text-xs font-semibold text-gray-900 transition-colors"
+                            >
+                                Cerrar · Esc
+                            </button>
+                        </div>
+                    </header>
 
-            <div class="relative flex items-center justify-center w-full max-w-3xl">
-                <button
-                    v-if="reportImages.length > 1"
-                    type="button"
-                    @click="prevLightbox"
-                    class="absolute left-0 sm:-left-12 z-10 px-3 py-2 rounded-full bg-white/15 hover:bg-white/30 text-white text-sm font-bold"
-                >
-                    Anterior
-                </button>
-                <img
-                    :src="`/storage/${activeLightboxImage.path}`"
-                    :alt="activeLightboxImage.file_name"
-                    class="max-h-[78vh] max-w-full rounded-xl shadow-2xl object-contain bg-white"
-                />
-                <button
-                    v-if="reportImages.length > 1"
-                    type="button"
-                    @click="nextLightbox"
-                    class="absolute right-0 sm:-right-12 z-10 px-3 py-2 rounded-full bg-white/15 hover:bg-white/30 text-white text-sm font-bold"
-                >
-                    Siguiente
-                </button>
-            </div>
-        </div>
+                    <div class="relative flex-1 flex items-center justify-center p-6 overflow-auto" @click.self="lightboxIndex = null">
+                        <button
+                            v-if="reportImages.length > 1"
+                            type="button"
+                            @click="prevLightbox"
+                            class="fixed left-6 top-1/2 -translate-y-1/2 z-10 h-10 px-4 rounded-full border border-white/15 bg-gray-900/80 hover:bg-gray-800 backdrop-blur-md text-white text-xs font-semibold transition-colors"
+                        >
+                            Anterior
+                        </button>
+                        <img
+                            :src="`/storage/${activeLightboxImage.path}`"
+                            :alt="activeLightboxImage.file_name"
+                            class="max-h-[calc(100vh-120px)] max-w-[92vw] rounded-xl shadow-[0_24px_48px_-12px_rgba(0,0,0,0.65)] ring-1 ring-white/10 object-contain bg-white"
+                        />
+                        <button
+                            v-if="reportImages.length > 1"
+                            type="button"
+                            @click="nextLightbox"
+                            class="fixed right-6 top-1/2 -translate-y-1/2 z-10 h-10 px-4 rounded-full border border-white/15 bg-gray-900/80 hover:bg-gray-800 backdrop-blur-md text-white text-xs font-semibold transition-colors"
+                        >
+                            Siguiente
+                        </button>
+                    </div>
+                </div>
+            </Transition>
+        </Teleport>
     </AuthenticatedLayout>
 </template>
+
+<style scoped>
+.page-hero {
+    background-image:
+        radial-gradient(640px 220px at 0% 0%, rgba(70, 95, 255, 0.065), transparent 65%),
+        radial-gradient(480px 200px at 100% 0%, rgba(18, 183, 106, 0.05), transparent 65%);
+}
+
+@keyframes pageRise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.page-rise {
+    animation: pageRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-modal-enter-active,
+.page-modal-leave-active,
+.zenfi-modal-enter-active,
+.zenfi-modal-leave-active {
+    transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-modal-enter-from,
+.page-modal-leave-to,
+.zenfi-modal-enter-from,
+.zenfi-modal-leave-to {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-rise,
+    .page-modal-enter-active,
+    .page-modal-leave-active,
+    .zenfi-modal-enter-active,
+    .zenfi-modal-leave-active {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+</style>

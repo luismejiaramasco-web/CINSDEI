@@ -47,7 +47,7 @@ const updatePassword = () => {
 
         <form @submit.prevent="updatePassword" class="mt-6 space-y-4 max-w-xl">
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1.5">Contraseña Actual</label>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Contraseña Actual</label>
 
                 <TextInput
                     id="current_password"
@@ -65,7 +65,7 @@ const updatePassword = () => {
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1.5">Nueva Contraseña</label>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Nueva Contraseña</label>
 
                 <TextInput
                     id="password"
@@ -80,7 +80,7 @@ const updatePassword = () => {
             </div>
 
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1.5">Confirmar Contraseña</label>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Confirmar Contraseña</label>
 
                 <TextInput
                     id="password_confirmation"
@@ -100,7 +100,7 @@ const updatePassword = () => {
                 <button
                     type="submit"
                     :disabled="form.processing"
-                    class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-5 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50 transition-colors"
+                    class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-6 py-2 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5] disabled:opacity-50 transition-colors"
                 >
                     Guardar Contraseña
                 </button>

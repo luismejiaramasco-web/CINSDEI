@@ -51,7 +51,7 @@ const applyRoleDefaults = () => {
 
 <template>
     <div class="pt-2 space-y-4">
-        <div class="border-b border-gray-100 pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="border-b border-gray-100 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
                 <h3 class="text-base font-semibold text-gray-800 flex items-center gap-2">
                     <svg class="w-5 h-5 text-[#465FFF]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -59,33 +59,33 @@ const applyRoleDefaults = () => {
                     </svg>
                     Accesos y Restricciones por Módulo
                 </h3>
-                <p class="text-xs text-gray-500 mt-0.5">
+                <p class="text-xs text-gray-500 mt-1">
                     Activa o bloquea exactamente qué módulos y funciones puede usar este colaborador.
                 </p>
             </div>
 
-            <div v-if="!isAdmin" class="flex flex-wrap items-center gap-1.5">
-                <span class="text-xs font-semibold text-gray-600 bg-gray-100 px-2.5 py-1 rounded-md">
+            <div v-if="!isAdmin" class="flex flex-wrap items-center gap-2">
+                <span class="text-xs leading-4 font-semibold text-gray-700 bg-gray-100 px-2 py-1 rounded-md tabular-nums">
                     {{ selectedSet.size }} / {{ allKeys.length }} activos
                 </span>
                 <button
                     type="button"
                     @click="selectAll"
-                    class="px-2.5 py-1 text-xs font-medium rounded-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                    class="px-2 py-1 text-xs font-medium rounded-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
                 >
                     Todo
                 </button>
                 <button
                     type="button"
                     @click="clearAll"
-                    class="px-2.5 py-1 text-xs font-medium rounded-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                    class="px-2 py-1 text-xs font-medium rounded-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
                 >
                     Ninguno
                 </button>
                 <button
                     type="button"
                     @click="applyRoleDefaults"
-                    class="px-2.5 py-1 text-xs font-medium rounded-md border border-blue-200 bg-blue-50 text-[#465FFF] hover:bg-blue-100"
+                    class="px-2 py-1 text-xs font-medium rounded-md border border-blue-200 bg-blue-50 text-[#465FFF] hover:bg-blue-100"
                 >
                     Predeterminados del rol
                 </button>
@@ -108,8 +108,8 @@ const applyRoleDefaults = () => {
                 :key="mod.key"
                 class="rounded-xl border border-gray-200 bg-gray-50/50 overflow-hidden"
             >
-                <div class="px-4 py-2.5 bg-white border-b border-gray-200 flex items-center justify-between gap-2">
-                    <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                <div class="px-4 py-2 bg-white border-b border-gray-200 flex items-center justify-between gap-2">
+                    <label class="flex items-center gap-2 cursor-pointer select-none">
                         <input
                             type="checkbox"
                             :checked="isModuleAllSelected(mod)"
@@ -118,22 +118,22 @@ const applyRoleDefaults = () => {
                         />
                         <span class="text-sm font-semibold text-gray-800">{{ mod.label }}</span>
                     </label>
-                    <span class="text-[11px] font-medium text-gray-500">
+                    <span class="text-xs leading-4 font-medium text-gray-500 tabular-nums">
                         {{ moduleSelectedCount(mod) }}/{{ mod.permissions.length }}
                     </span>
                 </div>
 
-                <div class="p-3 space-y-2">
+                <div class="p-4 space-y-2">
                     <label
                         v-for="perm in mod.permissions"
                         :key="perm.key"
-                        class="flex items-start gap-2.5 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer select-none transition-colors"
+                        class="flex items-start gap-2 px-2 py-2 rounded-lg hover:bg-white cursor-pointer select-none transition-colors"
                     >
                         <input
                             type="checkbox"
                             :checked="selectedSet.has(perm.key)"
                             @change="toggleOne(perm.key)"
-                            class="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]"
+                            class="mt-1 h-4 w-4 rounded border-gray-300 text-[#465FFF] focus:ring-[#465FFF]"
                         />
                         <span class="text-xs font-medium text-gray-700 leading-snug">{{ perm.label }}</span>
                     </label>

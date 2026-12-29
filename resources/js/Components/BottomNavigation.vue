@@ -13,7 +13,7 @@ const emit = defineEmits(['open-menu']);
         <div class="flex justify-around items-center h-16 px-1">
             <Link v-for="item in navigation" :key="item.name" :href="item.href"
                 class="flex flex-col items-center justify-center flex-1 py-1 transition-colors select-none group relative"
-                :class="item.current ? 'text-[#465FFF]' : 'text-gray-400 hover:text-gray-600'"
+                :class="item.current ? 'text-[#465FFF]' : 'text-gray-500 hover:text-gray-600'"
             >
                 <div v-if="item.current" class="absolute -top-[1px] left-1/2 -translate-x-1/2 w-8 h-[2.5px] bg-[#465FFF] rounded-b-full"></div>
 
@@ -31,7 +31,7 @@ const emit = defineEmits(['open-menu']);
                         <path :d="item.iconPath" fill-rule="evenodd" clip-rule="evenodd" />
                     </svg>
                 </div>
-                <span class="text-[11px] font-medium mt-1 leading-none tracking-tight"
+                <span class="text-xs font-medium mt-1 leading-none tracking-tight"
                     :class="item.current ? 'font-semibold text-[#465FFF]' : 'text-gray-500'">
                     {{ item.name }}
                 </span>
@@ -40,7 +40,7 @@ const emit = defineEmits(['open-menu']);
             <!-- Botón de Menú (Bottom Sheet Trigger) -->
             <button @click="emit('open-menu')"
                 type="button"
-                class="flex flex-col items-center justify-center flex-1 py-1 text-gray-400 hover:text-gray-600 group select-none transition-colors"
+                class="flex flex-col items-center justify-center flex-1 py-1 text-gray-500 hover:text-gray-600 group select-none transition-colors"
             >
                 <div class="flex items-center justify-center h-6 w-6">
                     <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -49,7 +49,7 @@ const emit = defineEmits(['open-menu']);
                         <line x1="4" y1="18" x2="20" y2="18"></line>
                     </svg>
                 </div>
-                <span class="text-[11px] font-medium mt-1 leading-none tracking-tight text-gray-500">
+                <span class="text-xs font-medium mt-1 leading-none tracking-tight text-gray-500">
                     Más
                 </span>
             </button>

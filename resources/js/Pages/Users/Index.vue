@@ -73,27 +73,46 @@ const getRoleLabel = (role) => {
 
     <AuthenticatedLayout>
         <div class="space-y-6">
-            <!-- HEADER -->
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 tracking-tight">Usuarios y Permisos</h1>
-                    <p class="text-sm text-gray-500 mt-1">Alta, administración, suspensión y control de acceso por módulo</p>
+            <!-- Encabezado Ejecutivo + Resumen de Cuentas -->
+            <section class="page-hero page-rise rounded-2xl border border-gray-200/80 bg-white/95 shadow-theme-sm overflow-hidden">
+                <div class="h-[2px] w-full bg-gradient-to-r from-[#465FFF]/75 via-[#465FFF]/25 to-emerald-500/45"></div>
+                <div class="p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <p class="text-xs leading-4 font-semibold uppercase tracking-wider text-gray-500">Administración de Accesos</p>
+                        <h1 class="mt-1 text-2xl leading-8 font-semibold text-gray-900 tracking-tight">Usuarios y Permisos</h1>
+                        <p class="text-sm leading-5 text-gray-500 mt-1">Alta, administración, suspensión y control de acceso por módulo.</p>
+                    </div>
+
+                    <AppButton :href="route('users.create')" variant="primary" class="h-10 active:scale-[0.98] shrink-0">
+                        <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                        </svg>
+                        Nuevo Usuario
+                    </AppButton>
                 </div>
 
-                <AppButton :href="route('users.create')" variant="primary">
-                    <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                    </svg>
-                    Nuevo Usuario
-                </AppButton>
-            </div>
+                <div class="grid grid-cols-3 divide-x divide-gray-100 border-t border-gray-100 bg-gray-50/40">
+                    <div class="px-6 py-4">
+                        <span class="text-xs leading-4 font-medium text-gray-500 block">Total Usuarios</span>
+                        <span class="mt-1 block text-2xl leading-8 font-bold text-gray-900 tabular-nums">{{ (users || []).length }}</span>
+                    </div>
+                    <div class="px-6 py-4">
+                        <span class="text-xs leading-4 font-medium text-gray-500 block">Cuentas Activas</span>
+                        <span class="mt-1 block text-2xl leading-8 font-bold text-emerald-700 tabular-nums">{{ (users || []).filter((u) => u.activo).length }}</span>
+                    </div>
+                    <div class="px-6 py-4">
+                        <span class="text-xs leading-4 font-medium text-gray-500 block">Permisos Configurables</span>
+                        <span class="mt-1 block text-2xl leading-8 font-bold text-[#465FFF] tabular-nums">{{ totalPermissions }}</span>
+                    </div>
+                </div>
+            </section>
 
             <!-- TABLA -->
-            <div class="bg-white rounded-2xl shadow-theme-xs border border-gray-200 overflow-hidden flex flex-col">
-                <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3">
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+            <div class="bg-white/95 rounded-2xl shadow-theme-sm border border-gray-200/80 overflow-hidden flex flex-col">
+                <div class="p-4 sm:p-6 border-b border-gray-100 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
                         <div class="relative w-full sm:max-w-xs">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                                 <svg class="h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                                 </svg>
@@ -101,14 +120,14 @@ const getRoleLabel = (role) => {
                             <input
                                 v-model="search"
                                 type="text"
-                                class="w-full pl-9 pr-4 py-2 bg-transparent border border-gray-200 rounded-lg text-sm text-gray-800 placeholder-gray-400 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF] transition-colors"
+                                class="w-full pl-10 pr-4 py-2 bg-transparent border border-gray-200 rounded-lg text-sm text-gray-800 placeholder-gray-400 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF] transition-colors"
                                 placeholder="Buscar por nombre, correo o apodo..."
                             />
                         </div>
 
                         <select
                             v-model="roleFilter"
-                            class="h-10 rounded-lg border border-gray-200 bg-white pl-3 pr-8 text-sm text-gray-700 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF]"
+                            class="h-10 rounded-lg border border-gray-200 bg-white pl-4 pr-8 text-sm text-gray-700 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF]"
                         >
                             <option value="todos">Todos los roles</option>
                             <option value="administrador">Administrador</option>
@@ -118,7 +137,7 @@ const getRoleLabel = (role) => {
 
                         <select
                             v-model="statusFilter"
-                            class="h-10 rounded-lg border border-gray-200 bg-white pl-3 pr-8 text-sm text-gray-700 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF]"
+                            class="h-10 rounded-lg border border-gray-200 bg-white pl-4 pr-8 text-sm text-gray-700 focus:border-[#465FFF] focus:ring-1 focus:ring-[#465FFF]"
                         >
                             <option value="todos">Todos los estados</option>
                             <option value="activos">Activos</option>
@@ -134,14 +153,14 @@ const getRoleLabel = (role) => {
                 <!-- DESKTOP TABLE -->
                 <div class="hidden md:block overflow-x-auto">
                     <table class="w-full text-left whitespace-nowrap">
-                        <thead class="border-b border-gray-100 bg-gray-50/75 text-gray-500 text-xs font-medium">
+                        <thead class="sticky top-0 z-10 border-b border-gray-200/70 bg-gray-50/90 backdrop-blur-md text-gray-500 text-xs font-medium">
                             <tr>
-                                <th class="px-6 py-3.5">Usuario</th>
-                                <th class="px-4 py-3.5 text-center">Rol</th>
-                                <th class="px-4 py-3.5 text-center">Estado</th>
-                                <th class="px-4 py-3.5 text-center">Permisos</th>
-                                <th class="px-4 py-3.5">Correo</th>
-                                <th class="px-6 py-3.5 text-right">Acciones</th>
+                                <th class="px-6 py-4">Usuario</th>
+                                <th class="px-4 py-4 text-center">Rol</th>
+                                <th class="px-4 py-4 text-center">Estado</th>
+                                <th class="px-4 py-4 text-center">Permisos</th>
+                                <th class="px-4 py-4">Correo</th>
+                                <th class="px-6 py-4 text-right">Acciones</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 text-sm">
@@ -152,8 +171,8 @@ const getRoleLabel = (role) => {
                                 :class="{ 'opacity-65 bg-gray-50/40': !user.activo }"
                             >
                                 <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <div class="h-9 w-9 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200 overflow-hidden shrink-0">
+                                    <div class="flex items-center gap-4">
+                                        <div class="h-10 w-9 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200 overflow-hidden shrink-0">
                                             <img v-if="user.foto_path" :src="'/storage/' + user.foto_path" class="h-full w-full object-cover" />
                                             <span v-else class="text-xs font-semibold text-[#465FFF]">{{ user.name.charAt(0) }}</span>
                                         </div>
@@ -165,14 +184,14 @@ const getRoleLabel = (role) => {
                                 </td>
 
                                 <td class="px-4 py-4 text-center">
-                                    <span :class="getRoleBadge(user.rol)" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium">
+                                    <span :class="getRoleBadge(user.rol)" class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium">
                                         {{ getRoleLabel(user.rol) }}
                                     </span>
                                 </td>
 
                                 <td class="px-4 py-4 text-center">
                                     <span
-                                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border"
+                                        class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border"
                                         :class="user.activo ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'"
                                     >
                                         {{ user.activo ? 'Activo' : 'Suspendido' }}
@@ -182,17 +201,17 @@ const getRoleLabel = (role) => {
                                 <td class="px-4 py-4 text-center">
                                     <span
                                         v-if="user.rol === 'administrador'"
-                                        class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-purple-50 text-purple-700"
+                                        class="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-purple-50 text-purple-700"
                                     >
                                         Acceso total
                                     </span>
-                                    <div v-else class="inline-flex items-center gap-1.5">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-gray-100 text-gray-700">
+                                    <div v-else class="inline-flex items-center gap-2">
+                                        <span class="inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold bg-gray-100 text-gray-700">
                                             {{ user.permissions_count }} / {{ user.total_permissions }}
                                         </span>
                                         <span
                                             v-if="user.custom_permissions"
-                                            class="text-[10px] font-semibold uppercase text-[#465FFF]"
+                                            class="text-xs leading-4 font-semibold uppercase text-[#465FFF]"
                                         >
                                             Personalizado
                                         </span>
@@ -208,7 +227,7 @@ const getRoleLabel = (role) => {
                                         <Link
                                             v-if="canEditUser(user)"
                                             :href="route('users.edit', user.id)"
-                                            class="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors"
+                                            class="inline-flex items-center gap-2 px-2 h-8 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF] hover:bg-gray-50 shadow-theme-xs transition-colors"
                                             title="Editar usuario y permisos"
                                         >
                                             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -221,7 +240,7 @@ const getRoleLabel = (role) => {
                                             v-if="canToggleOrDelete(user)"
                                             type="button"
                                             @click="toggleActive(user)"
-                                            class="inline-flex items-center px-2.5 h-8 rounded-lg border text-xs font-medium shadow-theme-xs transition-colors"
+                                            class="inline-flex items-center px-2 h-8 rounded-lg border text-xs font-medium shadow-theme-xs transition-colors"
                                             :class="user.activo
                                                 ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
                                                 : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'"
@@ -246,7 +265,7 @@ const getRoleLabel = (role) => {
                             </tr>
 
                             <tr v-if="filteredUsers.length === 0">
-                                <td colspan="6" class="px-6 py-12 text-center text-gray-400 text-sm">
+                                <td colspan="6" class="px-6 py-12 text-center text-gray-500 text-sm">
                                     No se encontraron usuarios con ese filtro.
                                 </td>
                             </tr>
@@ -259,11 +278,11 @@ const getRoleLabel = (role) => {
                     <div
                         v-for="user in filteredUsers"
                         :key="user.id"
-                        class="p-4 space-y-3"
+                        class="p-4 space-y-4"
                         :class="{ 'opacity-70 bg-gray-50/60': !user.activo }"
                     >
                         <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-3 min-w-0">
+                            <div class="flex items-center gap-4 min-w-0">
                                 <div class="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center border border-gray-200 overflow-hidden shrink-0">
                                     <img v-if="user.foto_path" :src="'/storage/' + user.foto_path" class="h-full w-full object-cover" />
                                     <span v-else class="text-sm font-semibold text-[#465FFF]">{{ user.name.charAt(0) }}</span>
@@ -274,7 +293,7 @@ const getRoleLabel = (role) => {
                                 </div>
                             </div>
                             <span
-                                class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border shrink-0"
+                                class="inline-flex items-center px-2 py-1 rounded-full text-xs leading-4 font-medium border shrink-0"
                                 :class="user.activo ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'"
                             >
                                 {{ user.activo ? 'Activo' : 'Suspendido' }}
@@ -282,10 +301,10 @@ const getRoleLabel = (role) => {
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2 text-xs">
-                            <span :class="getRoleBadge(user.rol)" class="inline-flex items-center px-2 py-0.5 rounded-full font-medium">
+                            <span :class="getRoleBadge(user.rol)" class="inline-flex items-center px-2 py-1 rounded-full font-medium">
                                 {{ getRoleLabel(user.rol) }}
                             </span>
-                            <span class="px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 font-medium">
+                            <span class="px-2 py-1 rounded-md bg-gray-100 text-gray-700 font-medium">
                                 {{ user.rol === 'administrador' ? 'Acceso total' : `${user.permissions_count}/${user.total_permissions} permisos` }}
                             </span>
                         </div>
@@ -294,7 +313,7 @@ const getRoleLabel = (role) => {
                             <Link
                                 v-if="canEditUser(user)"
                                 :href="route('users.edit', user.id)"
-                                class="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF]"
+                                class="px-4 py-2 rounded-lg border border-gray-200 bg-white text-xs font-medium text-gray-700 hover:border-[#465FFF] hover:text-[#465FFF]"
                             >
                                 Editar / Permisos
                             </Link>
@@ -302,7 +321,7 @@ const getRoleLabel = (role) => {
                                 v-if="canToggleOrDelete(user)"
                                 type="button"
                                 @click="toggleActive(user)"
-                                class="px-3 py-1.5 rounded-lg border text-xs font-medium"
+                                class="px-4 py-2 rounded-lg border text-xs font-medium"
                                 :class="user.activo
                                     ? 'border-amber-200 bg-amber-50 text-amber-700'
                                     : 'border-emerald-200 bg-emerald-50 text-emerald-700'"
@@ -313,13 +332,13 @@ const getRoleLabel = (role) => {
                                 v-if="canToggleOrDelete(user)"
                                 type="button"
                                 @click="deleteUser(user)"
-                                class="px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-xs font-medium text-red-700"
+                                class="px-4 py-2 rounded-lg border border-red-200 bg-red-50 text-xs font-medium text-red-700"
                             >
                                 Eliminar
                             </button>
                         </div>
                     </div>
-                    <div v-if="filteredUsers.length === 0" class="p-8 text-center text-sm text-gray-400">
+                    <div v-if="filteredUsers.length === 0" class="p-8 text-center text-sm text-gray-500">
                         No se encontraron usuarios.
                     </div>
                 </div>
@@ -327,3 +346,51 @@ const getRoleLabel = (role) => {
         </div>
     </AuthenticatedLayout>
 </template>
+
+<style scoped>
+.page-hero {
+    background-image:
+        radial-gradient(640px 220px at 0% 0%, rgba(70, 95, 255, 0.065), transparent 65%),
+        radial-gradient(480px 200px at 100% 0%, rgba(18, 183, 106, 0.05), transparent 65%);
+}
+
+@keyframes pageRise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.page-rise {
+    animation: pageRise 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-modal-enter-active,
+.page-modal-leave-active,
+.zenfi-modal-enter-active,
+.zenfi-modal-leave-active {
+    transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-modal-enter-from,
+.page-modal-leave-to,
+.zenfi-modal-enter-from,
+.zenfi-modal-leave-to {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-rise,
+    .page-modal-enter-active,
+    .page-modal-leave-active,
+    .zenfi-modal-enter-active,
+    .zenfi-modal-leave-active {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+</style>

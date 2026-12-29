@@ -683,7 +683,7 @@ function refreshCalendar(forceNetwork = true) {
                                 type="button"
                                 @click="sideTab = tab.key"
                                 class="rounded-lg py-2 transition-all"
-                                :class="sideTab === tab.key ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-700'"
+                                :class="sideTab === tab.key ? 'bg-white text-gray-900 shadow-theme-xs' : 'text-gray-500 hover:text-gray-700'"
                             >
                                 {{ tab.label }}
                             </button>

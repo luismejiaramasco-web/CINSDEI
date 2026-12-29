@@ -251,7 +251,7 @@ const subscribeToPush = async () => {
         <div 
             v-if="isMobileSidebarOpen"
             @click="closeMobileSidebar"
-            class="fixed inset-0 z-[60] bg-gray-900/55 backdrop-blur-xs lg:hidden"
+            class="fixed inset-0 z-[60] bg-gray-900/55 backdrop-blur-sm lg:hidden"
             aria-hidden="true"
         ></div>
 
@@ -260,13 +260,13 @@ const subscribeToPush = async () => {
             class="fixed inset-y-0 left-0 z-[70] flex h-[100dvh] flex-col border-r border-gray-200 bg-white transition-all duration-200 lg:static lg:z-auto select-none pt-safe pb-safe shrink-0"
             :class="[
                 isMobileSidebarOpen ? 'translate-x-0 w-72 max-w-[85vw] shadow-2xl' : '-translate-x-full w-72 lg:translate-x-0 lg:shadow-none',
-                isSidebarOpen ? 'lg:w-64 xl:w-72 px-4' : 'lg:w-20 px-3'
+                isSidebarOpen ? 'lg:w-64 xl:w-72 px-4' : 'lg:w-20 px-4'
             ]"
         >
             <!-- Sidebar Header -->
-            <div class="flex items-center justify-between py-4 lg:py-5 border-b border-gray-100 shrink-0">
-                <Link :href="route('dashboard')" @click="closeMobileSidebar" class="flex items-center gap-2.5 min-w-0">
-                    <ApplicationLogo class="h-8 lg:h-9 w-auto shrink-0" />
+            <div class="flex items-center justify-between py-4 lg:py-6 border-b border-gray-100 shrink-0">
+                <Link :href="route('dashboard')" @click="closeMobileSidebar" class="flex items-center gap-2 min-w-0">
+                    <ApplicationLogo class="h-8 lg:h-10 w-auto shrink-0" />
                     <span v-if="isSidebarOpen || isMobileSidebarOpen" class="font-extrabold text-gray-900 text-xl tracking-tight truncate">
                         CINS<span class="text-[#465FFF]">DEI</span>
                     </span>
@@ -276,7 +276,7 @@ const subscribeToPush = async () => {
                     type="button"
                     @click="closeMobileSidebar"
                     aria-label="Cerrar menú"
-                    class="lg:hidden inline-flex h-11 w-11 items-center justify-center text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-xl shrink-0"
+                    class="lg:hidden inline-flex h-10 w-11 items-center justify-center text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-xl shrink-0"
                 >
                     <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -285,10 +285,10 @@ const subscribeToPush = async () => {
             </div>
 
             <!-- Navigation Links -->
-            <div class="flex-1 overflow-y-auto overscroll-contain py-5 space-y-5 no-scrollbar">
+            <div class="flex-1 overflow-y-auto overscroll-contain py-6 space-y-6 no-scrollbar">
                 <!-- Operaciones -->
                 <div v-if="navigation.length > 0 || can('facturacion.access')">
-                    <h3 v-if="isSidebarOpen || isMobileSidebarOpen" class="mb-2.5 px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                    <h3 v-if="isSidebarOpen || isMobileSidebarOpen" class="mb-2 px-4 text-xs leading-4 font-bold uppercase tracking-wider text-gray-500">
                         Operaciones
                     </h3>
                     <ul class="flex flex-col gap-1">
@@ -353,7 +353,7 @@ const subscribeToPush = async () => {
 
                 <!-- Concentrados -->
                 <div v-if="concentradosNavigation.length > 0">
-                    <h3 v-if="isSidebarOpen || isMobileSidebarOpen" class="mb-2.5 px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                    <h3 v-if="isSidebarOpen || isMobileSidebarOpen" class="mb-2 px-4 text-xs leading-4 font-bold uppercase tracking-wider text-gray-500">
                         Concentrados
                     </h3>
                     <ul class="flex flex-col gap-1">
@@ -392,7 +392,7 @@ const subscribeToPush = async () => {
 
                 <!-- Administración -->
                 <div v-if="adminNavigation.length > 0">
-                    <h3 v-if="isSidebarOpen || isMobileSidebarOpen" class="mb-2.5 px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                    <h3 v-if="isSidebarOpen || isMobileSidebarOpen" class="mb-2 px-4 text-xs leading-4 font-bold uppercase tracking-wider text-gray-500">
                         Administración
                     </h3>
                     <ul class="flex flex-col gap-1">
@@ -431,11 +431,11 @@ const subscribeToPush = async () => {
             </div>
 
             <!-- Sidebar Footer / Collapse toggle (Desktop lg+) -->
-            <div class="py-3.5 border-t border-gray-100 hidden lg:flex justify-center shrink-0">
+            <div class="py-4 border-t border-gray-100 hidden lg:flex justify-center shrink-0">
                 <button 
                     type="button"
                     @click="toggleSidebar"
-                    class="p-2 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors w-full flex items-center justify-center gap-2"
+                    class="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors w-full flex items-center justify-center gap-2"
                     :title="isSidebarOpen ? 'Colapsar menú' : 'Expandir menú'"
                 >
                     <svg class="size-5 transition-transform duration-200" :class="!isSidebarOpen ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -446,8 +446,8 @@ const subscribeToPush = async () => {
             </div>
 
             <!-- Mobile User Section & Logout -->
-            <div class="lg:hidden py-3.5 border-t border-gray-100 space-y-2.5 shrink-0">
-                <div class="flex items-center gap-3 px-2">
+            <div class="lg:hidden py-4 border-t border-gray-100 space-y-2 shrink-0">
+                <div class="flex items-center gap-4 px-2">
                     <div class="size-10 overflow-hidden rounded-lg border border-gray-200 bg-gray-100 flex items-center justify-center shrink-0">
                         <img 
                             v-if="$page.props.auth.user.foto_path" 
@@ -461,14 +461,14 @@ const subscribeToPush = async () => {
                     </div>
                     <div class="min-w-0 flex-1">
                         <p class="text-sm font-semibold text-gray-800 truncate">{{ $page.props.auth.user.name }}</p>
-                        <p class="text-xs text-gray-400 capitalize">{{ userRole || 'Operador' }}</p>
+                        <p class="text-xs text-gray-500 capitalize">{{ userRole || 'Operador' }}</p>
                     </div>
                 </div>
                 <div class="flex flex-col gap-1">
                     <Link 
                         :href="route('profile.edit')" 
                         @click="closeMobileSidebar"
-                        class="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50 rounded-lg"
+                        class="flex items-center gap-2 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 rounded-lg"
                     >
                         <svg class="size-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -479,7 +479,7 @@ const subscribeToPush = async () => {
                         v-if="can('company.manage')"
                         :href="route('company.edit')" 
                         @click="closeMobileSidebar"
-                        class="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50 rounded-lg"
+                        class="flex items-center gap-2 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 rounded-lg"
                     >
                         <svg class="size-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
@@ -490,7 +490,7 @@ const subscribeToPush = async () => {
                         :href="route('logout')" 
                         method="post" 
                         as="button" 
-                        class="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium text-[#F04438] hover:bg-red-50 rounded-lg w-full text-left"
+                        class="flex items-center gap-2 px-4 py-2 text-xs font-medium text-[#F04438] hover:bg-red-50 rounded-lg w-full text-left"
                     >
                         <svg class="size-4 text-[#F04438]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -504,10 +504,10 @@ const subscribeToPush = async () => {
         <!-- CONTENT AREA (HEADER + MAIN) -->
         <div class="relative flex min-w-0 flex-1 flex-col overflow-hidden">
             <!-- TAILADMIN v2 HEADER (fijo arriba del contenedor de scroll + safe-area iOS PWA) -->
-            <header class="z-30 flex w-full shrink-0 border-b border-gray-200 bg-white pt-safe">
-                <div class="flex grow items-center justify-between gap-2 px-3 py-2.5 sm:px-6 lg:px-8">
+            <header class="z-30 flex w-full shrink-0 border-b border-gray-200/70 bg-white/85 backdrop-blur-md pt-safe">
+                <div class="flex grow items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
                     <!-- Left: Toggle Sidebar, Mobile Logo & Search Input -->
-                    <div class="flex items-center gap-2.5 sm:gap-4 min-w-0">
+                    <div class="flex items-center gap-2 sm:gap-4 min-w-0">
                         <!-- Desktop Sidebar Toggle Button -->
                         <button 
                             type="button"
@@ -527,7 +527,7 @@ const subscribeToPush = async () => {
                             @click="openMobileSidebar"
                             aria-label="Abrir menú de navegación"
                             :aria-expanded="isMobileSidebarOpen"
-                            class="lg:hidden inline-flex h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 shadow-theme-xs active:bg-gray-100 hover:bg-gray-50 cursor-pointer"
+                            class="lg:hidden inline-flex h-10 w-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-white text-gray-700 shadow-theme-xs active:bg-gray-100 hover:bg-gray-50 cursor-pointer"
                         >
                             <svg class="h-6 w-6 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -536,7 +536,7 @@ const subscribeToPush = async () => {
 
                         <!-- Mobile Brand Logo -->
                         <Link :href="route('dashboard')" class="flex items-center gap-2 lg:hidden min-w-0">
-                            <ApplicationLogo class="h-7 w-auto shrink-0" />
+                            <ApplicationLogo class="h-8 w-auto shrink-0" />
                             <span class="font-bold text-gray-900 text-sm tracking-tight truncate">
                                 CINS<span class="text-[#465FFF]">DEI</span>
                             </span>
@@ -545,7 +545,7 @@ const subscribeToPush = async () => {
                         <!-- Global Affiliate Search Input (Desktop md+) -->
                         <form v-if="can('clients.view')" @submit.prevent="submitGlobalSearch" class="hidden md:block w-64 lg:w-80 xl:w-96">
                             <div class="relative flex h-10 w-full items-center rounded-[10px] border border-gray-200 bg-gray-50/60 focus-within:bg-white focus-within:border-[#465FFF] shadow-theme-xs transition-colors">
-                                <div class="flex items-center ps-3 pointer-events-none text-gray-400">
+                                <div class="flex items-center ps-4 pointer-events-none text-gray-500">
                                     <svg class="size-4" viewBox="0 0 20 20" fill="none">
                                         <path d="M14.382 14.383l3.325 3.326m-1.249-8.334a7.082 7.082 0 01-7.083 7.081 7.082 7.082 0 110-14.163 7.082 7.082 0 017.083 7.082z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                                     </svg>
@@ -554,14 +554,14 @@ const subscribeToPush = async () => {
                                     v-model="globalSearch"
                                     type="text" 
                                     placeholder="Buscar afiliado por clave, nombre o RFC..." 
-                                    class="h-full w-full bg-transparent ps-2.5 pe-3 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none border-none ring-0 focus:ring-0"
+                                    class="h-full w-full bg-transparent ps-2 pe-4 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none border-none ring-0 focus:ring-0"
                                 />
                             </div>
                         </form>
                     </div>
 
                     <!-- Right: Notifications & User Profile -->
-                    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <div class="flex items-center gap-2 sm:gap-4 shrink-0">
                         <!-- Push Notification Bell -->
                         <button 
                             type="button"
@@ -578,7 +578,7 @@ const subscribeToPush = async () => {
                         <!-- TailAdmin v2 User Dropdown -->
                         <Dropdown align="right" width="60">
                             <template #trigger>
-                                <button type="button" class="flex items-center gap-2.5 select-none text-left cursor-pointer">
+                                <button type="button" class="flex items-center gap-2 select-none text-left cursor-pointer">
                                     <div class="size-10 overflow-hidden rounded-lg border border-gray-200 bg-gray-100 flex items-center justify-center shrink-0 shadow-theme-xs">
                                         <img 
                                             v-if="$page.props.auth.user.foto_path" 
@@ -599,28 +599,28 @@ const subscribeToPush = async () => {
                                 </button>
                             </template>
                             <template #content>
-                                <div class="px-4 py-3 border-b border-gray-100">
+                                <div class="px-4 py-4 border-b border-gray-100">
                                     <span class="block text-sm font-semibold text-gray-800 truncate">
                                         {{ $page.props.auth.user.name }}
                                     </span>
-                                    <span class="block text-xs text-gray-500 capitalize mt-0.5">
+                                    <span class="block text-xs text-gray-500 capitalize mt-1">
                                         {{ userRole || 'Operador' }}
                                     </span>
                                 </div>
-                                <DropdownLink :href="route('profile.edit')" class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#465FFF]">
+                                <DropdownLink :href="route('profile.edit')" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#465FFF]">
                                     <svg class="size-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                     </svg>
                                     Mi Perfil
                                 </DropdownLink>
-                                <DropdownLink v-if="can('company.manage')" :href="route('company.edit')" class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#465FFF]">
+                                <DropdownLink v-if="can('company.manage')" :href="route('company.edit')" class="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#465FFF]">
                                     <svg class="size-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                                     </svg>
                                     Configuración Empresa
                                 </DropdownLink>
                                 <div class="border-t border-gray-100 my-1"></div>
-                                <DropdownLink :href="route('logout')" method="post" as="button" class="flex items-center gap-2.5 px-4 py-2.5 text-sm text-[#F04438] hover:bg-red-50 w-full text-left font-medium">
+                                <DropdownLink :href="route('logout')" method="post" as="button" class="flex items-center gap-2 px-4 py-2 text-sm text-[#F04438] hover:bg-red-50 w-full text-left font-medium">
                                     <svg class="size-4 text-[#F04438]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                                     </svg>
@@ -634,9 +634,9 @@ const subscribeToPush = async () => {
 
             <!-- MAIN CONTENT WRAPPER (scroll independiente del header para que el botón hamburguesa nunca quede tapado) -->
             <main class="w-full flex-1 overflow-y-auto overflow-x-hidden pb-safe">
-                <div class="mx-auto w-full max-w-[1600px] p-3.5 sm:p-5 md:p-6 2xl:p-8 pb-10">
+                <div class="mx-auto w-full max-w-[1600px] p-4 sm:p-6 md:p-6 2xl:p-8 pb-10">
                     <!-- Page Header Slot -->
-                    <div v-if="$slots.header" class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div v-if="$slots.header" class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <slot name="header" />
                     </div>
 
