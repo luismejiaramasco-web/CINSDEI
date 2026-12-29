@@ -591,7 +591,7 @@ const tipoBadgeClass = (tipo) => {
                             Control de Asistencia
                         </p>
                         <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-                            <span class="size-1.5 rounded-full bg-emerald-500"></span>
+                            <span class="live-dot size-2 rounded-full bg-emerald-500"></span>
                             {{ liveClockText }}
                         </span>
                     </div>
@@ -644,7 +644,7 @@ const tipoBadgeClass = (tipo) => {
                     <button
                         type="button"
                         @click="activeTab === 'personal' ? openCreateEmployee() : openAddPunch()"
-                        class="inline-flex items-center gap-2 rounded-xl bg-[#465FFF] px-4 py-2 text-xs font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] transition-colors"
+                        class="inline-flex items-center gap-2 rounded-xl bg-[#465FFF] px-4 py-2 text-xs font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] active:scale-[0.98] transition-all"
                     >
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -833,7 +833,7 @@ const tipoBadgeClass = (tipo) => {
                 <!-- ========================================================= -->
                 <!-- PESTAÑA 1: HOY EN VIVO                                    -->
                 <!-- ========================================================= -->
-                <div v-if="activeTab === 'hoy'">
+                <div v-if="activeTab === 'hoy'" key="tab-hoy" class="checador-panel-enter">
                     <div class="px-6 py-4 bg-gray-50/60 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
                         <div class="flex flex-wrap items-center gap-2">
                             <button
@@ -904,9 +904,9 @@ const tipoBadgeClass = (tipo) => {
                                                 v-if="emp.foto_path"
                                                 type="button"
                                                 @click="lightboxPhoto = { src: '/storage/' + emp.foto_path, title: `${emp.empleado} — Registro de hoy` }"
-                                                class="h-12 w-12 rounded-xl overflow-hidden ring-1 ring-gray-200 hover:ring-2 hover:ring-[#465FFF] transition-all shrink-0"
+                                                class="group/photo h-12 w-12 rounded-xl overflow-hidden ring-1 ring-gray-200 hover:ring-2 hover:ring-[#465FFF] transition-all shrink-0"
                                             >
-                                                <img :src="'/storage/' + emp.foto_path" :alt="emp.empleado" class="h-full w-full object-cover" />
+                                                <img :src="'/storage/' + emp.foto_path" :alt="emp.empleado" class="h-full w-full object-cover transition-transform duration-200 group-hover/photo:scale-105" />
                                             </button>
                                             <div v-else class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#ECF3FF] text-sm font-semibold text-[#465FFF]">
                                                 {{ initialsOf(emp.empleado) }}
@@ -931,7 +931,7 @@ const tipoBadgeClass = (tipo) => {
                                             class="inline-flex items-center gap-2 rounded-full px-2 py-1 text-xs leading-4 font-semibold"
                                             :class="liveStatusMeta(emp.estado).cls"
                                         >
-                                            <span class="size-1.5 rounded-full" :class="liveStatusMeta(emp.estado).dot"></span>
+                                            <span class="size-1.5 rounded-full" :class="[liveStatusMeta(emp.estado).dot, emp.estado === 'en_turno' ? 'live-dot' : '']"></span>
                                             {{ liveStatusMeta(emp.estado).label }}
                                         </span>
                                     </td>
@@ -997,7 +997,7 @@ const tipoBadgeClass = (tipo) => {
                 <!-- ========================================================= -->
                 <!-- PESTAÑA 2: HORAS POR SEMANA (MATRIZ LUN–DOM)              -->
                 <!-- ========================================================= -->
-                <div v-else-if="activeTab === 'semanal'">
+                <div v-else-if="activeTab === 'semanal'" key="tab-semanal" class="checador-panel-enter">
                     <div class="px-6 py-4 bg-gray-50/60 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:hidden">
                         <div class="flex flex-wrap items-center gap-2">
                             <div class="inline-flex rounded-xl border border-gray-200 bg-white overflow-hidden shadow-theme-xs">
@@ -1158,7 +1158,7 @@ const tipoBadgeClass = (tipo) => {
                 <!-- ========================================================= -->
                 <!-- PESTAÑA 3: CENTRO DE REPORTES (6 REPORTES + ANALÍTICA)    -->
                 <!-- ========================================================= -->
-                <div v-else-if="activeTab === 'reportes'" class="divide-y divide-gray-100">
+                <div v-else-if="activeTab === 'reportes'" key="tab-reportes" class="checador-panel-enter divide-y divide-gray-100">
                     <!-- Barra de periodo + Selector 3x2 de reportes -->
                     <div class="p-6 bg-gray-50/60 space-y-4 print:hidden">
                         <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
@@ -1234,6 +1234,7 @@ const tipoBadgeClass = (tipo) => {
                         </div>
 
                         <!-- Analítica Visual del Periodo (superficie continua sin tarjetas anidadas) -->
+                        <Transition name="checador-fade">
                         <div v-if="showAnalytics && periodAnalytics.topEmployees.length" class="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-gray-200/70 pt-4 border-t border-gray-200/70">
                             <!-- Izquierda: Comparativo de Horas -->
                             <div class="xl:col-span-7 pb-4 xl:pb-0 xl:pr-6 space-y-4">
@@ -1302,6 +1303,7 @@ const tipoBadgeClass = (tipo) => {
                                 </div>
                             </div>
                         </div>
+                        </Transition>
                     </div>
 
                     <!-- Cabecera del reporte activo -->
@@ -1696,7 +1698,7 @@ const tipoBadgeClass = (tipo) => {
                 <!-- ========================================================= -->
                 <!-- PESTAÑA 4: PERSONAL Y PINS                                -->
                 <!-- ========================================================= -->
-                <div v-else>
+                <div v-else key="tab-personal" class="checador-panel-enter">
                     <div v-if="!filteredEmployees.length" class="px-6 py-12 text-center space-y-4">
                         <p class="text-sm font-semibold text-gray-700">No hay empleados para mostrar</p>
                         <button type="button" @click="openCreateEmployee" class="inline-flex px-4 py-2 rounded-xl bg-[#465FFF] text-white text-xs font-semibold">
@@ -1778,8 +1780,9 @@ const tipoBadgeClass = (tipo) => {
         </div>
 
         <!-- DRAWER LATERAL: FICHA INDIVIDUAL DEL COLABORADOR -->
+        <Transition name="checador-drawer">
         <div v-if="selectedProfile" class="fixed inset-0 z-50 flex justify-end bg-gray-900/40 backdrop-blur-sm print:hidden" @click.self="closeEmployeeProfile">
-            <div class="w-full max-w-xl bg-white/95 backdrop-blur-xl h-full shadow-[0_24px_48px_-12px_rgba(16,24,40,0.24)] border-l border-gray-200/80 flex flex-col overflow-hidden">
+            <div class="checador-drawer-panel w-full max-w-xl bg-white/95 backdrop-blur-xl h-full shadow-[0_24px_48px_-12px_rgba(16,24,40,0.24)] border-l border-gray-200/80 flex flex-col overflow-hidden">
                 <!-- Header de Ficha -->
                 <div class="sticky top-0 z-10 px-6 py-6 bg-white/90 backdrop-blur-md border-b border-gray-200/70 flex items-start justify-between gap-4">
                     <div class="flex items-center gap-4 min-w-0">
@@ -1945,10 +1948,12 @@ const tipoBadgeClass = (tipo) => {
                 </div>
             </div>
         </div>
+        </Transition>
 
         <!-- MODAL AGREGAR CHECADA MANUAL -->
+        <Transition name="checador-modal">
         <div v-if="showPunchModal" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm p-4 print:hidden" @click.self="showPunchModal = false">
-            <form @submit.prevent="savePunch" class="w-full max-w-md rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80 overflow-hidden">
+            <form @submit.prevent="savePunch" class="checador-modal-card w-full max-w-md rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80 overflow-hidden">
                 <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                     <div>
                         <h3 class="text-base leading-6 font-semibold text-gray-900">Agregar Checada Manual</h3>
@@ -1991,16 +1996,18 @@ const tipoBadgeClass = (tipo) => {
                 </div>
                 <div class="px-6 py-4 bg-gray-50/75 border-t border-gray-100 flex justify-end gap-2">
                     <button type="button" @click="showPunchModal = false" class="px-4 py-2 rounded-xl border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50">Cancelar</button>
-                    <button type="submit" :disabled="punchForm.processing" class="px-4 py-2 rounded-xl bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] disabled:opacity-60">
+                    <button type="submit" :disabled="punchForm.processing" class="px-4 py-2 rounded-xl bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] active:scale-[0.98] disabled:opacity-60 transition-all">
                         {{ punchForm.processing ? 'Guardando...' : 'Guardar Checada' }}
                     </button>
                 </div>
             </form>
         </div>
+        </Transition>
 
         <!-- MODAL ALTA / EDICIÓN DE EMPLEADO -->
+        <Transition name="checador-modal">
         <div v-if="showEmpModal" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 backdrop-blur-sm p-4 print:hidden" @click.self="showEmpModal = false">
-            <form @submit.prevent="saveEmployee" class="w-full max-w-md rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80 overflow-hidden">
+            <form @submit.prevent="saveEmployee" class="checador-modal-card w-full max-w-md rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80 overflow-hidden">
                 <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                     <div>
                         <h3 class="text-base leading-6 font-semibold text-gray-900">{{ editingEmployee ? 'Editar Empleado' : 'Nuevo Empleado' }}</h3>
@@ -2045,14 +2052,16 @@ const tipoBadgeClass = (tipo) => {
                 </div>
                 <div class="px-6 py-4 bg-gray-50/75 border-t border-gray-100 flex justify-end gap-2">
                     <button type="button" @click="showEmpModal = false" class="px-4 py-2 rounded-xl border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50">Cancelar</button>
-                    <button type="submit" :disabled="empForm.processing" class="px-4 py-2 rounded-xl bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] disabled:opacity-60">
+                    <button type="submit" :disabled="empForm.processing" class="px-4 py-2 rounded-xl bg-[#465FFF] text-white text-xs font-semibold hover:bg-[#3641F5] active:scale-[0.98] disabled:opacity-60 transition-all">
                         {{ empForm.processing ? 'Guardando...' : 'Guardar' }}
                     </button>
                 </div>
             </form>
         </div>
+        </Transition>
 
         <!-- VISOR FOTOGRÁFICO INMERSIVO A PANTALLA COMPLETA -->
+        <Transition name="checador-lightbox">
         <div
             v-if="lightboxPhoto"
             class="fixed inset-0 z-[60] flex flex-col bg-gray-950/95 backdrop-blur-md print:hidden"
@@ -2060,13 +2069,13 @@ const tipoBadgeClass = (tipo) => {
         >
             <div class="flex items-center justify-between gap-4 px-6 py-4 bg-gray-950/70 backdrop-blur-md border-b border-white/10 text-white">
                 <div class="min-w-0">
-                    <p class="text-xs uppercase tracking-wider text-gray-500">Evidencia Fotográfica</p>
+                    <p class="text-xs uppercase tracking-wider text-gray-300">Evidencia Fotográfica</p>
                     <p class="text-sm font-semibold truncate mt-1">{{ lightboxPhoto.title }}</p>
                 </div>
                 <button
                     type="button"
                     @click="lightboxPhoto = null"
-                    class="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors shrink-0"
+                    class="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 active:scale-[0.98] border border-white/15 text-xs font-semibold text-white transition-all shrink-0"
                 >
                     <span>Cerrar</span>
                     <span class="text-gray-300 font-mono">Esc</span>
@@ -2076,10 +2085,11 @@ const tipoBadgeClass = (tipo) => {
                 <img
                     :src="lightboxPhoto.src"
                     :alt="lightboxPhoto.title"
-                    class="max-h-[82vh] max-w-[94vw] w-auto h-auto object-contain rounded-2xl shadow-[0_32px_64px_-16px_rgba(0,0,0,0.75)] ring-1 ring-white/15"
+                    class="checador-lightbox-img max-h-[82vh] max-w-[94vw] w-auto h-auto object-contain rounded-2xl shadow-[0_32px_64px_-16px_rgba(0,0,0,0.75)] ring-1 ring-white/15"
                 />
             </div>
         </div>
+        </Transition>
     </AuthenticatedLayout>
 </template>
 
@@ -2089,6 +2099,108 @@ const tipoBadgeClass = (tipo) => {
     background-image:
         radial-gradient(640px 220px at 0% 0%, rgba(70, 95, 255, 0.065), transparent 65%),
         radial-gradient(480px 200px at 100% 0%, rgba(18, 183, 106, 0.05), transparent 65%);
+}
+
+/* Micro-interacciones contenidas (sin romper jerarquía) */
+@keyframes checador-panel-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.checador-panel-enter {
+    animation: checador-panel-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes checador-live-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(18, 183, 106, 0.42); }
+    50% { box-shadow: 0 0 0 5px rgba(18, 183, 106, 0); }
+}
+.live-dot {
+    animation: checador-live-pulse 2.4s ease-in-out infinite;
+}
+
+.checador-fade-enter-active,
+.checador-fade-leave-active {
+    transition: opacity 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.checador-fade-enter-from,
+.checador-fade-leave-to {
+    opacity: 0;
+    transform: translateY(-6px);
+}
+
+.checador-drawer-enter-active,
+.checador-drawer-leave-active {
+    transition: opacity 220ms ease;
+}
+.checador-drawer-enter-active .checador-drawer-panel,
+.checador-drawer-leave-active .checador-drawer-panel {
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.checador-drawer-enter-from,
+.checador-drawer-leave-to {
+    opacity: 0;
+}
+.checador-drawer-enter-from .checador-drawer-panel,
+.checador-drawer-leave-to .checador-drawer-panel {
+    transform: translateX(100%);
+}
+
+.checador-modal-enter-active,
+.checador-modal-leave-active {
+    transition: opacity 180ms ease;
+}
+.checador-modal-enter-active .checador-modal-card,
+.checador-modal-leave-active .checador-modal-card {
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+.checador-modal-enter-from,
+.checador-modal-leave-to {
+    opacity: 0;
+}
+.checador-modal-enter-from .checador-modal-card,
+.checador-modal-leave-to .checador-modal-card {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+}
+
+.checador-lightbox-enter-active,
+.checador-lightbox-leave-active {
+    transition: opacity 200ms ease;
+}
+.checador-lightbox-enter-active .checador-lightbox-img,
+.checador-lightbox-leave-active .checador-lightbox-img {
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.checador-lightbox-enter-from,
+.checador-lightbox-leave-to {
+    opacity: 0;
+}
+.checador-lightbox-enter-from .checador-lightbox-img,
+.checador-lightbox-leave-to .checador-lightbox-img {
+    transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .checador-panel-enter,
+    .live-dot {
+        animation: none !important;
+    }
+    .checador-fade-enter-active,
+    .checador-fade-leave-active,
+    .checador-drawer-enter-active,
+    .checador-drawer-leave-active,
+    .checador-drawer-enter-active .checador-drawer-panel,
+    .checador-drawer-leave-active .checador-drawer-panel,
+    .checador-modal-enter-active,
+    .checador-modal-leave-active,
+    .checador-modal-enter-active .checador-modal-card,
+    .checador-modal-leave-active .checador-modal-card,
+    .checador-lightbox-enter-active,
+    .checador-lightbox-leave-active,
+    .checador-lightbox-enter-active .checador-lightbox-img,
+    .checador-lightbox-leave-active .checador-lightbox-img {
+        transition: none !important;
+    }
 }
 
 @media print {
