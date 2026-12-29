@@ -1333,4 +1333,79 @@ function refreshCalendar(forceNetwork = true) {
         display: none !important;
     }
 }
+
+/* FullCalendar Modo Oscuro (anula !important del bloque claro local) */
+html.dark .fc .fc-toolbar-title {
+    color: #F8FAFC !important;
+}
+html.dark .fc .fc-button {
+    background-color: #1E293B !important;
+    border-color: #334155 !important;
+    color: #E2E8F0 !important;
+}
+html.dark .fc .fc-button:hover:not(:disabled) {
+    background-color: #273449 !important;
+    border-color: #475569 !important;
+    color: #FFFFFF !important;
+}
+html.dark .fc .fc-button-primary:not(:disabled):active,
+html.dark .fc .fc-button-primary:not(:disabled).fc-button-active {
+    background-color: #465FFF !important;
+    border-color: #465FFF !important;
+    color: #FFFFFF !important;
+}
+html.dark .fc-theme-standard th {
+    background-color: #1E293B !important;
+    border-color: #1F2937 !important;
+    color: #94A3B8 !important;
+}
+html.dark .fc-theme-standard td,
+html.dark .fc-theme-standard .fc-scrollgrid {
+    border-color: #1F2937 !important;
+    background-color: #111827 !important;
+}
+html.dark .fc .fc-day-other {
+    background-color: #0D1424 !important;
+}
+html.dark .fc .fc-daygrid-day-number {
+    color: #CBD5E1 !important;
+}
+html.dark .fc .fc-day-today {
+    background-color: rgba(70, 95, 255, 0.14) !important;
+}
+html.dark .fc .fc-daygrid-more-link {
+    background-color: rgba(70, 95, 255, 0.22) !important;
+    color: #93A8FF !important;
+}
+html.dark .fc .fc-daygrid-more-link:hover {
+    background-color: rgba(70, 95, 255, 0.34) !important;
+}
+html.dark .fc .fc-popover {
+    background-color: rgba(17, 24, 39, 0.96) !important;
+    border-color: #334155 !important;
+}
+html.dark .fc .fc-popover-header {
+    background-color: #1E293B !important;
+    color: #F8FAFC !important;
+}
+html.dark .fc-cinsdei-corte {
+    background-color: rgba(245, 158, 11, 0.18) !important;
+    border-color: rgba(245, 158, 11, 0.38) !important;
+    color: #FCD34D !important;
+}
+html.dark .fc-cinsdei-pago {
+    background-color: rgba(244, 63, 94, 0.18) !important;
+    border-color: rgba(244, 63, 94, 0.38) !important;
+    color: #FDA4AF !important;
+}
+html.dark .fc-cinsdei-credito_automotriz {
+    background-color: rgba(139, 92, 246, 0.2) !important;
+    border-color: rgba(139, 92, 246, 0.4) !important;
+    color: #C4B5FD !important;
+}
+html.dark .fc-cinsdei-appointment {
+    background-color: rgba(70, 95, 255, 0.22) !important;
+    border-color: rgba(70, 95, 255, 0.4) !important;
+    color: #93C5FD !important;
+}
 </style>

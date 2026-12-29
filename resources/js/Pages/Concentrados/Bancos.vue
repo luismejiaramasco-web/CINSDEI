@@ -2,6 +2,9 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
+import { useTheme } from '@/composables/useTheme';
+
+const { isDark } = useTheme();
 
 const props = defineProps({
     rows: { type: Array, default: () => [] },
@@ -216,12 +219,25 @@ const FALLBACK_PALETTE = [
     '#0F766E', '#B45309', '#1E3A8A', '#166534', '#581C87',
 ];
 
-// Mezcla opaca con blanco (evita transparencias en encabezados sticky al hacer scroll)
-const mixWithWhite = (hex, ratio) => {
+// Mezcla opaca con la superficie base (blanco en claro, slate oscuro #111827 en oscuro)
+const mixWithSurface = (hex, ratio) => {
     const clean = hex.replace('#', '');
-    const r = Math.round(parseInt(clean.slice(0, 2), 16) * ratio + 255 * (1 - ratio));
-    const g = Math.round(parseInt(clean.slice(2, 4), 16) * ratio + 255 * (1 - ratio));
-    const b = Math.round(parseInt(clean.slice(4, 6), 16) * ratio + 255 * (1 - ratio));
+    const baseR = isDark.value ? 17 : 255;
+    const baseG = isDark.value ? 24 : 255;
+    const baseB = isDark.value ? 39 : 255;
+    const r = Math.round(parseInt(clean.slice(0, 2), 16) * ratio + baseR * (1 - ratio));
+    const g = Math.round(parseInt(clean.slice(2, 4), 16) * ratio + baseG * (1 - ratio));
+    const b = Math.round(parseInt(clean.slice(4, 6), 16) * ratio + baseB * (1 - ratio));
+    return `rgb(${r}, ${g}, ${b})`;
+};
+
+// Aclara el color del banco para texto legible sobre fondo oscuro
+const bankTextColor = (hex) => {
+    if (!isDark.value) return hex;
+    const clean = hex.replace('#', '');
+    const r = Math.round(parseInt(clean.slice(0, 2), 16) * 0.45 + 255 * 0.55);
+    const g = Math.round(parseInt(clean.slice(2, 4), 16) * 0.45 + 255 * 0.55);
+    const b = Math.round(parseInt(clean.slice(4, 6), 16) * 0.45 + 255 * 0.55);
     return `rgb(${r}, ${g}, ${b})`;
 };
 
@@ -237,32 +253,32 @@ const getBankColor = (banco) => bankColorMap.value[banco] || '#465FFF';
 
 const bankHeaderStyle = (banco) => {
     const hex = getBankColor(banco);
-    return { backgroundColor: hex, color: '#FFFFFF', borderRightColor: 'rgba(255,255,255,0.4)' };
+    return { backgroundColor: hex, color: '#FFFFFF', borderRightColor: 'rgba(255,255,255,0.28)' };
 };
 
 const bankSubHeaderStyle = (banco, isLast) => {
     const hex = getBankColor(banco);
     return {
-        backgroundColor: mixWithWhite(hex, 0.16),
-        color: hex,
-        borderRightColor: mixWithWhite(hex, isLast ? 0.5 : 0.25),
+        backgroundColor: mixWithSurface(hex, isDark.value ? 0.28 : 0.16),
+        color: bankTextColor(hex),
+        borderRightColor: mixWithSurface(hex, isLast ? 0.55 : 0.3),
     };
 };
 
 const bankTotalCellStyle = (banco, isLast, hasCount) => {
     const hex = getBankColor(banco);
     return {
-        backgroundColor: mixWithWhite(hex, 0.11),
-        color: hasCount ? hex : mixWithWhite(hex, 0.35),
-        borderRightColor: mixWithWhite(hex, isLast ? 0.5 : 0.22),
+        backgroundColor: mixWithSurface(hex, isDark.value ? 0.2 : 0.11),
+        color: hasCount ? bankTextColor(hex) : (isDark.value ? '#64748B' : mixWithSurface(hex, 0.35)),
+        borderRightColor: mixWithSurface(hex, isLast ? 0.55 : 0.25),
     };
 };
 
 const bankBodyCellStyle = (banco, isLast) => {
     const hex = getBankColor(banco);
     return {
-        backgroundColor: mixWithWhite(hex, 0.055),
-        borderRightColor: mixWithWhite(hex, isLast ? 0.4 : 0.16),
+        backgroundColor: mixWithSurface(hex, isDark.value ? 0.11 : 0.055),
+        borderRightColor: mixWithSurface(hex, isLast ? 0.45 : 0.2),
     };
 };
 
@@ -274,17 +290,17 @@ const bankSiBadgeStyle = (banco) => {
 const bankMobileBlockStyle = (banco) => {
     const hex = getBankColor(banco);
     return {
-        backgroundColor: mixWithWhite(hex, 0.08),
-        borderColor: mixWithWhite(hex, 0.35),
+        backgroundColor: mixWithSurface(hex, isDark.value ? 0.18 : 0.08),
+        borderColor: mixWithSurface(hex, 0.4),
     };
 };
 
 const bankMobileTagStyle = (banco) => {
     const hex = getBankColor(banco);
     return {
-        backgroundColor: mixWithWhite(hex, 0.16),
-        color: hex,
-        borderColor: mixWithWhite(hex, 0.4),
+        backgroundColor: mixWithSurface(hex, isDark.value ? 0.28 : 0.16),
+        color: bankTextColor(hex),
+        borderColor: mixWithSurface(hex, 0.45),
     };
 };
 

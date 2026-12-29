@@ -263,20 +263,25 @@ html.dark .bg-white\/85.backdrop-blur-md {
     background-color: rgba(17, 24, 39, 0.88) !important;
 }
 
-html.dark .bg-gray-50\/40,
-html.dark .bg-gray-50\/50,
-html.dark .bg-gray-50\/60,
-html.dark .bg-gray-50\/70,
-html.dark .bg-gray-50\/75,
-html.dark .bg-gray-50\/80,
-html.dark .bg-slate-50\/50,
-html.dark .bg-slate-50\/70,
-html.dark .bg-gray-100,
-html.dark .bg-gray-100\/80,
-html.dark .bg-gray-100\/90,
-html.dark .bg-slate-100,
+html.dark [class*="bg-gray-50/"],
+html.dark [class*="bg-slate-50/"],
+html.dark [class*="bg-gray-100"],
+html.dark [class*="bg-slate-100"],
 html.dark thead {
     background-color: #1E293B !important;
+}
+
+html.dark [class*="bg-gray-200"],
+html.dark [class*="bg-slate-200"] {
+    background-color: #273449 !important;
+}
+
+/* Botón activo (bg-white) dentro de pestañas segmentadas (bg-gray-100*) */
+html.dark [class*="bg-gray-100"] > .bg-white,
+html.dark [class*="bg-slate-100"] > .bg-white {
+    background-color: #2B3A52 !important;
+    color: #F8FAFC !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
 }
 
 html.dark .hover\:bg-gray-50:hover,
@@ -401,10 +406,8 @@ html.dark input[type="radio"] {
     border-color: #475569;
 }
 
-/* Badges y acentos suaves */
-html.dark .bg-\[\#ECF3FF\],
-html.dark .bg-\[\#ECF3FF\]\/60,
-html.dark .bg-\[\#ECF3FF\]\/50 {
+/* Badges y acentos suaves (incluye todas las variantes de opacidad /20../90 y -100, sin afectar -500) */
+html.dark [class*="bg-[#ECF3FF]"] {
     background-color: rgba(70, 95, 255, 0.18) !important;
 }
 html.dark .text-\[\#465FFF\] {
@@ -412,8 +415,13 @@ html.dark .text-\[\#465FFF\] {
 }
 
 html.dark .bg-emerald-50,
-html.dark .bg-emerald-50\/60,
-html.dark .bg-green-50 {
+html.dark [class*="bg-emerald-50/"],
+html.dark .bg-emerald-100,
+html.dark [class*="bg-emerald-100/"],
+html.dark .bg-green-50,
+html.dark [class*="bg-green-50/"],
+html.dark .bg-green-100,
+html.dark [class*="bg-green-100/"] {
     background-color: rgba(16, 185, 129, 0.16) !important;
 }
 html.dark .border-emerald-200,
@@ -429,9 +437,13 @@ html.dark .text-green-800 {
 }
 
 html.dark .bg-amber-50,
-html.dark .bg-amber-50\/50,
-html.dark .bg-amber-50\/60,
-html.dark .bg-yellow-50 {
+html.dark [class*="bg-amber-50/"],
+html.dark .bg-amber-100,
+html.dark [class*="bg-amber-100/"],
+html.dark .bg-yellow-50,
+html.dark [class*="bg-yellow-50/"],
+html.dark .bg-yellow-100,
+html.dark [class*="bg-yellow-100/"] {
     background-color: rgba(245, 158, 11, 0.16) !important;
 }
 html.dark .border-amber-200,
@@ -446,7 +458,13 @@ html.dark .text-yellow-800 {
 }
 
 html.dark .bg-red-50,
-html.dark .bg-rose-50 {
+html.dark [class*="bg-red-50/"],
+html.dark .bg-red-100,
+html.dark [class*="bg-red-100/"],
+html.dark .bg-rose-50,
+html.dark [class*="bg-rose-50/"],
+html.dark .bg-rose-100,
+html.dark [class*="bg-rose-100/"] {
     background-color: rgba(244, 63, 94, 0.16) !important;
 }
 html.dark .border-red-200,
@@ -461,8 +479,17 @@ html.dark .text-rose-600 {
 }
 
 html.dark .bg-blue-50,
+html.dark [class*="bg-blue-50/"],
+html.dark .bg-blue-100,
+html.dark [class*="bg-blue-100/"],
 html.dark .bg-indigo-50,
-html.dark .bg-sky-50 {
+html.dark [class*="bg-indigo-50/"],
+html.dark .bg-indigo-100,
+html.dark [class*="bg-indigo-100/"],
+html.dark .bg-sky-50,
+html.dark [class*="bg-sky-50/"],
+html.dark .bg-sky-100,
+html.dark [class*="bg-sky-100/"] {
     background-color: rgba(59, 130, 246, 0.16) !important;
 }
 html.dark .border-blue-200,
@@ -477,7 +504,13 @@ html.dark .text-sky-700 {
 }
 
 html.dark .bg-purple-50,
-html.dark .bg-violet-50 {
+html.dark [class*="bg-purple-50/"],
+html.dark .bg-purple-100,
+html.dark [class*="bg-purple-100/"],
+html.dark .bg-violet-50,
+html.dark [class*="bg-violet-50/"],
+html.dark .bg-violet-100,
+html.dark [class*="bg-violet-100/"] {
     background-color: rgba(139, 92, 246, 0.18) !important;
 }
 html.dark .border-purple-200,
