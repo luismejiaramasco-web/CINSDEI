@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, useForm, router } from '@inertiajs/vue3';
 import AppButton from '@/Components/AppButton.vue';
@@ -233,6 +233,21 @@ const selectedEventId = ref(null);
 const selectedAutoCreditEvent = ref(null);
 const selectedBankEvent = ref(null);
 const copiedField = ref('');
+
+const handleGlobalKeydown = (e) => {
+    if (e.key !== 'Escape') return;
+    if (selectedBankEvent.value) { selectedBankEvent.value = null; return; }
+    if (selectedAutoCreditEvent.value) { selectedAutoCreditEvent.value = null; return; }
+    if (isModalOpen.value) { closeModal(); }
+};
+
+onMounted(() => {
+    window.addEventListener('keydown', handleGlobalKeydown);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', handleGlobalKeydown);
+});
 
 const copyBankText = async (value, key) => {
     if (!value) return;
@@ -534,14 +549,18 @@ function refreshCalendar(forceNetwork = true) {
 
     <AuthenticatedLayout>
         <div class="space-y-6">
-            <!-- Header TailAdmin -->
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <!-- Header Ejecutivo (1 acción primaria clara) -->
+            <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
                 <div>
-                    <h1 class="text-2xl font-bold text-gray-900 tracking-tight">Agenda y Calendario</h1>
-                    <p class="text-sm text-gray-500 mt-0.5">Control de citas, fechas de corte, pagos TDC y créditos automotrices.</p>
+                    <p class="text-xs font-semibold uppercase tracking-widest text-gray-500">
+                        Calendario Operativo
+                    </p>
+                    <h1 class="text-2xl leading-8 font-semibold text-gray-900 tracking-tight mt-1">
+                        Agenda y Calendario
+                    </h1>
                 </div>
                 <div class="w-full sm:w-auto sm:flex sm:items-center">
-                    <AppButton @click="openNewEventModal" variant="primary" class="w-full sm:w-auto justify-center text-xs sm:text-sm rounded-xl">
+                    <AppButton @click="openNewEventModal" variant="primary" class="h-10 w-full sm:w-auto justify-center text-xs rounded-xl">
                         <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                         </svg>
@@ -550,47 +569,51 @@ function refreshCalendar(forceNetwork = true) {
                 </div>
             </div>
 
-            <!-- KPIs del periodo visible (clic para activar/ocultar categoría) -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <button
-                    v-for="kpi in [
-                        { key: 'pago', label: 'Pagos TDC', count: periodStats.pago.count, amount: periodStats.pago.amount, dot: 'bg-rose-500', ring: 'border-rose-200 bg-rose-50/40', text: 'text-rose-700', amtCls: 'text-rose-600' },
-                        { key: 'corte', label: 'Cortes TDC', count: periodStats.corte.count, amount: 0, dot: 'bg-amber-500', ring: 'border-amber-200 bg-amber-50/40', text: 'text-amber-800', amtCls: 'text-amber-700' },
-                        { key: 'credito_automotriz', label: 'Créditos Auto', count: periodStats.credito_automotriz.count, amount: periodStats.credito_automotriz.amount, dot: 'bg-violet-600', ring: 'border-violet-200 bg-violet-50/40', text: 'text-violet-800', amtCls: 'text-violet-700' },
-                        { key: 'appointment', label: 'Citas y Visitas', count: periodStats.appointment.count, amount: 0, dot: 'bg-[#465FFF]', ring: 'border-[#465FFF]/25 bg-[#ECF3FF]/50', text: 'text-[#3641F5]', amtCls: 'text-[#465FFF]' },
-                    ]"
-                    :key="kpi.key"
-                    type="button"
-                    @click="toggleEventType(kpi.key)"
-                    class="text-left rounded-2xl border px-4 py-3.5 transition-all shadow-theme-xs"
-                    :class="activeTypes[kpi.key] ? `${kpi.ring} hover:shadow-sm` : 'border-gray-200 bg-white opacity-55 hover:opacity-85'"
-                >
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold" :class="activeTypes[kpi.key] ? kpi.text : 'text-gray-500'">
-                            <span class="size-2 rounded-full" :class="kpi.dot"></span>
-                            {{ kpi.label }}
-                        </span>
-                        <span class="text-[10px] font-medium uppercase tracking-wide" :class="activeTypes[kpi.key] ? 'text-gray-400' : 'text-gray-400 line-through'">
-                            {{ activeTypes[kpi.key] ? 'Visible' : 'Oculto' }}
-                        </span>
-                    </div>
-                    <div class="mt-2 flex items-baseline justify-between gap-2">
-                        <span class="text-2xl font-bold text-gray-900 tabular-nums">{{ kpi.count }}</span>
-                        <span v-if="kpi.amount > 0" class="text-xs font-mono font-semibold truncate" :class="kpi.amtCls">
-                            ${{ formatMoney(kpi.amount) }}
-                        </span>
-                    </div>
-                </button>
+            <!-- Banda ejecutiva unificada de categorías (clic para filtrar el periodo) -->
+            <div class="agenda-hero agenda-rise relative rounded-2xl border border-gray-200/80 bg-white/95 backdrop-blur-sm shadow-theme-sm overflow-hidden">
+                <div class="h-[2px] w-full bg-gradient-to-r from-[#465FFF]/75 via-[#465FFF]/25 to-emerald-500/45"></div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-gray-100">
+                    <button
+                        v-for="kpi in [
+                            { key: 'pago', label: 'Pagos TDC', count: periodStats.pago.count, amount: periodStats.pago.amount, dot: 'bg-rose-500', bar: 'bg-rose-500', amtCls: 'text-rose-600' },
+                            { key: 'corte', label: 'Cortes TDC', count: periodStats.corte.count, amount: 0, dot: 'bg-amber-500', bar: 'bg-amber-500', amtCls: 'text-amber-700' },
+                            { key: 'credito_automotriz', label: 'Créditos Auto', count: periodStats.credito_automotriz.count, amount: periodStats.credito_automotriz.amount, dot: 'bg-violet-600', bar: 'bg-violet-600', amtCls: 'text-violet-700' },
+                            { key: 'appointment', label: 'Citas y Visitas', count: periodStats.appointment.count, amount: 0, dot: 'bg-[#465FFF]', bar: 'bg-[#465FFF]', amtCls: 'text-[#465FFF]' },
+                        ]"
+                        :key="kpi.key"
+                        type="button"
+                        @click="toggleEventType(kpi.key)"
+                        class="relative text-left px-6 py-4 transition-all hover:bg-gray-50/70"
+                        :class="activeTypes[kpi.key] ? 'opacity-100' : 'opacity-45 hover:opacity-75'"
+                    >
+                        <div class="flex items-center gap-2">
+                            <span class="size-2 rounded-full shrink-0" :class="kpi.dot"></span>
+                            <span class="text-xs font-semibold text-gray-600 truncate" :class="activeTypes[kpi.key] ? '' : 'line-through'">
+                                {{ kpi.label }}
+                            </span>
+                        </div>
+                        <div class="mt-2 flex items-baseline justify-between gap-2">
+                            <span class="text-2xl leading-8 font-bold text-gray-900 tabular-nums">{{ kpi.count }}</span>
+                            <span v-if="kpi.amount > 0" class="text-xs font-mono font-semibold truncate" :class="kpi.amtCls">
+                                ${{ formatMoney(kpi.amount) }}
+                            </span>
+                        </div>
+                        <span
+                            class="absolute inset-x-6 bottom-0 h-[2px] rounded-full transition-opacity"
+                            :class="[kpi.bar, activeTypes[kpi.key] ? 'opacity-70' : 'opacity-0']"
+                        ></span>
+                    </button>
+                </div>
             </div>
 
             <!-- Layout principal: Calendario + Panel lateral Próximos -->
-            <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-5 items-start">
+            <div class="agenda-rise agenda-rise-delay-1 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-6 items-start">
                 <!-- Calendar Card TailAdmin -->
-                <div class="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 sm:p-6 shadow-theme-xs space-y-4">
+                <div class="min-w-0 rounded-2xl border border-gray-200/80 bg-white p-4 sm:p-6 shadow-theme-sm space-y-4">
                     <!-- Barra de búsqueda rápida -->
-                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3.5 border-b border-gray-100">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-gray-100">
                         <div class="relative flex-1 max-w-md">
-                            <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.64 5.64a7.5 7.5 0 0010.61 10.61z" />
                             </svg>
                             <input
@@ -598,19 +621,19 @@ function refreshCalendar(forceNetwork = true) {
                                 @input="onSearchInput"
                                 type="text"
                                 placeholder="Buscar afiliado, clave, banco o cita..."
-                                class="h-10 w-full rounded-xl border border-gray-200 bg-gray-50/70 pl-9 pr-8 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 focus:border-[#465FFF] focus:bg-white focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10 transition"
+                                class="h-10 w-full rounded-xl border border-gray-200 bg-gray-50/70 pl-10 pr-8 text-xs sm:text-sm text-gray-800 placeholder:text-gray-400 focus:border-[#465FFF] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10 transition"
                             />
                             <button
                                 v-if="searchQuery"
                                 type="button"
                                 @click="clearSearch"
-                                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-sm font-bold"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-600 text-sm font-bold"
                                 aria-label="Limpiar búsqueda"
                             >
                                 &times;
                             </button>
                         </div>
-                        <p class="text-[11px] text-gray-400 hidden sm:block">
+                        <p class="text-xs leading-4 text-gray-500 hidden sm:block">
                             Clic en cualquier tarjeta para ver el detalle completo.
                         </p>
                     </div>
@@ -641,11 +664,11 @@ function refreshCalendar(forceNetwork = true) {
                 </div>
 
                 <!-- Panel lateral: Resumen rápido accionable -->
-                <aside class="rounded-2xl border border-gray-200 bg-white shadow-theme-xs overflow-hidden xl:sticky xl:top-6">
-                    <div class="px-4 py-3.5 border-b border-gray-100 space-y-3">
+                <aside class="rounded-2xl border border-gray-200/80 bg-white shadow-theme-sm overflow-hidden xl:sticky xl:top-6">
+                    <div class="px-4 py-4 bg-white/85 backdrop-blur-md border-b border-gray-200/70 space-y-4">
                         <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-sm font-bold text-gray-900">Agenda Rápida</h2>
-                            <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600 tabular-nums">
+                            <h2 class="text-base leading-6 font-semibold text-gray-900">Agenda Rápida</h2>
+                            <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-1 text-xs leading-4 font-semibold text-gray-600 tabular-nums">
                                 {{ sideTotalCount }}
                             </span>
                         </div>
@@ -659,7 +682,7 @@ function refreshCalendar(forceNetwork = true) {
                                 :key="tab.key"
                                 type="button"
                                 @click="sideTab = tab.key"
-                                class="rounded-lg py-1.5 transition-all"
+                                class="rounded-lg py-2 transition-all"
                                 :class="sideTab === tab.key ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-700'"
                             >
                                 {{ tab.label }}
@@ -667,63 +690,65 @@ function refreshCalendar(forceNetwork = true) {
                         </div>
                     </div>
 
-                    <div class="max-h-[640px] overflow-y-auto divide-y divide-gray-100">
-                        <div v-if="sideAgendaGroups.length === 0" class="px-5 py-10 text-center">
+                    <div :key="sideTab" class="agenda-panel-enter max-h-[640px] overflow-y-auto divide-y divide-gray-100">
+                        <div v-if="sideAgendaGroups.length === 0" class="px-6 py-10 text-center">
                             <p class="text-sm font-medium text-gray-600">Sin eventos para mostrar</p>
-                            <p class="text-xs text-gray-400 mt-1">Prueba cambiando el rango, el filtro o la búsqueda.</p>
+                            <p class="text-xs text-gray-500 mt-1">Prueba cambiando el rango, el filtro o la búsqueda.</p>
                         </div>
 
-                        <div v-for="group in sideAgendaGroups" :key="group.date" class="p-3.5 space-y-2">
-                            <div class="flex items-center justify-between px-1">
-                                <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">{{ group.heading }}</span>
-                                <span class="text-[10px] font-semibold text-gray-400">{{ group.items.length }}</span>
+                        <div v-for="group in sideAgendaGroups" :key="group.date">
+                            <div class="sticky top-0 z-10 px-4 py-2 bg-gray-50/90 backdrop-blur-md border-b border-gray-100 flex items-center justify-between">
+                                <span class="text-xs leading-4 font-semibold uppercase tracking-wider text-gray-500">{{ group.heading }}</span>
+                                <span class="text-xs leading-4 font-semibold text-gray-500 tabular-nums">{{ group.items.length }}</span>
                             </div>
 
-                            <button
-                                v-for="ev in group.items"
-                                :key="ev.id"
-                                type="button"
-                                @click="openRawEvent(ev)"
-                                class="w-full text-left rounded-xl border p-2.5 transition-all hover:shadow-xs"
-                                :class="{
-                                    'border-rose-200/80 bg-rose-50/40 hover:bg-rose-50/80': ev.type === 'pago',
-                                    'border-amber-200/80 bg-amber-50/40 hover:bg-amber-50/80': ev.type === 'corte',
-                                    'border-violet-200/80 bg-violet-50/40 hover:bg-violet-50/80': ev.type === 'credito_automotriz',
-                                    'border-[#C7D7FE] bg-[#ECF3FF]/40 hover:bg-[#ECF3FF]/80': !ev.type || ev.type === 'appointment',
-                                }"
-                            >
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5">
-                                            <span
-                                                class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-tight"
-                                                :class="{
-                                                    'bg-rose-100 text-rose-700': ev.type === 'pago',
-                                                    'bg-amber-100 text-amber-800': ev.type === 'corte',
-                                                    'bg-violet-100 text-violet-700': ev.type === 'credito_automotriz',
-                                                    'bg-[#DDE7FF] text-[#3641F5]': !ev.type || ev.type === 'appointment',
-                                                }"
-                                            >
-                                                {{ ev.type === 'pago' ? 'Pago' : ev.type === 'corte' ? 'Corte' : ev.type === 'credito_automotriz' ? 'Auto' : 'Cita' }}
-                                            </span>
-                                            <span class="text-xs font-bold text-gray-900 truncate">
-                                                {{ ev.bank_details?.banco || ev.credit_details?.acreedor || ev.title }}
-                                            </span>
+                            <div class="divide-y divide-gray-100">
+                                <button
+                                    v-for="ev in group.items"
+                                    :key="ev.id"
+                                    type="button"
+                                    @click="openRawEvent(ev)"
+                                    class="w-full text-left px-4 py-4 border-l-[3px] hover:bg-gray-50/80 transition-colors"
+                                    :class="{
+                                        'border-l-rose-500': ev.type === 'pago',
+                                        'border-l-amber-500': ev.type === 'corte',
+                                        'border-l-violet-600': ev.type === 'credito_automotriz',
+                                        'border-l-[#465FFF]': !ev.type || ev.type === 'appointment',
+                                    }"
+                                >
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2">
+                                                <span
+                                                    class="inline-block px-2 py-1 rounded text-xs leading-4 font-semibold"
+                                                    :class="{
+                                                        'bg-rose-50 text-rose-700': ev.type === 'pago',
+                                                        'bg-amber-50 text-amber-800': ev.type === 'corte',
+                                                        'bg-violet-50 text-violet-700': ev.type === 'credito_automotriz',
+                                                        'bg-[#ECF3FF] text-[#3641F5]': !ev.type || ev.type === 'appointment',
+                                                    }"
+                                                >
+                                                    {{ ev.type === 'pago' ? 'Pago' : ev.type === 'corte' ? 'Corte' : ev.type === 'credito_automotriz' ? 'Auto' : 'Cita' }}
+                                                </span>
+                                                <span class="text-sm font-semibold text-gray-900 truncate">
+                                                    {{ ev.bank_details?.banco || ev.credit_details?.acreedor || ev.title }}
+                                                </span>
+                                            </div>
+                                            <p class="text-xs leading-4 text-gray-600 truncate mt-1">
+                                                <span v-if="ev.bank_details?.clave" class="font-mono font-semibold text-gray-500 mr-1">{{ ev.bank_details.clave }}</span>
+                                                {{ ev.bank_details?.afiliado || ev.credit_details?.afiliado || ev.client?.razon_social || ev.description || 'Sin afiliado' }}
+                                            </p>
                                         </div>
-                                        <p class="text-[11px] text-gray-600 truncate mt-1">
-                                            <span v-if="ev.bank_details?.clave" class="font-mono font-semibold text-gray-500 mr-1">{{ ev.bank_details.clave }}</span>
-                                            {{ ev.bank_details?.afiliado || ev.credit_details?.afiliado || ev.client?.razon_social || ev.description || 'Sin afiliado' }}
-                                        </p>
+                                        <span
+                                            v-if="getEventAmount(ev) > 0"
+                                            class="shrink-0 font-mono text-sm font-semibold tabular-nums"
+                                            :class="ev.type === 'credito_automotriz' ? 'text-violet-700' : 'text-rose-600'"
+                                        >
+                                            ${{ formatMoney(getEventAmount(ev)) }}
+                                        </span>
                                     </div>
-                                    <span
-                                        v-if="getEventAmount(ev) > 0"
-                                        class="shrink-0 font-mono text-xs font-bold"
-                                        :class="ev.type === 'credito_automotriz' ? 'text-violet-700' : 'text-rose-600'"
-                                    >
-                                        ${{ formatMoney(getEventAmount(ev)) }}
-                                    </span>
-                                </div>
-                            </button>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </aside>
@@ -731,60 +756,60 @@ function refreshCalendar(forceNetwork = true) {
         </div>
 
         <!-- Modal Detalle Fecha de Corte / Pago TDC o Crédito -->
+        <Transition name="agenda-modal">
         <div v-if="selectedBankEvent" class="fixed z-50 inset-0 overflow-y-auto" role="dialog" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm" aria-hidden="true" @click="selectedBankEvent = null"></div>
+                <div class="fixed inset-0 bg-gray-900/40 backdrop-blur-sm" aria-hidden="true" @click="selectedBankEvent = null"></div>
                 <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
                 <div
-                    class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-theme-lg border transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full"
-                    :class="selectedBankEvent.type === 'pago' ? 'border-rose-200' : 'border-amber-200'"
+                    class="agenda-modal-card inline-block align-bottom bg-white/95 backdrop-blur-xl rounded-2xl text-left overflow-hidden shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80 transform sm:my-8 sm:align-middle sm:max-w-lg sm:w-full"
                 >
                     <div
                         class="h-1.5 w-full"
                         :class="selectedBankEvent.type === 'pago' ? 'bg-rose-500' : 'bg-amber-500'"
                     ></div>
                     <div class="p-6 space-y-4">
-                        <div class="flex items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
+                        <div class="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
                             <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <span
-                                        class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                                        class="inline-block px-2 py-1 rounded-full text-xs leading-4 font-bold"
                                         :class="selectedBankEvent.type === 'pago' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-800'"
                                     >
                                         {{ selectedBankEvent.type === 'pago' ? 'Fecha Límite de Pago' : 'Fecha de Corte' }}
                                     </span>
-                                    <span v-if="selectedBankEvent.categoria" class="px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-semibold uppercase">
+                                    <span v-if="selectedBankEvent.categoria" class="px-2 py-1 rounded bg-gray-100 text-gray-600 text-xs leading-4 font-semibold uppercase">
                                         {{ selectedBankEvent.categoria }}
                                     </span>
                                 </div>
-                                <h3 class="text-lg font-bold text-gray-900 mt-1.5">
+                                <h3 class="text-lg leading-7 font-semibold text-gray-900 mt-2">
                                     {{ selectedBankEvent.banco || 'Tarjeta / Crédito' }}
                                     <span v-if="selectedBankEvent.producto" class="text-sm font-medium text-gray-500">· {{ selectedBankEvent.producto }}</span>
                                 </h3>
-                                <p class="text-xs text-gray-600 mt-0.5">
+                                <p class="text-xs text-gray-600 mt-1">
                                     <span v-if="selectedBankEvent.clave" class="font-mono font-bold text-[#465FFF]">{{ selectedBankEvent.clave }}</span>
                                     <span v-if="selectedBankEvent.clave"> — </span>
                                     <span class="font-semibold">{{ selectedBankEvent.afiliado }}</span>
                                 </p>
                             </div>
-                            <button type="button" @click="selectedBankEvent = null" class="text-gray-400 hover:text-gray-700 text-xl font-bold leading-none">&times;</button>
+                            <button type="button" @click="selectedBankEvent = null" class="text-gray-500 hover:text-gray-700 text-xl font-bold leading-none">&times;</button>
                         </div>
 
-                        <!-- Fechas clave -->
-                        <div class="grid grid-cols-3 gap-2.5 text-xs">
-                            <div class="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                                <span class="text-[11px] text-gray-400 block">Evento</span>
-                                <span class="font-mono font-bold text-gray-900 mt-0.5 block">{{ selectedBankEvent.date }}</span>
+                        <!-- Fechas clave en banda continua -->
+                        <div class="grid grid-cols-3 divide-x divide-gray-100 border-y border-gray-100 -mx-6 px-2 text-xs">
+                            <div class="p-4">
+                                <span class="text-xs leading-4 text-gray-500 block">Evento</span>
+                                <span class="font-mono font-semibold text-gray-900 mt-1 block">{{ selectedBankEvent.date }}</span>
                             </div>
-                            <div class="rounded-xl border border-amber-200/70 bg-amber-50/50 p-3">
-                                <span class="text-[11px] text-amber-700 block">Día de Corte</span>
-                                <span class="font-bold text-amber-900 mt-0.5 block">
+                            <div class="p-4">
+                                <span class="text-xs leading-4 text-amber-700 block">Día de Corte</span>
+                                <span class="font-semibold text-amber-900 mt-1 block">
                                     {{ selectedBankEvent.fecha_corte_exacta || (selectedBankEvent.fecha_corte ? `Día ${selectedBankEvent.fecha_corte}` : '—') }}
                                 </span>
                             </div>
-                            <div class="rounded-xl border border-rose-200/70 bg-rose-50/50 p-3">
-                                <span class="text-[11px] text-rose-700 block">Día de Pago</span>
-                                <span class="font-bold text-rose-900 mt-0.5 block">
+                            <div class="p-4">
+                                <span class="text-xs leading-4 text-rose-700 block">Día de Pago</span>
+                                <span class="font-semibold text-rose-900 mt-1 block">
                                     {{ selectedBankEvent.fecha_pago_exacta || (selectedBankEvent.fecha_pago ? `Día ${selectedBankEvent.fecha_pago}` : '—') }}
                                 </span>
                             </div>
@@ -793,60 +818,60 @@ function refreshCalendar(forceNetwork = true) {
                         <!-- Montos -->
                         <div
                             v-if="selectedBankEvent.adeudo_pago != null || selectedBankEvent.pago_minimo != null || selectedBankEvent.limite != null || selectedBankEvent.disponible != null || selectedBankEvent.saldo != null"
-                            class="grid grid-cols-2 gap-3 text-xs bg-gray-50 p-3.5 rounded-xl border border-gray-100"
+                            class="grid grid-cols-2 gap-4 text-xs pb-4 border-b border-gray-100"
                         >
                             <div v-if="selectedBankEvent.adeudo_pago != null && selectedBankEvent.adeudo_pago !== ''">
-                                <span class="text-gray-400 block">Adeudo / Pago</span>
-                                <span class="font-mono font-bold text-rose-600 text-sm">${{ formatMoney(selectedBankEvent.adeudo_pago) }}</span>
+                                <span class="text-gray-500 block">Adeudo / Pago</span>
+                                <span class="font-mono font-bold text-rose-600 text-base tabular-nums">${{ formatMoney(selectedBankEvent.adeudo_pago) }}</span>
                             </div>
                             <div v-if="selectedBankEvent.pago_minimo != null && selectedBankEvent.pago_minimo !== ''">
-                                <span class="text-gray-400 block">Pago Mínimo</span>
-                                <span class="font-mono font-semibold text-gray-800 text-sm">${{ formatMoney(selectedBankEvent.pago_minimo) }}</span>
+                                <span class="text-gray-500 block">Pago Mínimo</span>
+                                <span class="font-mono font-semibold text-gray-900 text-base tabular-nums">${{ formatMoney(selectedBankEvent.pago_minimo) }}</span>
                             </div>
                             <div v-if="selectedBankEvent.limite != null && selectedBankEvent.limite !== ''">
-                                <span class="text-gray-400 block">Límite de Crédito</span>
-                                <span class="font-mono font-semibold text-gray-800">${{ formatMoney(selectedBankEvent.limite) }}</span>
+                                <span class="text-gray-500 block">Límite de Crédito</span>
+                                <span class="font-mono font-semibold text-gray-800 text-sm tabular-nums">${{ formatMoney(selectedBankEvent.limite) }}</span>
                             </div>
                             <div v-if="selectedBankEvent.disponible != null && selectedBankEvent.disponible !== ''">
-                                <span class="text-gray-400 block">Disponible</span>
-                                <span class="font-mono font-semibold text-emerald-700">${{ formatMoney(selectedBankEvent.disponible) }}</span>
+                                <span class="text-gray-500 block">Disponible</span>
+                                <span class="font-mono font-semibold text-emerald-700 text-sm tabular-nums">${{ formatMoney(selectedBankEvent.disponible) }}</span>
                             </div>
                             <div v-if="selectedBankEvent.saldo != null && selectedBankEvent.saldo !== ''">
-                                <span class="text-gray-400 block">Saldo Cuenta</span>
-                                <span class="font-mono font-semibold text-emerald-700">${{ formatMoney(selectedBankEvent.saldo) }}</span>
+                                <span class="text-gray-500 block">Saldo Cuenta</span>
+                                <span class="font-mono font-semibold text-emerald-700 text-sm tabular-nums">${{ formatMoney(selectedBankEvent.saldo) }}</span>
                             </div>
                         </div>
 
                         <!-- Datos de pago (CLABE / Cuenta / Terminación) -->
                         <div
                             v-if="selectedBankEvent.cuenta_clabe || selectedBankEvent.numero_cuenta || selectedBankEvent.tarjeta_last4"
-                            class="space-y-2 text-xs rounded-xl border border-gray-200 bg-white p-3.5"
+                            class="space-y-2 text-xs"
                         >
                             <div v-if="selectedBankEvent.cuenta_clabe" class="flex items-center justify-between gap-2">
-                                <span class="text-gray-400">CLABE</span>
+                                <span class="text-gray-500">CLABE</span>
                                 <div class="flex items-center gap-2">
                                     <span class="font-mono font-semibold text-gray-800">{{ selectedBankEvent.cuenta_clabe }}</span>
-                                    <button type="button" @click="copyBankText(selectedBankEvent.cuenta_clabe, 'clabe')" class="text-[11px] font-semibold text-[#465FFF] hover:underline">
+                                    <button type="button" @click="copyBankText(selectedBankEvent.cuenta_clabe, 'clabe')" class="text-xs leading-4 font-semibold text-[#465FFF] hover:underline">
                                         {{ copiedField === 'clabe' ? 'Copiada' : 'Copiar' }}
                                     </button>
                                 </div>
                             </div>
                             <div v-if="selectedBankEvent.numero_cuenta && selectedBankEvent.numero_cuenta !== selectedBankEvent.cuenta_clabe" class="flex items-center justify-between gap-2">
-                                <span class="text-gray-400">Cuenta</span>
+                                <span class="text-gray-500">Cuenta</span>
                                 <div class="flex items-center gap-2">
                                     <span class="font-mono font-semibold text-gray-800">{{ selectedBankEvent.numero_cuenta }}</span>
-                                    <button type="button" @click="copyBankText(selectedBankEvent.numero_cuenta, 'cta')" class="text-[11px] font-semibold text-[#465FFF] hover:underline">
+                                    <button type="button" @click="copyBankText(selectedBankEvent.numero_cuenta, 'cta')" class="text-xs leading-4 font-semibold text-[#465FFF] hover:underline">
                                         {{ copiedField === 'cta' ? 'Copiada' : 'Copiar' }}
                                     </button>
                                 </div>
                             </div>
                             <div v-if="selectedBankEvent.tarjeta_last4" class="flex items-center justify-between gap-2">
-                                <span class="text-gray-400">Tarjeta</span>
+                                <span class="text-gray-500">Tarjeta</span>
                                 <span class="font-mono font-semibold text-gray-800">•••• {{ selectedBankEvent.tarjeta_last4 }}</span>
                             </div>
                         </div>
 
-                        <p v-if="selectedBankEvent.observaciones" class="text-xs text-gray-600 bg-gray-50 rounded-lg px-3 py-2 border border-gray-100">
+                        <p v-if="selectedBankEvent.observaciones" class="text-xs text-gray-600 pt-2 border-t border-gray-100">
                             {{ selectedBankEvent.observaciones }}
                         </p>
 
@@ -854,7 +879,7 @@ function refreshCalendar(forceNetwork = true) {
                             <button
                                 type="button"
                                 @click="selectedBankEvent = null"
-                                class="px-4 py-2 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]"
+                                class="h-10 px-4 rounded-xl bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5] active:scale-[0.98] transition-all"
                             >
                                 Cerrar
                             </button>
@@ -863,64 +888,67 @@ function refreshCalendar(forceNetwork = true) {
                 </div>
             </div>
         </div>
+        </Transition>
 
         <!-- Modal Detalle Pago Crédito Automotriz -->
+        <Transition name="agenda-modal">
         <div v-if="selectedAutoCreditEvent" class="fixed z-50 inset-0 overflow-y-auto" role="dialog" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm" aria-hidden="true" @click="selectedAutoCreditEvent = null"></div>
+                <div class="fixed inset-0 bg-gray-900/40 backdrop-blur-sm" aria-hidden="true" @click="selectedAutoCreditEvent = null"></div>
                 <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-theme-lg border border-violet-200 transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                <div class="agenda-modal-card inline-block align-bottom bg-white/95 backdrop-blur-xl rounded-2xl text-left overflow-hidden shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80 transform sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                    <div class="h-1.5 w-full bg-violet-600"></div>
                     <div class="p-6 space-y-4">
-                        <div class="flex items-start justify-between gap-3 border-b border-gray-100 pb-3">
+                        <div class="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
                             <div>
-                                <span class="inline-block px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[11px] font-bold">
+                                <span class="inline-block px-2 py-1 rounded-full bg-violet-100 text-violet-800 text-xs leading-4 font-bold">
                                     Crédito Automotriz · {{ selectedAutoCreditEvent.concepto }}
                                 </span>
-                                <h3 class="text-lg font-bold text-gray-900 mt-1">
+                                <h3 class="text-lg leading-7 font-semibold text-gray-900 mt-1">
                                     {{ selectedAutoCreditEvent.secuencia ? `${selectedAutoCreditEvent.secuencia} - ` : '' }}{{ selectedAutoCreditEvent.afiliado }}
                                 </h3>
                             </div>
-                            <button type="button" @click="selectedAutoCreditEvent = null" class="text-gray-400 hover:text-gray-700 text-xl font-bold">&times;</button>
+                            <button type="button" @click="selectedAutoCreditEvent = null" class="text-gray-500 hover:text-gray-700 text-xl font-bold">&times;</button>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-3 text-xs bg-gray-50 p-3.5 rounded-xl border border-gray-100">
+                        <div class="grid grid-cols-2 gap-4 text-xs border-y border-gray-100 py-4">
                             <div>
-                                <span class="text-gray-400 block">Fecha de Pago</span>
-                                <span class="font-bold text-gray-800">{{ selectedAutoCreditEvent.date }}</span>
+                                <span class="text-gray-500 block">Fecha de Pago</span>
+                                <span class="font-mono font-semibold text-gray-900 mt-1 block">{{ selectedAutoCreditEvent.date }}</span>
                             </div>
                             <div>
-                                <span class="text-gray-400 block">Importe</span>
-                                <span class="font-bold text-violet-700 text-sm">
+                                <span class="text-gray-500 block">Importe</span>
+                                <span class="font-mono font-bold text-violet-700 text-base tabular-nums mt-1 block">
                                     {{ selectedAutoCreditEvent.importe != null ? '$' + Number(selectedAutoCreditEvent.importe).toLocaleString('es-MX', { minimumFractionDigits: 2 }) : '-' }}
                                 </span>
                             </div>
                             <div class="col-span-2">
-                                <span class="text-gray-400 block">Vehículo</span>
-                                <span class="font-semibold text-gray-800">{{ selectedAutoCreditEvent.vehiculo }}</span>
-                                <span v-if="selectedAutoCreditEvent.serie" class="block font-mono text-[11px] text-gray-500">Serie: {{ selectedAutoCreditEvent.serie }}</span>
+                                <span class="text-gray-500 block">Vehículo</span>
+                                <span class="text-sm font-semibold text-gray-900">{{ selectedAutoCreditEvent.vehiculo }}</span>
+                                <span v-if="selectedAutoCreditEvent.serie" class="block font-mono text-xs leading-4 text-gray-500 mt-1">Serie: {{ selectedAutoCreditEvent.serie }}</span>
                             </div>
                             <div class="col-span-2">
-                                <span class="text-gray-400 block">Acreedor</span>
-                                <span class="font-semibold text-gray-800">{{ selectedAutoCreditEvent.acreedor }}</span>
+                                <span class="text-gray-500 block">Acreedor</span>
+                                <span class="text-sm font-semibold text-gray-900">{{ selectedAutoCreditEvent.acreedor }}</span>
                             </div>
                         </div>
 
-                        <div v-if="(selectedAutoCreditEvent.instituciones_pago || []).length" class="space-y-1.5 text-xs">
+                        <div v-if="(selectedAutoCreditEvent.instituciones_pago || []).length" class="space-y-2 text-xs">
                             <p class="font-semibold text-gray-700">Instituciones y Referencias de Pago:</p>
                             <p
                                 v-for="(inst, idx) in selectedAutoCreditEvent.instituciones_pago"
                                 :key="idx"
-                                class="bg-violet-50/70 border border-violet-200 rounded-lg px-3 py-2 text-gray-800"
+                                class="border-l-2 border-violet-500 pl-4 py-1 text-gray-700"
                             >
                                 {{ inst }}
                             </p>
                         </div>
 
-                        <div class="flex justify-end pt-3 border-t border-gray-100">
+                        <div class="flex justify-end pt-4 border-t border-gray-100">
                             <button
                                 type="button"
                                 @click="selectedAutoCreditEvent = null"
-                                class="px-4 py-2 rounded-lg bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5]"
+                                class="h-10 px-4 rounded-xl bg-[#465FFF] text-xs font-semibold text-white hover:bg-[#3641F5] active:scale-[0.98] transition-all"
                             >
                                 Cerrar
                             </button>
@@ -929,61 +957,63 @@ function refreshCalendar(forceNetwork = true) {
                 </div>
             </div>
         </div>
+        </Transition>
 
         <!-- Modal for Create/Edit/View Event -->
+        <Transition name="agenda-modal">
         <div v-if="isModalOpen" class="fixed z-50 inset-0 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
             <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity" aria-hidden="true" @click="closeModal"></div>
+                <div class="fixed inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity" aria-hidden="true" @click="closeModal"></div>
                 <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-                <div class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-theme-lg border border-gray-200 transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                <div class="agenda-modal-card inline-block align-bottom bg-white/95 backdrop-blur-xl rounded-2xl text-left overflow-hidden shadow-[0_24px_48px_-12px_rgba(16,24,40,0.22)] border border-gray-200/80 transform sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
                     <form @submit.prevent="submit">
                         <div class="p-6">
-                            <h3 class="text-lg font-semibold text-gray-800" id="modal-title">
+                            <h3 class="text-lg leading-7 font-semibold text-gray-900" id="modal-title">
                                 {{ isEditing ? 'Ver / Editar Cita' : 'Nueva Cita' }}
                             </h3>
                             <div class="mt-4 space-y-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Título</label>
-                                    <input type="text" v-model="form.title" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Título</label>
+                                    <input type="text" v-model="form.title" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10" required>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Descripción (Opcional)</label>
-                                    <textarea v-model="form.description" rows="3" class="w-full rounded-lg border border-gray-300 bg-transparent p-3 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10"></textarea>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Descripción (Opcional)</label>
+                                    <textarea v-model="form.description" rows="3" class="w-full rounded-lg border border-gray-300 bg-transparent p-4 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10"></textarea>
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Inicio</label>
-                                        <input type="datetime-local" v-model="form.start_time" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Inicio</label>
+                                        <input type="datetime-local" v-model="form.start_time" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10" required>
                                     </div>
                                     <div>
-                                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Fin</label>
-                                        <input type="datetime-local" v-model="form.end_time" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10" required>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Fin</label>
+                                        <input type="datetime-local" v-model="form.end_time" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10" required>
                                     </div>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Afiliado Asociado (Opcional)</label>
-                                    <select v-model="form.client_id" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Afiliado Asociado (Opcional)</label>
+                                    <select v-model="form.client_id" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10">
                                         <option value="">Ninguno</option>
                                         <option v-for="client in clients" :key="client.id" :value="client.id">{{ client.name }}</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1.5">Asignar a otro usuario (Opcional)</label>
-                                    <select v-model="form.assigned_user_id" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-3 focus:ring-[#465FFF]/10">
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Asignar a otro usuario (Opcional)</label>
+                                    <select v-model="form.assigned_user_id" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10">
                                         <option value="">Solo yo</option>
                                         <option v-for="user in users" :key="user.id" :value="user.id">{{ user.name }}</option>
                                     </select>
                                 </div>
                             </div>
                         </div>
-                        <div class="bg-gray-50/75 border-t border-gray-100 px-6 py-4 flex flex-col sm:flex-row-reverse gap-3">
-                            <button type="submit" class="inline-flex items-center justify-center rounded-lg bg-[#465FFF] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-[#3641F5]" :disabled="form.processing">
+                        <div class="bg-gray-50/75 border-t border-gray-100 px-6 py-4 flex flex-col sm:flex-row-reverse gap-4">
+                            <button type="submit" class="inline-flex h-10 items-center justify-center rounded-xl bg-[#465FFF] px-4 text-sm font-semibold text-white shadow-theme-xs hover:bg-[#3641F5] active:scale-[0.98] transition-all" :disabled="form.processing">
                                 Guardar Cita
                             </button>
-                            <button v-if="isEditing" type="button" @click="deleteEvent" class="inline-flex items-center justify-center rounded-lg bg-[#F04438] px-4 py-2.5 text-sm font-medium text-white shadow-theme-xs hover:bg-red-700">
+                            <button v-if="isEditing" type="button" @click="deleteEvent" class="inline-flex h-10 items-center justify-center rounded-xl bg-[#F04438] px-4 text-sm font-semibold text-white shadow-theme-xs hover:bg-red-700 active:scale-[0.98] transition-all">
                                 Eliminar
                             </button>
-                            <button type="button" @click="closeModal" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50">
+                            <button type="button" @click="closeModal" class="inline-flex h-10 items-center justify-center rounded-xl border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 transition-colors">
                                 Cancelar
                             </button>
                         </div>
@@ -991,13 +1021,72 @@ function refreshCalendar(forceNetwork = true) {
                 </div>
             </div>
         </div>
+        </Transition>
     </AuthenticatedLayout>
 </template>
 
 <style>
+/* Iluminación ambiental sutil alineada a la identidad CINSDEI (#465FFF) */
+.agenda-hero {
+    background-image:
+        radial-gradient(640px 220px at 0% 0%, rgba(70, 95, 255, 0.065), transparent 65%),
+        radial-gradient(480px 200px at 100% 0%, rgba(18, 183, 106, 0.05), transparent 65%);
+}
+
+/* Animaciones orgánicas y contenidas */
+@keyframes agenda-rise-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.agenda-rise {
+    animation: agenda-rise-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.agenda-rise-delay-1 {
+    animation-delay: 55ms;
+}
+
+@keyframes agenda-panel-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.agenda-panel-enter {
+    animation: agenda-panel-in 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.agenda-modal-enter-active,
+.agenda-modal-leave-active {
+    transition: opacity 180ms ease;
+}
+.agenda-modal-enter-active .agenda-modal-card,
+.agenda-modal-leave-active .agenda-modal-card {
+    transition: transform 190ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+.agenda-modal-enter-from,
+.agenda-modal-leave-to {
+    opacity: 0;
+}
+.agenda-modal-enter-from .agenda-modal-card,
+.agenda-modal-leave-to .agenda-modal-card {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .agenda-rise,
+    .agenda-panel-enter {
+        animation: none !important;
+    }
+    .agenda-modal-enter-active,
+    .agenda-modal-leave-active,
+    .agenda-modal-enter-active .agenda-modal-card,
+    .agenda-modal-leave-active .agenda-modal-card {
+        transition: none !important;
+    }
+}
+
 /* TailAdmin FullCalendar Overrides */
 .fc .fc-toolbar {
-    margin-bottom: 1.5rem !important;
+    margin-bottom: 1rem !important;
 }
 .fc .fc-toolbar-title {
     font-size: 1.25rem !important;
@@ -1033,7 +1122,7 @@ function refreshCalendar(forceNetwork = true) {
     border-color: #EAECF0 !important;
     padding: 0.7rem 0.5rem !important;
     font-weight: 600 !important;
-    font-size: 0.72rem !important;
+    font-size: 0.75rem !important;
     text-transform: uppercase !important;
     letter-spacing: 0.05em !important;
     color: #667085 !important;
@@ -1072,7 +1161,7 @@ function refreshCalendar(forceNetwork = true) {
     margin-top: 2px !important;
     padding: 2px 6px !important;
     border-radius: 0.375rem !important;
-    font-size: 0.7rem !important;
+    font-size: 0.75rem !important;
     font-weight: 600 !important;
     color: #465FFF !important;
     background-color: #ECF3FF !important;
@@ -1081,9 +1170,11 @@ function refreshCalendar(forceNetwork = true) {
     background-color: #DDE7FF !important;
 }
 .fc .fc-popover {
-    border-radius: 0.875rem !important;
-    border: 1px solid #E5E7EB !important;
-    box-shadow: 0 12px 24px -4px rgba(16, 24, 40, 0.12) !important;
+    border-radius: 1rem !important;
+    border: 1px solid rgba(229, 231, 235, 0.85) !important;
+    background-color: rgba(255, 255, 255, 0.95) !important;
+    backdrop-filter: blur(12px) !important;
+    box-shadow: 0 20px 40px -12px rgba(16, 24, 40, 0.18) !important;
     overflow: hidden !important;
 }
 .fc .fc-popover-header {
@@ -1097,7 +1188,7 @@ function refreshCalendar(forceNetwork = true) {
     cursor: pointer;
     border-radius: 0.5rem !important;
     padding: 3px 6px !important;
-    font-size: 0.72rem !important;
+    font-size: 0.75rem !important;
     font-weight: 600 !important;
     line-height: 1.25 !important;
     box-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.04) !important;
@@ -1130,7 +1221,7 @@ function refreshCalendar(forceNetwork = true) {
 }
 .fc-chip-tag {
     flex-shrink: 0;
-    font-size: 0.62rem;
+    font-size: 0.7rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.02em;
@@ -1139,7 +1230,7 @@ function refreshCalendar(forceNetwork = true) {
 .fc-chip-amt {
     flex-shrink: 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.66rem;
+    font-size: 0.75rem;
     font-weight: 700;
 }
 .fc-chip-card {
@@ -1157,7 +1248,7 @@ function refreshCalendar(forceNetwork = true) {
     min-width: 0;
 }
 .fc-chip-card-title {
-    font-size: 0.73rem;
+    font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.2;
     word-break: break-word;
@@ -1165,14 +1256,14 @@ function refreshCalendar(forceNetwork = true) {
 .fc-chip-card-amt {
     flex-shrink: 0;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     font-weight: 700;
 }
 .fc-chip-card-sub {
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: 0.67rem;
+    font-size: 0.75rem;
     font-weight: 500;
     opacity: 0.9;
     min-width: 0;
