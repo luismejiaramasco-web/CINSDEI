@@ -265,8 +265,10 @@ class OnlyOfficeController extends Controller
         $appUrl = rtrim((string) (config('services.onlyoffice.app_url') ?: $request->getSchemeAndHttpHost()), '/');
         $canEdit = in_array($meta['ext'], self::EDITABLE_EXTENSIONS, true);
         $uiTheme = $request->query('theme') === 'dark' ? 'theme-dark' : 'theme-classic-light';
+        $deviceType = $request->query('device') === 'mobile' ? 'mobile' : 'desktop';
 
         $config = [
+            'type' => $deviceType,
             'documentType' => 'word',
             'document' => [
                 'fileType' => $meta['ext'],
@@ -292,7 +294,14 @@ class OnlyOfficeController extends Controller
                 'customization' => [
                     'autosave' => true,
                     'forcesave' => true,
-                    'compactHeader' => false,
+                    'compactHeader' => true,
+                    'compactToolbar' => false,
+                    'toolbarHideFileName' => true,
+                    'hideRightMenu' => true,
+                    'help' => false,
+                    'feedback' => false,
+                    'about' => false,
+                    'zoom' => -1,
                     'uiTheme' => $uiTheme,
                 ],
             ],
