@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'checador/lookup',
             'checador/registrar',
+            'onlyoffice/callback/*',
         ]);
         $middleware->alias([
             'permission' => \App\Http\Middleware\CheckPermission::class,

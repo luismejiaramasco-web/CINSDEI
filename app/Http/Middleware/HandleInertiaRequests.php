@@ -37,6 +37,7 @@ class HandleInertiaRequests extends Middleware
                 'push_subscriptions_count' => $request->user() ? $request->user()->pushSubscriptions()->count() : 0,
             ],
             'vapid_public_key' => (string) (config('webpush.vapid.public_key') ?: env('VAPID_PUBLIC_KEY', '')),
+            'onlyoffice_enabled' => !empty(config('services.onlyoffice.url')) && !empty(config('services.onlyoffice.jwt_secret')),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

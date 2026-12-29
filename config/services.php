@@ -32,4 +32,11 @@ return [
         'environment' => env('FINKOK_ENVIRONMENT', 'sandbox'),
     ],
 
+    'onlyoffice' => [
+        'url' => rtrim((string) env('ONLYOFFICE_URL', ''), '/'),
+        'internal_url' => rtrim((string) env('ONLYOFFICE_INTERNAL_URL', ''), '/'),
+        'jwt_secret' => (string) env('ONLYOFFICE_JWT_SECRET', ''),
+        'app_url' => rtrim((string) env('ONLYOFFICE_APP_URL', env('APP_URL', '')), '/'),
+    ],
+
 ];

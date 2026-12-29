@@ -1,6 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import ClientSatCredentialsCard from '@/Components/ClientSatCredentialsCard.vue';
+import OnlyOfficeModal from '@/Components/OnlyOfficeModal.vue';
 import { uploadBankContractsChunked } from '@/utils/chunkedBankContractUpload';
 import { Head, Link, useForm, router } from '@inertiajs/vue3';
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
@@ -330,9 +331,49 @@ const docExtStyle = (doc) => {
     return { label: (ext || 'DOC').toUpperCase().slice(0, 4), cls: 'bg-gray-100 text-gray-600 border-gray-200' };
 };
 
+const isWordExt = (extOrDoc) => {
+    const ext = typeof extOrDoc === 'string'
+        ? extOrDoc.toLowerCase()
+        : String(extOrDoc?.file_extension || extOrDoc?.file_name?.split('.').pop() || '').toLowerCase();
+    return ['docx', 'doc', 'odt', 'rtf'].includes(ext);
+};
+
+const onlyOfficeEditor = ref({
+    show: false,
+    configUrl: '',
+    title: '',
+});
+
+const openWordDocumentEditor = (doc, label) => {
+    onlyOfficeEditor.value = {
+        show: true,
+        configUrl: route('onlyoffice.documents.config', doc.id),
+        title: `${label || doc.title || 'Documento'} — ${doc.file_name || ''}`.trim(),
+    };
+};
+
+const openWordContractEditor = (bankIndex, contractIndex, contrato) => {
+    onlyOfficeEditor.value = {
+        show: true,
+        configUrl: route('onlyoffice.contracts.config', { client: props.client.id, bankIndex, contractIndex }),
+        title: contrato?.name || 'Contrato Word',
+    };
+};
+
+const closeOnlyOfficeEditor = () => {
+    onlyOfficeEditor.value = { show: false, configUrl: '', title: '' };
+    setTimeout(() => {
+        router.reload({ only: ['client'], preserveScroll: true });
+    }, 900);
+};
+
 const openDocPreview = (doc, label) => {
     const url = `/storage/${doc.file_path}`;
     const ext = String(doc.file_extension || doc.file_name?.split('.').pop() || '').toLowerCase();
+    if (isWordExt(ext)) {
+        openWordDocumentEditor(doc, label);
+        return;
+    }
     if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
         verifImageViewer.value = {
             url,
@@ -1052,7 +1093,7 @@ const bankBrand = (rawName) => {
                                             @click="openDocPreview(getDocForType(item.key), item.label)"
                                             class="px-4 py-2 rounded-lg bg-[#ECF3FF] text-[#465FFF] text-xs font-semibold hover:bg-[#DCE7FF] transition-colors"
                                         >
-                                            Vista previa
+                                            {{ isWordExt(getDocForType(item.key)) ? 'Editar Word' : 'Vista previa' }}
                                         </button>
                                         <a
                                             :href="'/storage/' + getDocForType(item.key).file_path"
@@ -1539,6 +1580,15 @@ const bankBrand = (rawName) => {
                                         </div>
                                         <div class="flex items-center gap-1 shrink-0">
                                             <button
+                                                v-if="isWordExt(contrato.ext || contrato.name?.split('.').pop())"
+                                                type="button"
+                                                @click="openWordContractEditor(idx, cIdx, contrato)"
+                                                class="px-2 py-1 rounded-md bg-[#ECF3FF] text-[#465FFF] text-xs leading-4 font-semibold hover:opacity-90"
+                                                title="Editar en Word integrado"
+                                            >
+                                                Editar
+                                            </button>
+                                            <button
                                                 type="button"
                                                 @click="openBankContractViewer(idx, cIdx, contrato)"
                                                 class="px-2 py-1 rounded-md bg-gray-100 text-gray-700 text-xs leading-4 font-semibold hover:text-[#465FFF]"
@@ -2001,6 +2051,14 @@ const bankBrand = (rawName) => {
                 </div>
             </Transition>
         </Teleport>
+
+        <!-- Editor Word Integrado (ONLYOFFICE Docs) -->
+        <OnlyOfficeModal
+            :show="onlyOfficeEditor.show"
+            :config-url="onlyOfficeEditor.configUrl"
+            :fallback-title="onlyOfficeEditor.title"
+            @close="closeOnlyOfficeEditor"
+        />
     </AuthenticatedLayout>
 </template>
 

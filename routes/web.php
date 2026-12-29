@@ -7,6 +7,7 @@ use App\Http\Controllers\ClientController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\ConcentradosController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\OnlyOfficeController;
 use App\Http\Controllers\UserController;
 use App\Models\CodigoPostal;
 use Illuminate\Support\Facades\Route;
@@ -66,6 +67,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/clients/{client}/documents/zip', [ClientController::class, 'downloadDocumentsZip'])
         ->middleware('permission:clients.documents')
         ->name('clients.documents.zip');
+
+    // === EDITOR WORD EMBEBIDO (ONLYOFFICE DOCS) ===
+    Route::get('/onlyoffice/documents/{document}/config', [OnlyOfficeController::class, 'documentConfig'])
+        ->middleware('permission:clients.documents')
+        ->name('onlyoffice.documents.config');
+    Route::get('/onlyoffice/clients/{client}/bancos/{bankIndex}/contratos/{contractIndex}/config', [OnlyOfficeController::class, 'contractConfig'])
+        ->middleware('permission:clients.contracts')
+        ->name('onlyoffice.contracts.config');
 
     Route::post('/clients/{client}/summary', [ClientController::class, 'generateSummary'])
         ->middleware('permission:clients.ai_summary')
@@ -241,5 +250,13 @@ Route::get('/sw.js', function () {
         'Service-Worker-Allowed' => '/',
     ]);
 })->name('pwa.sw');
+
+// Endpoints autenticados por JWT HS256 para comunicación directa con ONLYOFFICE Document Server
+Route::get('/onlyoffice/file/{token}', [OnlyOfficeController::class, 'serveFile'])
+    ->where('token', '[A-Za-z0-9\-_\.]+')
+    ->name('onlyoffice.file');
+Route::post('/onlyoffice/callback/{token}', [OnlyOfficeController::class, 'callback'])
+    ->where('token', '[A-Za-z0-9\-_\.]+')
+    ->name('onlyoffice.callback');
 
 require __DIR__.'/auth.php';

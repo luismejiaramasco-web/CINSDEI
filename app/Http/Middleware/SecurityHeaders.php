@@ -21,6 +21,19 @@ class SecurityHeaders
         // Incluimos Google Fonts, Cloudflare Analytics y servicios de IA comunes
         $scriptSrc = "'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com https://static.cloudflareinsights.com";
         $connectSrc = "'self' https://api.openai.com https://generativelanguage.googleapis.com https://fonts.googleapis.com https://fonts.gstatic.com https://cloudflareinsights.com";
+        $frameSrc = "'self' https://www.google.com https://maps.google.com";
+
+        // Permitir el origen configurado de ONLYOFFICE Docs para el editor Word embebido
+        $onlyOfficeUrl = (string) config('services.onlyoffice.url', '');
+        if ($onlyOfficeUrl !== '' && ($parts = parse_url($onlyOfficeUrl)) && !empty($parts['scheme']) && !empty($parts['host'])) {
+            $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+            $origin = "{$parts['scheme']}://{$parts['host']}{$port}";
+            $wsScheme = $parts['scheme'] === 'https' ? 'wss' : 'ws';
+            $wsOrigin = "{$wsScheme}://{$parts['host']}{$port}";
+            $scriptSrc .= " {$origin}";
+            $connectSrc .= " {$origin} {$wsOrigin}";
+            $frameSrc .= " {$origin}";
+        }
 
         // SOPORTE PARA VITE EN DESARROLLO LOCAL
         if (config('app.env') === 'local') {
@@ -40,7 +53,7 @@ class SecurityHeaders
         $csp .= "img-src 'self' data: https: blob:; ";
         $csp .= "media-src 'self' blob:; ";
         $csp .= "connect-src $connectSrc; ";
-        $csp .= "frame-src 'self' https://www.google.com https://maps.google.com; ";
+        $csp .= "frame-src $frameSrc; ";
         $csp .= "frame-ancestors 'self'; ";
         $csp .= "form-action 'self'; ";
 
