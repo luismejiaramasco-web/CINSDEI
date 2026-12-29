@@ -10,7 +10,7 @@ const applyTheme = () => {
     document.documentElement.classList.toggle('dark', dark);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-        meta.setAttribute('content', dark ? '#0B1120' : '#465FFF');
+        meta.setAttribute('content', dark ? '#121214' : '#465FFF');
     }
 };
 

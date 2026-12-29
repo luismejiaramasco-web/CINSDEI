@@ -29,7 +29,7 @@
                     var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
                     document.documentElement.classList.toggle('dark', dark);
                     var meta = document.querySelector('meta[name="theme-color"]');
-                    if (meta) meta.setAttribute('content', dark ? '#0B1120' : '#465FFF');
+                    if (meta) meta.setAttribute('content', dark ? '#121214' : '#465FFF');
                 } catch (e) {}
             })();
         </script>

@@ -219,12 +219,12 @@ const FALLBACK_PALETTE = [
     '#0F766E', '#B45309', '#1E3A8A', '#166534', '#581C87',
 ];
 
-// Mezcla opaca con la superficie base (blanco en claro, slate oscuro #111827 en oscuro)
+// Mezcla opaca con la superficie base (blanco en claro, grafito neutro #1A1B1E en oscuro)
 const mixWithSurface = (hex, ratio) => {
     const clean = hex.replace('#', '');
-    const baseR = isDark.value ? 17 : 255;
-    const baseG = isDark.value ? 24 : 255;
-    const baseB = isDark.value ? 39 : 255;
+    const baseR = isDark.value ? 26 : 255;
+    const baseG = isDark.value ? 27 : 255;
+    const baseB = isDark.value ? 30 : 255;
     const r = Math.round(parseInt(clean.slice(0, 2), 16) * ratio + baseR * (1 - ratio));
     const g = Math.round(parseInt(clean.slice(2, 4), 16) * ratio + baseG * (1 - ratio));
     const b = Math.round(parseInt(clean.slice(4, 6), 16) * ratio + baseB * (1 - ratio));

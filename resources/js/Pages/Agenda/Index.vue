@@ -1334,78 +1334,78 @@ function refreshCalendar(forceNetwork = true) {
     }
 }
 
-/* FullCalendar Modo Oscuro (anula !important del bloque claro local) */
+/* FullCalendar Modo Oscuro grafito neutro (anula !important del bloque claro local) */
 html.dark .fc .fc-toolbar-title {
-    color: #F8FAFC !important;
+    color: #F2F3F5 !important;
 }
 html.dark .fc .fc-button {
-    background-color: #1E293B !important;
-    border-color: #334155 !important;
-    color: #E2E8F0 !important;
+    background-color: #232428 !important;
+    border-color: #363840 !important;
+    color: #E4E5E9 !important;
 }
 html.dark .fc .fc-button:hover:not(:disabled) {
-    background-color: #273449 !important;
-    border-color: #475569 !important;
-    color: #FFFFFF !important;
+    background-color: #2C2E33 !important;
+    border-color: #464952 !important;
+    color: #F2F3F5 !important;
 }
 html.dark .fc .fc-button-primary:not(:disabled):active,
 html.dark .fc .fc-button-primary:not(:disabled).fc-button-active {
-    background-color: #465FFF !important;
-    border-color: #465FFF !important;
-    color: #FFFFFF !important;
+    background-color: #3D52C4 !important;
+    border-color: #3D52C4 !important;
+    color: #F2F3F5 !important;
 }
 html.dark .fc-theme-standard th {
-    background-color: #1E293B !important;
-    border-color: #1F2937 !important;
-    color: #94A3B8 !important;
+    background-color: #232428 !important;
+    border-color: #27292E !important;
+    color: #8F939E !important;
 }
 html.dark .fc-theme-standard td,
 html.dark .fc-theme-standard .fc-scrollgrid {
-    border-color: #1F2937 !important;
-    background-color: #111827 !important;
+    border-color: #27292E !important;
+    background-color: #1A1B1E !important;
 }
 html.dark .fc .fc-day-other {
-    background-color: #0D1424 !important;
+    background-color: #141518 !important;
 }
 html.dark .fc .fc-daygrid-day-number {
-    color: #CBD5E1 !important;
+    color: #C5C7CE !important;
 }
 html.dark .fc .fc-day-today {
-    background-color: rgba(70, 95, 255, 0.14) !important;
+    background-color: rgba(255, 255, 255, 0.04) !important;
 }
 html.dark .fc .fc-daygrid-more-link {
-    background-color: rgba(70, 95, 255, 0.22) !important;
-    color: #93A8FF !important;
+    background-color: #272930 !important;
+    color: #9EB0FF !important;
 }
 html.dark .fc .fc-daygrid-more-link:hover {
-    background-color: rgba(70, 95, 255, 0.34) !important;
+    background-color: #32343A !important;
 }
 html.dark .fc .fc-popover {
-    background-color: rgba(17, 24, 39, 0.96) !important;
-    border-color: #334155 !important;
+    background-color: rgba(26, 27, 30, 0.97) !important;
+    border-color: #363840 !important;
 }
 html.dark .fc .fc-popover-header {
-    background-color: #1E293B !important;
-    color: #F8FAFC !important;
+    background-color: #232428 !important;
+    color: #F2F3F5 !important;
 }
 html.dark .fc-cinsdei-corte {
-    background-color: rgba(245, 158, 11, 0.18) !important;
-    border-color: rgba(245, 158, 11, 0.38) !important;
-    color: #FCD34D !important;
+    background-color: rgba(245, 158, 11, 0.14) !important;
+    border-color: rgba(245, 158, 11, 0.32) !important;
+    color: #EBC058 !important;
 }
 html.dark .fc-cinsdei-pago {
-    background-color: rgba(244, 63, 94, 0.18) !important;
-    border-color: rgba(244, 63, 94, 0.38) !important;
-    color: #FDA4AF !important;
+    background-color: rgba(244, 63, 94, 0.14) !important;
+    border-color: rgba(244, 63, 94, 0.32) !important;
+    color: #EE8A97 !important;
 }
 html.dark .fc-cinsdei-credito_automotriz {
-    background-color: rgba(139, 92, 246, 0.2) !important;
-    border-color: rgba(139, 92, 246, 0.4) !important;
-    color: #C4B5FD !important;
+    background-color: rgba(139, 92, 246, 0.15) !important;
+    border-color: rgba(139, 92, 246, 0.32) !important;
+    color: #BCA8F8 !important;
 }
 html.dark .fc-cinsdei-appointment {
-    background-color: rgba(70, 95, 255, 0.22) !important;
-    border-color: rgba(70, 95, 255, 0.4) !important;
-    color: #93C5FD !important;
+    background-color: rgba(99, 132, 240, 0.15) !important;
+    border-color: rgba(99, 132, 240, 0.32) !important;
+    color: #9EB0FF !important;
 }
 </style>

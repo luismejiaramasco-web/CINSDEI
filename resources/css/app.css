@@ -223,14 +223,14 @@ h1, h2, h3, h4, h5, h6 {
     background: #D1D5DB;
 }
 
-/* === MODO OSCURO GLOBAL (TailAdmin v2 Dark Slate, detecta tema del sistema o manual) === */
+/* === MODO OSCURO GLOBAL (Grafito / Negro Neutro suave, sin tinte azulado) === */
 html.dark {
     color-scheme: dark;
 }
 
 html.dark body {
-    background-color: #0B1120;
-    color: #E2E8F0;
+    background-color: #121214;
+    color: #E4E5E9;
 }
 
 html.dark h1,
@@ -239,13 +239,13 @@ html.dark h3,
 html.dark h4,
 html.dark h5,
 html.dark h6 {
-    color: #F8FAFC;
+    color: #F2F3F5;
 }
 
-/* Superficies base y tarjetas */
+/* Superficies base y tarjetas (grafito neutro descansado para la vista) */
 html.dark .bg-gray-50,
 html.dark .bg-slate-50 {
-    background-color: #0B1120 !important;
+    background-color: #121214 !important;
 }
 
 html.dark .bg-white,
@@ -255,12 +255,17 @@ html.dark .bg-white\/85,
 html.dark .bg-white\/80,
 html.dark .card,
 html.dark .table-container {
-    background-color: #111827 !important;
+    background-color: #1A1B1E !important;
 }
 
 html.dark header.bg-white\/85,
 html.dark .bg-white\/85.backdrop-blur-md {
-    background-color: rgba(17, 24, 39, 0.88) !important;
+    background-color: rgba(26, 27, 30, 0.9) !important;
+}
+
+/* Quitar halo azul de los hero banners en modo oscuro */
+html.dark [class*="-hero"] {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 100%) !important;
 }
 
 html.dark [class*="bg-gray-50/"],
@@ -268,19 +273,19 @@ html.dark [class*="bg-slate-50/"],
 html.dark [class*="bg-gray-100"],
 html.dark [class*="bg-slate-100"],
 html.dark thead {
-    background-color: #1E293B !important;
+    background-color: #232428 !important;
 }
 
 html.dark [class*="bg-gray-200"],
 html.dark [class*="bg-slate-200"] {
-    background-color: #273449 !important;
+    background-color: #2C2E33 !important;
 }
 
 /* Botón activo (bg-white) dentro de pestañas segmentadas (bg-gray-100*) */
 html.dark [class*="bg-gray-100"] > .bg-white,
 html.dark [class*="bg-slate-100"] > .bg-white {
-    background-color: #2B3A52 !important;
-    color: #F8FAFC !important;
+    background-color: #32343A !important;
+    color: #F2F3F5 !important;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
 }
 
@@ -290,10 +295,10 @@ html.dark .hover\:bg-gray-50\/50:hover,
 html.dark .hover\:bg-gray-100:hover,
 html.dark .hover\:bg-slate-50:hover,
 html.dark tbody tr:hover {
-    background-color: rgba(30, 41, 59, 0.85) !important;
+    background-color: rgba(44, 46, 51, 0.72) !important;
 }
 
-/* Bordes y divisores */
+/* Bordes y divisores neutros */
 html.dark .border-gray-100,
 html.dark .border-gray-200,
 html.dark .border-gray-200\/70,
@@ -305,12 +310,12 @@ html.dark .card,
 html.dark .table-container,
 html.dark thead,
 html.dark tbody tr {
-    border-color: #1F2937 !important;
+    border-color: #27292E !important;
 }
 
 html.dark .border-gray-300,
 html.dark .border-slate-300 {
-    border-color: #334155 !important;
+    border-color: #363840 !important;
 }
 
 html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
@@ -318,30 +323,30 @@ html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-gray-200\/70 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-gray-200\/80 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-    border-color: #1F2937 !important;
+    border-color: #27292E !important;
 }
 
 html.dark .ring-gray-200,
 html.dark .ring-black {
-    --tw-ring-color: rgba(148, 163, 184, 0.22) !important;
+    --tw-ring-color: rgba(255, 255, 255, 0.1) !important;
 }
 
-/* Jerarquía tipográfica */
+/* Jerarquía tipográfica cálida y descansada */
 html.dark .text-gray-900,
 html.dark .text-slate-900,
 html.dark .text-slate-950 {
-    color: #F8FAFC !important;
+    color: #F2F3F5 !important;
 }
 
 html.dark .text-gray-800,
 html.dark .text-slate-800 {
-    color: #F1F5F9 !important;
+    color: #E4E5E9 !important;
 }
 
 html.dark .text-gray-700,
 html.dark .text-slate-700,
 html.dark td {
-    color: #CBD5E1 !important;
+    color: #C5C7CE !important;
 }
 
 html.dark .text-gray-600,
@@ -349,34 +354,34 @@ html.dark .text-slate-600,
 html.dark .text-gray-500,
 html.dark .text-slate-500,
 html.dark th {
-    color: #94A3B8 !important;
+    color: #8F939E !important;
 }
 
 html.dark .text-gray-400,
 html.dark .text-slate-400 {
-    color: #64748B !important;
+    color: #676B75 !important;
 }
 
 html.dark .hover\:text-gray-900:hover,
 html.dark .hover\:text-gray-800:hover,
 html.dark .hover\:text-gray-700:hover {
-    color: #F8FAFC !important;
+    color: #F2F3F5 !important;
 }
 
-/* Menú lateral */
+/* Menú lateral neutro */
 html.dark .menu-item-inactive {
-    color: #CBD5E1;
+    color: #C5C7CE;
 }
 html.dark .menu-item-inactive:hover {
-    background-color: #1E293B;
-    color: #F8FAFC;
+    background-color: #25272C;
+    color: #F2F3F5;
 }
 html.dark .menu-item-active {
-    background-color: rgba(70, 95, 255, 0.2) !important;
-    color: #93A8FF !important;
+    background-color: #2A2C32 !important;
+    color: #F2F3F5 !important;
 }
 html.dark .menu-item-icon-active {
-    color: #93A8FF !important;
+    color: #A5B4FC !important;
 }
 
 /* Inputs, selects y textareas */
@@ -384,34 +389,42 @@ html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):n
 html.dark select:not(.bg-transparent),
 html.dark textarea:not(.bg-transparent),
 html.dark .input {
-    background-color: #0F172A !important;
-    border-color: #334155 !important;
-    color: #F1F5F9 !important;
+    background-color: #141518 !important;
+    border-color: #32343A !important;
+    color: #E4E5E9 !important;
 }
 
 html.dark input.bg-transparent,
 html.dark select.bg-transparent,
 html.dark textarea.bg-transparent {
-    color: #F1F5F9 !important;
+    color: #E4E5E9 !important;
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-    color: #64748B !important;
+    color: #676B75 !important;
 }
 
 html.dark input[type="checkbox"],
 html.dark input[type="radio"] {
-    background-color: #0F172A;
-    border-color: #475569;
+    background-color: #141518;
+    border-color: #444750;
 }
 
-/* Badges y acentos suaves (incluye todas las variantes de opacidad /20../90 y -100, sin afectar -500) */
+/* Badges y acentos suaves (neutros/desaturados para no cansar la vista) */
 html.dark [class*="bg-[#ECF3FF]"] {
-    background-color: rgba(70, 95, 255, 0.18) !important;
+    background-color: #272930 !important;
 }
 html.dark .text-\[\#465FFF\] {
-    color: #8BA0FF !important;
+    color: #9EB0FF !important;
+}
+html.dark .bg-\[\#465FFF\],
+html.dark .btn {
+    background-color: #3D52C4 !important;
+}
+html.dark .hover\:bg-\[\#3641F5\]:hover,
+html.dark .btn:hover {
+    background-color: #4D63D9 !important;
 }
 
 html.dark .bg-emerald-50,
@@ -422,18 +435,18 @@ html.dark .bg-green-50,
 html.dark [class*="bg-green-50/"],
 html.dark .bg-green-100,
 html.dark [class*="bg-green-100/"] {
-    background-color: rgba(16, 185, 129, 0.16) !important;
+    background-color: rgba(16, 185, 129, 0.13) !important;
 }
 html.dark .border-emerald-200,
 html.dark .border-green-200,
 html.dark .border-green-100 {
-    border-color: rgba(16, 185, 129, 0.32) !important;
+    border-color: rgba(16, 185, 129, 0.28) !important;
 }
 html.dark .text-emerald-700,
 html.dark .text-emerald-800,
 html.dark .text-green-700,
 html.dark .text-green-800 {
-    color: #6EE7B7 !important;
+    color: #64D2A3 !important;
 }
 
 html.dark .bg-amber-50,
@@ -444,17 +457,17 @@ html.dark .bg-yellow-50,
 html.dark [class*="bg-yellow-50/"],
 html.dark .bg-yellow-100,
 html.dark [class*="bg-yellow-100/"] {
-    background-color: rgba(245, 158, 11, 0.16) !important;
+    background-color: rgba(245, 158, 11, 0.13) !important;
 }
 html.dark .border-amber-200,
 html.dark .border-yellow-200 {
-    border-color: rgba(245, 158, 11, 0.32) !important;
+    border-color: rgba(245, 158, 11, 0.28) !important;
 }
 html.dark .text-amber-700,
 html.dark .text-amber-800,
 html.dark .text-amber-900,
 html.dark .text-yellow-800 {
-    color: #FCD34D !important;
+    color: #EBC058 !important;
 }
 
 html.dark .bg-red-50,
@@ -465,17 +478,17 @@ html.dark .bg-rose-50,
 html.dark [class*="bg-rose-50/"],
 html.dark .bg-rose-100,
 html.dark [class*="bg-rose-100/"] {
-    background-color: rgba(244, 63, 94, 0.16) !important;
+    background-color: rgba(244, 63, 94, 0.13) !important;
 }
 html.dark .border-red-200,
 html.dark .border-rose-200 {
-    border-color: rgba(244, 63, 94, 0.32) !important;
+    border-color: rgba(244, 63, 94, 0.28) !important;
 }
 html.dark .text-red-700,
 html.dark .text-rose-700,
 html.dark .text-red-600,
 html.dark .text-rose-600 {
-    color: #FDA4AF !important;
+    color: #EE8A97 !important;
 }
 
 html.dark .bg-blue-50,
@@ -490,17 +503,17 @@ html.dark .bg-sky-50,
 html.dark [class*="bg-sky-50/"],
 html.dark .bg-sky-100,
 html.dark [class*="bg-sky-100/"] {
-    background-color: rgba(59, 130, 246, 0.16) !important;
+    background-color: rgba(99, 132, 240, 0.13) !important;
 }
 html.dark .border-blue-200,
 html.dark .border-indigo-200,
 html.dark .border-sky-200 {
-    border-color: rgba(59, 130, 246, 0.32) !important;
+    border-color: rgba(99, 132, 240, 0.28) !important;
 }
 html.dark .text-blue-700,
 html.dark .text-indigo-700,
 html.dark .text-sky-700 {
-    color: #93C5FD !important;
+    color: #8FB4F5 !important;
 }
 
 html.dark .bg-purple-50,
@@ -511,70 +524,70 @@ html.dark .bg-violet-50,
 html.dark [class*="bg-violet-50/"],
 html.dark .bg-violet-100,
 html.dark [class*="bg-violet-100/"] {
-    background-color: rgba(139, 92, 246, 0.18) !important;
+    background-color: rgba(139, 92, 246, 0.15) !important;
 }
 html.dark .border-purple-200,
 html.dark .border-violet-200 {
-    border-color: rgba(139, 92, 246, 0.32) !important;
+    border-color: rgba(139, 92, 246, 0.28) !important;
 }
 html.dark .text-purple-700,
 html.dark .text-violet-700 {
-    color: #C4B5FD !important;
+    color: #BCA8F8 !important;
 }
 
 /* FullCalendar en modo oscuro (Agenda) */
 html.dark .fc {
-    --fc-border-color: #1F2937;
-    --fc-page-bg-color: #111827;
-    --fc-neutral-bg-color: #1E293B;
-    --fc-list-event-hover-bg-color: #1E293B;
-    --fc-today-bg-color: rgba(70, 95, 255, 0.14);
+    --fc-border-color: #27292E;
+    --fc-page-bg-color: #1A1B1E;
+    --fc-neutral-bg-color: #232428;
+    --fc-list-event-hover-bg-color: #2C2E33;
+    --fc-today-bg-color: rgba(255, 255, 255, 0.04);
 }
 html.dark .fc .fc-col-header-cell-cushion,
 html.dark .fc .fc-daygrid-day-number,
 html.dark .fc .fc-toolbar-title,
 html.dark .fc .fc-timegrid-axis-cushion,
 html.dark .fc .fc-timegrid-slot-label-cushion {
-    color: #E2E8F0 !important;
+    color: #E4E5E9 !important;
 }
 html.dark .fc .fc-button {
-    background-color: #1E293B !important;
-    border-color: #334155 !important;
-    color: #E2E8F0 !important;
+    background-color: #232428 !important;
+    border-color: #363840 !important;
+    color: #E4E5E9 !important;
 }
 html.dark .fc .fc-button-primary:not(:disabled).fc-button-active,
 html.dark .fc .fc-button-primary:not(:disabled):active {
-    background-color: #465FFF !important;
-    border-color: #465FFF !important;
-    color: #FFFFFF !important;
+    background-color: #3D52C4 !important;
+    border-color: #3D52C4 !important;
+    color: #F2F3F5 !important;
 }
 html.dark .fc-cinsdei-corte {
-    background-color: rgba(245, 158, 11, 0.18) !important;
-    border-color: rgba(245, 158, 11, 0.35) !important;
-    color: #FCD34D !important;
+    background-color: rgba(245, 158, 11, 0.14) !important;
+    border-color: rgba(245, 158, 11, 0.32) !important;
+    color: #EBC058 !important;
 }
 html.dark .fc-cinsdei-pago {
-    background-color: rgba(244, 63, 94, 0.18) !important;
-    border-color: rgba(244, 63, 94, 0.35) !important;
-    color: #FDA4AF !important;
+    background-color: rgba(244, 63, 94, 0.14) !important;
+    border-color: rgba(244, 63, 94, 0.32) !important;
+    color: #EE8A97 !important;
 }
 html.dark .fc-cinsdei-credito_automotriz {
-    background-color: rgba(139, 92, 246, 0.2) !important;
-    border-color: rgba(139, 92, 246, 0.38) !important;
-    color: #C4B5FD !important;
+    background-color: rgba(139, 92, 246, 0.15) !important;
+    border-color: rgba(139, 92, 246, 0.32) !important;
+    color: #BCA8F8 !important;
 }
 html.dark .fc-cinsdei-appointment {
-    background-color: rgba(70, 95, 255, 0.2) !important;
-    border-color: rgba(70, 95, 255, 0.38) !important;
-    color: #93C5FD !important;
+    background-color: rgba(99, 132, 240, 0.15) !important;
+    border-color: rgba(99, 132, 240, 0.32) !important;
+    color: #9EB0FF !important;
 }
 
-/* Scrollbar oscuro */
+/* Scrollbar grafito */
 html.dark ::-webkit-scrollbar-thumb {
-    background: #334155;
+    background: #363840;
 }
 html.dark ::-webkit-scrollbar-thumb:hover {
-    background: #475569;
+    background: #4A4D57;
 }
 
 @media print {
