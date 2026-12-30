@@ -50,6 +50,7 @@ class ProfileController extends Controller
         }
 
         // === 2. ACTUALIZAR DATOS BÁSICOS ===
+        unset($data['foto']);
         $user->fill($data);
 
         // Actualizamos el apodo manualmente si viene en la petición
@@ -91,7 +92,7 @@ class ProfileController extends Controller
 
         $user->save();
 
-        return Redirect::route('profile.edit');
+        return Redirect::route('profile.edit')->with('success', 'Perfil actualizado correctamente.');
     }
 
     /**

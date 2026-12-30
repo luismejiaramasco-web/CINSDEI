@@ -16,14 +16,15 @@ const form = useForm({
     _method: 'PATCH', 
     name: user.name,
     apodo: user.apodo || '', 
+    fecha_nacimiento: user.fecha_nacimiento ? String(user.fecha_nacimiento).slice(0, 10) : '',
     email: user.email,
     foto: null, 
-    smtp_settings: user.smtp_settings || {
-        host: '',
-        port: '',
-        username: '',
+    smtp_settings: {
+        host: user.smtp_settings?.host || '',
+        port: user.smtp_settings?.port || '',
+        username: user.smtp_settings?.username || '',
         password: '',
-        encryption: ''
+        encryption: user.smtp_settings?.encryption || '',
     },
     mail_template: user.mail_template || '',
     mail_subject: user.mail_subject || '',
@@ -51,8 +52,16 @@ const updatePhotoPreview = () => {
 
 const submitProfile = () => {
     form.post(route('profile.update'), {
+        forceFormData: true,
         preserveScroll: true,
-        onSuccess: () => {},
+        onSuccess: () => {
+            form.foto = null;
+            if (photoInput.value) photoInput.value.value = '';
+            const freshUser = usePage().props.auth?.user;
+            if (freshUser?.foto_path) {
+                photoPreview.value = `/storage/${freshUser.foto_path}?t=${Date.now()}`;
+            }
+        },
     });
 };
 </script>
@@ -123,6 +132,10 @@ const submitProfile = () => {
                             <button type="button" @click="selectNewPhoto" class="mt-2 text-xs font-semibold text-[#465FFF] hover:text-[#3641F5]">
                                 Cambiar Foto
                             </button>
+                            <p class="mt-1 text-[11px] text-gray-500 text-center">JPG, PNG o WEBP (máx. 10 MB)</p>
+                            <div v-if="form.errors.foto" class="text-[#F04438] text-xs mt-1 font-medium text-center max-w-[180px]">
+                                {{ form.errors.foto }}
+                            </div>
                         </div>
 
                         <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -135,12 +148,22 @@ const submitProfile = () => {
                                 <label class="block text-sm font-medium text-gray-700 mb-2">Apodo / Alias</label>
                                 <input v-model="form.apodo" type="text" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10" placeholder="Ej. Ventas Norte" />
                             </div>
-                            <div class="md:col-span-2">
+                            <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">Correo Electrónico</label>
                                 <input v-model="form.email" type="email" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10" />
                                 <div v-if="form.errors.email" class="text-[#F04438] text-xs mt-1 font-medium">{{ form.errors.email }}</div>
                             </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Fecha de nacimiento (cumpleaños)</label>
+                                <input v-model="form.fecha_nacimiento" type="date" class="h-10 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2 text-sm text-gray-800 shadow-theme-xs focus:border-[#465FFF] focus:outline-none focus:ring-2 focus:ring-[#465FFF]/10" />
+                                <div v-if="form.errors.fecha_nacimiento" class="text-[#F04438] text-xs mt-1 font-medium">{{ form.errors.fecha_nacimiento }}</div>
+                            </div>
                         </div>
+                    </div>
+
+                    <div v-if="Object.keys(form.errors).length > 0" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700 space-y-1">
+                        <p class="font-semibold">No se pudo guardar el perfil:</p>
+                        <p v-for="(msg, key) in form.errors" :key="key">- {{ msg }}</p>
                     </div>
 
                     <div class="flex justify-end pt-4 border-t border-gray-100">
