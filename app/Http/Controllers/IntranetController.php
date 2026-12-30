@@ -6,9 +6,12 @@ use App\Models\Employee;
 use App\Models\IntranetAnnouncement;
 use App\Models\IntranetDocument;
 use App\Models\IntranetLink;
+use App\Models\IntranetPostComment;
+use App\Models\IntranetPostReaction;
 use App\Models\IntranetRequest;
 use App\Models\User;
 use App\Notifications\IntranetAlertNotification;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -24,7 +27,12 @@ class IntranetController extends Controller
         $user = $request->user();
         $canManage = $user->hasPermission('intranet.manage');
 
-        $announcementsQuery = IntranetAnnouncement::with('user:id,name,foto_path')
+        $announcementsQuery = IntranetAnnouncement::with([
+            'user:id,name,rol,foto_path',
+            'celebratedUser:id,name,foto_path',
+            'reactions:id,announcement_id,user_id,reaction',
+            'comments.user:id,name,foto_path',
+        ])
             ->orderByDesc('is_pinned')
             ->orderByDesc('created_at');
 
@@ -54,7 +62,7 @@ class IntranetController extends Controller
         // Directorio unificado reutilizando usuarios del sistema + empleados del checador
         $users = User::where('activo', true)
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'rol', 'apodo', 'foto_path']);
+            ->get(['id', 'name', 'email', 'rol', 'apodo', 'fecha_nacimiento', 'foto_path']);
 
         $employees = Employee::where('activo', true)
             ->orderBy('nombre')
@@ -76,12 +84,14 @@ class IntranetController extends Controller
             }
             $directory[] = [
                 'key' => 'u_' . $u->id,
+                'user_id' => $u->id,
                 'name' => $u->name,
                 'apodo' => $u->apodo,
                 'email' => $u->email,
                 'rol' => $u->rol,
                 'puesto' => $matchedEmp?->puesto,
                 'hora_entrada' => $matchedEmp?->hora_entrada ? substr((string) $matchedEmp->hora_entrada, 0, 5) : null,
+                'fecha_nacimiento' => $u->fecha_nacimiento?->format('Y-m-d'),
                 'foto_path' => $u->foto_path,
                 'has_account' => true,
             ];
@@ -93,50 +103,131 @@ class IntranetController extends Controller
             }
             $directory[] = [
                 'key' => 'e_' . $emp->id,
+                'user_id' => null,
                 'name' => $emp->nombre,
                 'apodo' => null,
                 'email' => null,
                 'rol' => null,
                 'puesto' => $emp->puesto,
                 'hora_entrada' => $emp->hora_entrada ? substr((string) $emp->hora_entrada, 0, 5) : null,
+                'fecha_nacimiento' => null,
                 'foto_path' => null,
                 'has_account' => false,
             ];
         }
 
+        // Cumpleaños de hoy y próximos 30 días
+        $today = Carbon::now('America/Mexico_City')->startOfDay();
+        $todayBirthdays = [];
+        $upcomingBirthdays = [];
+
+        foreach ($users as $u) {
+            if (!$u->fecha_nacimiento) {
+                continue;
+            }
+            $bMonth = (int) $u->fecha_nacimiento->month;
+            $bDay = (int) $u->fecha_nacimiento->day;
+
+            $next = Carbon::create($today->year, $bMonth, min($bDay, Carbon::create($today->year, $bMonth, 1)->daysInMonth), 0, 0, 0, $today->timezone);
+            if ($next->lt($today)) {
+                $ny = $today->year + 1;
+                $next = Carbon::create($ny, $bMonth, min($bDay, Carbon::create($ny, $bMonth, 1)->daysInMonth), 0, 0, 0, $today->timezone);
+            }
+            $daysUntil = (int) $today->diffInDays($next, false);
+
+            $entry = [
+                'id' => $u->id,
+                'name' => $u->name,
+                'apodo' => $u->apodo,
+                'foto_path' => $u->foto_path,
+                'puesto' => $empByNorm[$this->normalizeName($u->name)]?->puesto,
+                'day' => $bDay,
+                'month' => $bMonth,
+                'next_date' => $next->toDateString(),
+                'days_until' => $daysUntil,
+            ];
+
+            if ($daysUntil === 0) {
+                $todayBirthdays[] = $entry;
+            } elseif ($daysUntil > 0 && $daysUntil <= 30) {
+                $upcomingBirthdays[] = $entry;
+            }
+        }
+
+        usort($upcomingBirthdays, fn ($a, $b) => $a['days_until'] <=> $b['days_until']);
+
         return Inertia::render('Intranet/Index', [
-            'announcements' => $announcementsQuery->limit(50)->get(),
+            'announcements' => $announcementsQuery->limit(60)->get(),
             'documents' => $documents,
             'links' => $links,
             'requests' => $requestsQuery->limit(100)->get(),
             'directory' => $directory,
+            'teamUsers' => $users->map(fn ($u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'foto_path' => $u->foto_path,
+                'rol' => $u->rol,
+            ])->values(),
+            'todayBirthdays' => $todayBirthdays,
+            'upcomingBirthdays' => $upcomingBirthdays,
             'canManage' => $canManage,
         ]);
     }
 
     public function storeAnnouncement(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        $canManage = $user->hasPermission('intranet.manage');
+
+        $allowedCategories = $canManage
+            ? 'general,cumpleanos,reconocimiento,aviso,urgente,politica,evento'
+            : 'general,cumpleanos,reconocimiento';
+
         $validated = $request->validate([
-            'title' => 'required|string|max:180',
+            'title' => 'nullable|string|max:180',
             'body' => 'required|string|max:5000',
-            'category' => 'required|in:aviso,urgente,politica,evento',
+            'category' => "required|in:{$allowedCategories}",
+            'celebrated_user_id' => 'nullable|exists:users,id',
+            'image' => 'nullable|image|max:10240',
             'is_pinned' => 'boolean',
             'notify_push' => 'boolean',
             'expires_at' => 'nullable|date',
         ]);
 
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('intranet/posts', 'public');
+        }
+
+        $celebratedId = !empty($validated['celebrated_user_id']) ? (int) $validated['celebrated_user_id'] : null;
+        $title = trim((string) ($validated['title'] ?? ''));
+        if ($title === '') {
+            if ($validated['category'] === 'cumpleanos' && $celebratedId) {
+                $celebratedName = User::where('id', $celebratedId)->value('name');
+                $title = $celebratedName ? "Feliz cumpleaños, {$celebratedName}" : 'Felicitación de cumpleaños';
+            } elseif ($validated['category'] === 'reconocimiento' && $celebratedId) {
+                $celebratedName = User::where('id', $celebratedId)->value('name');
+                $title = $celebratedName ? "Reconocimiento para {$celebratedName}" : 'Reconocimiento al equipo';
+            } else {
+                $title = Str::limit(preg_replace('/\s+/', ' ', $validated['body']) ?? $validated['body'], 72);
+            }
+        }
+
         $announcement = IntranetAnnouncement::create([
-            'user_id' => $request->user()->id,
-            'title' => $validated['title'],
+            'user_id' => $user->id,
+            'celebrated_user_id' => $celebratedId,
+            'title' => $title,
             'body' => $validated['body'],
+            'image_path' => $imagePath,
             'category' => $validated['category'],
-            'is_pinned' => (bool) ($validated['is_pinned'] ?? false),
-            'notify_push' => (bool) ($validated['notify_push'] ?? false),
-            'expires_at' => $validated['expires_at'] ?: null,
+            'is_pinned' => $canManage && (bool) ($validated['is_pinned'] ?? false),
+            'notify_push' => $canManage && (bool) ($validated['notify_push'] ?? false),
+            'expires_at' => $canManage ? ($validated['expires_at'] ?: null) : null,
         ]);
 
+        // Notificación push masiva (solo si un gestor activó notify_push)
         if ($announcement->notify_push) {
-            $prefix = $announcement->category === 'urgente' ? 'CINSDEI App · Aviso urgente' : 'CINSDEI App · Nuevo comunicado';
+            $prefix = $announcement->category === 'urgente' ? 'CINSDEI App · Aviso urgente' : 'CINSDEI App · Nuevo en Intranet';
             $snippet = Str::limit(preg_replace('/\s+/', ' ', $announcement->body) ?? $announcement->body, 140);
             $recipients = User::where('activo', true)->whereHas('pushSubscriptions')->get();
             foreach ($recipients as $recipient) {
@@ -148,24 +239,112 @@ class IntranetController extends Controller
                         tag: 'cinsdei-aviso-' . $announcement->id,
                     ));
                 } catch (\Throwable $e) {
-                    Log::warning('Error enviando push de aviso de Intranet', ['user_id' => $recipient->id, 'error' => $e->getMessage()]);
+                    Log::warning('Error enviando push de publicación en Intranet', ['user_id' => $recipient->id, 'error' => $e->getMessage()]);
+                }
+            }
+        } elseif ($celebratedId && $celebratedId !== $user->id) {
+            // Si felicitaron o reconocieron a alguien, avisarle en CINSDEI App
+            $target = User::where('id', $celebratedId)->where('activo', true)->whereHas('pushSubscriptions')->first();
+            if ($target) {
+                try {
+                    $pushTitle = $announcement->category === 'cumpleanos'
+                        ? 'CINSDEI App · Te felicitaron en Intranet'
+                        : 'CINSDEI App · Nuevo reconocimiento';
+                    $target->notify(new IntranetAlertNotification(
+                        title: $pushTitle,
+                        body: "{$user->name}: " . Str::limit(preg_replace('/\s+/', ' ', $announcement->body) ?? $announcement->body, 130),
+                        tab: 'avisos',
+                        tag: 'cinsdei-felicitacion-' . $announcement->id,
+                    ));
+                } catch (\Throwable $e) {
+                    Log::warning('Error enviando push de felicitación', ['user_id' => $target->id, 'error' => $e->getMessage()]);
                 }
             }
         }
 
-        return redirect()->back()->with('success', 'Comunicado publicado en la Intranet.');
+        return redirect()->back()->with('success', 'Publicación compartida en el muro.');
     }
 
     public function togglePinAnnouncement(IntranetAnnouncement $announcement): RedirectResponse
     {
         $announcement->update(['is_pinned' => !$announcement->is_pinned]);
-        return redirect()->back()->with('success', $announcement->is_pinned ? 'Aviso fijado arriba.' : 'Aviso desfijado.');
+        return redirect()->back()->with('success', $announcement->is_pinned ? 'Publicación fijada arriba.' : 'Publicación desfijada.');
     }
 
-    public function destroyAnnouncement(IntranetAnnouncement $announcement): RedirectResponse
+    public function destroyAnnouncement(Request $request, IntranetAnnouncement $announcement): RedirectResponse
     {
+        $user = $request->user();
+        if ($announcement->user_id !== $user->id && !$user->hasPermission('intranet.manage')) {
+            abort(403, 'No tienes permiso para eliminar esta publicación.');
+        }
+
+        if ($announcement->image_path) {
+            Storage::disk('public')->delete($announcement->image_path);
+        }
         $announcement->delete();
-        return redirect()->back()->with('success', 'Aviso eliminado.');
+        return redirect()->back()->with('success', 'Publicación eliminada.');
+    }
+
+    public function toggleReaction(Request $request, IntranetAnnouncement $announcement): RedirectResponse
+    {
+        $validated = $request->validate([
+            'reaction' => 'required|in:like,celebrate,love,clap',
+        ]);
+
+        $userId = $request->user()->id;
+        $existing = IntranetPostReaction::where('announcement_id', $announcement->id)
+            ->where('user_id', $userId)
+            ->first();
+
+        if ($existing && $existing->reaction === $validated['reaction']) {
+            $existing->delete();
+        } elseif ($existing) {
+            $existing->update(['reaction' => $validated['reaction']]);
+        } else {
+            IntranetPostReaction::create([
+                'announcement_id' => $announcement->id,
+                'user_id' => $userId,
+                'reaction' => $validated['reaction'],
+            ]);
+        }
+
+        return redirect()->back();
+    }
+
+    public function storeComment(Request $request, IntranetAnnouncement $announcement): RedirectResponse
+    {
+        $validated = $request->validate([
+            'body' => 'required|string|max:1200',
+        ]);
+
+        IntranetPostComment::create([
+            'announcement_id' => $announcement->id,
+            'user_id' => $request->user()->id,
+            'body' => trim($validated['body']),
+        ]);
+
+        return redirect()->back();
+    }
+
+    public function destroyComment(Request $request, IntranetPostComment $comment): RedirectResponse
+    {
+        $user = $request->user();
+        if ($comment->user_id !== $user->id && !$user->hasPermission('intranet.manage')) {
+            abort(403, 'No tienes permiso para eliminar este comentario.');
+        }
+
+        $comment->delete();
+        return redirect()->back();
+    }
+
+    public function updateMyBirthday(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'fecha_nacimiento' => 'required|date|before:today',
+        ]);
+
+        $request->user()->update(['fecha_nacimiento' => $validated['fecha_nacimiento']]);
+        return redirect()->back()->with('success', 'Tu fecha de cumpleaños quedó registrada en la Intranet.');
     }
 
     public function storeDocument(Request $request): RedirectResponse
@@ -253,7 +432,6 @@ class IntranetController extends Controller
             'status' => 'pendiente',
         ]);
 
-        // Avisar por push a administradores/gestores de Intranet con dispositivo vinculado
         $managers = User::where('activo', true)
             ->where('id', '!=', $request->user()->id)
             ->whereHas('pushSubscriptions')

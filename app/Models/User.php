@@ -34,6 +34,7 @@ class User extends Authenticatable
         'notify_payment_reminders',
         'permissions',
         'apodo',
+        'fecha_nacimiento',
         'foto_path',
         'smtp_settings',
         'mail_template',
@@ -274,6 +275,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'activo' => 'boolean',
             'notify_payment_reminders' => 'boolean',
+            'fecha_nacimiento' => 'date:Y-m-d',
             'permissions' => 'array',
             'smtp_settings' => 'array',
         ];

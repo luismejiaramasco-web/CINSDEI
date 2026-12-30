@@ -19,6 +19,7 @@ const form = useForm({
     password_confirmation: '',
     rol: 'vendedor',
     apodo: '',
+    fecha_nacimiento: '',
     activo: true,
     notify_payment_reminders: false,
     permissions: [...(props.roleDefaults?.vendedor || [])],
@@ -80,10 +81,15 @@ const submit = () => {
                                 <TextInput id="apodo" type="text" class="w-full" v-model="form.apodo" placeholder="Ej: juanp" />
                                 <InputError class="mt-1" :message="form.errors.apodo" />
                             </div>
-                            <div class="md:col-span-2">
+                            <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">Correo Electrónico *</label>
                                 <TextInput id="email" type="email" class="w-full" v-model="form.email" required placeholder="correo@empresa.com" />
                                 <InputError class="mt-1" :message="form.errors.email" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Fecha de nacimiento (cumpleaños)</label>
+                                <TextInput id="fecha_nacimiento" type="date" class="w-full" v-model="form.fecha_nacimiento" />
+                                <InputError class="mt-1" :message="form.errors.fecha_nacimiento" />
                             </div>
                         </div>
                     </div>

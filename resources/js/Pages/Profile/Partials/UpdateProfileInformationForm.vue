@@ -19,6 +19,7 @@ const user = usePage().props.auth.user;
 const form = useForm({
     name: user.name,
     email: user.email,
+    fecha_nacimiento: user.fecha_nacimiento ? String(user.fecha_nacimiento).slice(0, 10) : '',
 });
 </script>
 
@@ -67,6 +68,19 @@ const form = useForm({
                 />
 
                 <InputError class="mt-2" :message="form.errors.email" />
+            </div>
+
+            <div>
+                <InputLabel for="fecha_nacimiento" value="Fecha de nacimiento (cumpleaños en Intranet)" />
+
+                <TextInput
+                    id="fecha_nacimiento"
+                    type="date"
+                    class="mt-1 block w-full"
+                    v-model="form.fecha_nacimiento"
+                />
+
+                <InputError class="mt-2" :message="form.errors.fecha_nacimiento" />
             </div>
 
             <div v-if="mustVerifyEmail && user.email_verified_at === null">

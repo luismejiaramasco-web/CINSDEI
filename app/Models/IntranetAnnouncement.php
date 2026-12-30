@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class IntranetAnnouncement extends Model
 {
@@ -12,8 +13,10 @@ class IntranetAnnouncement extends Model
 
     protected $fillable = [
         'user_id',
+        'celebrated_user_id',
         'title',
         'body',
+        'image_path',
         'category',
         'is_pinned',
         'notify_push',
@@ -29,5 +32,20 @@ class IntranetAnnouncement extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function celebratedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'celebrated_user_id');
+    }
+
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(IntranetPostReaction::class, 'announcement_id');
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(IntranetPostComment::class, 'announcement_id')->orderBy('created_at');
     }
 }

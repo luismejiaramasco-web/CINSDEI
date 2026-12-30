@@ -19,6 +19,7 @@ const form = useForm({
     email: props.user.email,
     rol: props.user.rol,
     apodo: props.user.apodo || '',
+    fecha_nacimiento: props.user.fecha_nacimiento || '',
     activo: props.user.activo !== false,
     notify_payment_reminders: Boolean(props.user.notify_payment_reminders),
     password: '',
@@ -75,10 +76,15 @@ const submit = () => {
                                 <TextInput id="apodo" type="text" class="w-full" v-model="form.apodo" />
                                 <InputError class="mt-1" :message="form.errors.apodo" />
                             </div>
-                            <div class="md:col-span-2">
+                            <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">Correo Electrónico *</label>
                                 <TextInput id="email" type="email" class="w-full" v-model="form.email" required />
                                 <InputError class="mt-1" :message="form.errors.email" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Fecha de nacimiento (cumpleaños)</label>
+                                <TextInput id="fecha_nacimiento" type="date" class="w-full" v-model="form.fecha_nacimiento" />
+                                <InputError class="mt-1" :message="form.errors.fecha_nacimiento" />
                             </div>
                         </div>
                     </div>

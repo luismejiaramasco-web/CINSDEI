@@ -38,7 +38,7 @@ class IntranetTest extends TestCase
             'activo' => true,
         ]);
 
-        // 1. Vendedor puede ver Intranet pero NO publicar avisos ni enlaces
+        // 1. Vendedor puede ver Intranet, publicar felicitaciones/social, pero NO publicar avisos oficiales ni enlaces
         $this->actingAs($staff)
             ->get(route('intranet.index'))
             ->assertOk()
@@ -49,11 +49,47 @@ class IntranetTest extends TestCase
 
         $this->actingAs($staff)
             ->post(route('intranet.announcements.store'), [
-                'title' => 'Intento no autorizado',
+                'title' => 'Intento oficial no autorizado',
                 'body' => 'Texto',
-                'category' => 'aviso',
+                'category' => 'urgente',
             ])
-            ->assertForbidden();
+            ->assertSessionHasErrors('category');
+
+        // Colaborador puede registrar su cumpleaños y felicitar a otro en el muro (notifica al festejado)
+        $this->actingAs($staff)
+            ->patch(route('intranet.birthday.update'), ['fecha_nacimiento' => '1995-12-30'])
+            ->assertRedirect();
+        $this->assertSame('1995-12-30', $staff->fresh()->fecha_nacimiento->format('Y-m-d'));
+
+        $this->actingAs($staff)
+            ->post(route('intranet.announcements.store'), [
+                'category' => 'cumpleanos',
+                'celebrated_user_id' => $admin->id,
+                'body' => 'Muchas felicidades en tu cumpleaños!',
+            ])
+            ->assertRedirect();
+
+        $birthdayPost = IntranetAnnouncement::where('category', 'cumpleanos')->firstOrFail();
+        Notification::assertSentTo($admin, IntranetAlertNotification::class);
+
+        // Reacciones (crear, cambiar y quitar) y comentarios
+        $this->actingAs($admin)
+            ->post(route('intranet.announcements.react', $birthdayPost), ['reaction' => 'celebrate'])
+            ->assertRedirect();
+        $this->assertDatabaseHas('intranet_post_reactions', [
+            'announcement_id' => $birthdayPost->id,
+            'user_id' => $admin->id,
+            'reaction' => 'celebrate',
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('intranet.comments.store', $birthdayPost), ['body' => 'Muchas gracias equipo!'])
+            ->assertRedirect();
+        $this->assertDatabaseHas('intranet_post_comments', [
+            'announcement_id' => $birthdayPost->id,
+            'user_id' => $admin->id,
+            'body' => 'Muchas gracias equipo!',
+        ]);
 
         // 2. Admin publica aviso urgente con push -> notifica a dispositivos vinculados
         $this->actingAs($admin)

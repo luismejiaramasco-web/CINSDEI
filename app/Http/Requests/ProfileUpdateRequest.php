@@ -26,6 +26,7 @@ class ProfileUpdateRequest extends FormRequest
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
             'apodo' => ['nullable', 'string', 'max:255'],
+            'fecha_nacimiento' => ['nullable', 'date', 'before:today'],
             'foto' => ['nullable', 'image', 'max:2048'],
             'smtp_settings' => ['nullable', 'array'],
             'smtp_settings.host' => ['nullable', 'string', 'max:255'],

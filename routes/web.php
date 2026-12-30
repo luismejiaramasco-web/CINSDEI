@@ -80,19 +80,31 @@ Route::middleware('auth')->group(function () {
         ->middleware('permission:intranet.view')
         ->name('onlyoffice.intranet.config');
 
-    // === INTRANET CORPORATIVA ===
+    // === INTRANET CORPORATIVA (RED SOCIAL INTERNA) ===
     Route::get('/intranet', [IntranetController::class, 'index'])
         ->middleware('permission:intranet.view')
         ->name('intranet.index');
     Route::post('/intranet/avisos', [IntranetController::class, 'storeAnnouncement'])
-        ->middleware('permission:intranet.manage')
+        ->middleware('permission:intranet.view')
         ->name('intranet.announcements.store');
     Route::patch('/intranet/avisos/{announcement}/pin', [IntranetController::class, 'togglePinAnnouncement'])
         ->middleware('permission:intranet.manage')
         ->name('intranet.announcements.pin');
     Route::delete('/intranet/avisos/{announcement}', [IntranetController::class, 'destroyAnnouncement'])
-        ->middleware('permission:intranet.manage')
+        ->middleware('permission:intranet.view')
         ->name('intranet.announcements.destroy');
+    Route::post('/intranet/avisos/{announcement}/reaccion', [IntranetController::class, 'toggleReaction'])
+        ->middleware('permission:intranet.view')
+        ->name('intranet.announcements.react');
+    Route::post('/intranet/avisos/{announcement}/comentarios', [IntranetController::class, 'storeComment'])
+        ->middleware('permission:intranet.view')
+        ->name('intranet.comments.store');
+    Route::delete('/intranet/comentarios/{comment}', [IntranetController::class, 'destroyComment'])
+        ->middleware('permission:intranet.view')
+        ->name('intranet.comments.destroy');
+    Route::patch('/intranet/mi-cumpleanos', [IntranetController::class, 'updateMyBirthday'])
+        ->middleware('permission:intranet.view')
+        ->name('intranet.birthday.update');
     Route::post('/intranet/documentos', [IntranetController::class, 'storeDocument'])
         ->middleware('permission:intranet.manage')
         ->name('intranet.documents.store');
