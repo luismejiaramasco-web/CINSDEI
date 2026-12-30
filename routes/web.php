@@ -7,6 +7,7 @@ use App\Http\Controllers\ClientController;
 use App\Http\Controllers\CompanyController;
 use App\Http\Controllers\ConcentradosController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\IntranetController;
 use App\Http\Controllers\OnlyOfficeController;
 use App\Http\Controllers\UserController;
 use App\Models\CodigoPostal;
@@ -75,6 +76,44 @@ Route::middleware('auth')->group(function () {
     Route::get('/onlyoffice/clients/{client}/bancos/{bankIndex}/contratos/{contractIndex}/config', [OnlyOfficeController::class, 'contractConfig'])
         ->middleware('permission:clients.contracts')
         ->name('onlyoffice.contracts.config');
+    Route::get('/onlyoffice/intranet/documents/{document}/config', [OnlyOfficeController::class, 'intranetDocumentConfig'])
+        ->middleware('permission:intranet.view')
+        ->name('onlyoffice.intranet.config');
+
+    // === INTRANET CORPORATIVA ===
+    Route::get('/intranet', [IntranetController::class, 'index'])
+        ->middleware('permission:intranet.view')
+        ->name('intranet.index');
+    Route::post('/intranet/avisos', [IntranetController::class, 'storeAnnouncement'])
+        ->middleware('permission:intranet.manage')
+        ->name('intranet.announcements.store');
+    Route::patch('/intranet/avisos/{announcement}/pin', [IntranetController::class, 'togglePinAnnouncement'])
+        ->middleware('permission:intranet.manage')
+        ->name('intranet.announcements.pin');
+    Route::delete('/intranet/avisos/{announcement}', [IntranetController::class, 'destroyAnnouncement'])
+        ->middleware('permission:intranet.manage')
+        ->name('intranet.announcements.destroy');
+    Route::post('/intranet/documentos', [IntranetController::class, 'storeDocument'])
+        ->middleware('permission:intranet.manage')
+        ->name('intranet.documents.store');
+    Route::delete('/intranet/documentos/{document}', [IntranetController::class, 'destroyDocument'])
+        ->middleware('permission:intranet.manage')
+        ->name('intranet.documents.destroy');
+    Route::post('/intranet/enlaces', [IntranetController::class, 'storeLink'])
+        ->middleware('permission:intranet.manage')
+        ->name('intranet.links.store');
+    Route::delete('/intranet/enlaces/{link}', [IntranetController::class, 'destroyLink'])
+        ->middleware('permission:intranet.manage')
+        ->name('intranet.links.destroy');
+    Route::post('/intranet/solicitudes', [IntranetController::class, 'storeRequest'])
+        ->middleware('permission:intranet.view')
+        ->name('intranet.requests.store');
+    Route::patch('/intranet/solicitudes/{intranetRequest}/review', [IntranetController::class, 'reviewRequest'])
+        ->middleware('permission:intranet.manage')
+        ->name('intranet.requests.review');
+    Route::delete('/intranet/solicitudes/{intranetRequest}', [IntranetController::class, 'destroyRequest'])
+        ->middleware('permission:intranet.view')
+        ->name('intranet.requests.destroy');
 
     Route::post('/clients/{client}/summary', [ClientController::class, 'generateSummary'])
         ->middleware('permission:clients.ai_summary')

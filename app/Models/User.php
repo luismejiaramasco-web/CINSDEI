@@ -98,6 +98,14 @@ class User extends Authenticatable
             ],
         ],
         [
+            'key' => 'intranet',
+            'label' => 'Intranet',
+            'permissions' => [
+                ['key' => 'intranet.view', 'label' => 'Ver Intranet, directorio y enviar solicitudes'],
+                ['key' => 'intranet.manage', 'label' => 'Publicar avisos, documentos, enlaces y aprobar solicitudes'],
+            ],
+        ],
+        [
             'key' => 'facturacion',
             'label' => 'Facturación CINSDEI',
             'permissions' => [
@@ -176,11 +184,12 @@ class User extends Authenticatable
                 'concentrados.terminales',
                 'concentrados.observaciones',
                 'concentrados.creditos_automotrices',
+                'intranet.view',
             ];
         }
 
         // Vendedor / Consultor: operación completa sin administración del sistema
-        return array_values(array_diff($all, ['users.manage', 'audit.view', 'company.manage']));
+        return array_values(array_diff($all, ['users.manage', 'audit.view', 'company.manage', 'intranet.manage']));
     }
 
     /**

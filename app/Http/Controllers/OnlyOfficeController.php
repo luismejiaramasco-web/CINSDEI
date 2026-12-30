@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Client;
 use App\Models\ClientDocument;
+use App\Models\IntranetDocument;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -70,6 +71,32 @@ class OnlyOfficeController extends Controller
             'title' => $contrato['name'] ?? 'Contrato Word',
             'ext' => $ext,
             'key_seed' => "contract_{$client->id}_{$bankIndex}_{$contractIndex}",
+        ]);
+    }
+
+    public function intranetDocumentConfig(Request $request, IntranetDocument $document): JsonResponse
+    {
+        $ext = strtolower((string) ($document->file_extension ?: pathinfo((string) $document->file_name, PATHINFO_EXTENSION)));
+        if (!in_array($ext, self::SUPPORTED_EXTENSIONS, true)) {
+            return response()->json(['message' => 'Este archivo de Intranet no es un documento Word compatible.'], 422);
+        }
+
+        if (!$document->file_path || !Storage::disk('public')->exists($document->file_path)) {
+            return response()->json(['message' => 'El archivo físico no se encontró en el servidor.'], 404);
+        }
+
+        $canManage = (bool) $request->user()?->hasPermission('intranet.manage');
+
+        return $this->buildEditorResponse($request, [
+            'kind' => 'intranet_document',
+            'document_id' => $document->id,
+            'client_id' => null,
+            'file_path' => $document->file_path,
+            'file_name' => $document->file_name ?: basename($document->file_path),
+            'title' => $document->title ?: ($document->file_name ?: 'Documento Intranet'),
+            'ext' => $ext,
+            'key_seed' => "intranet_doc_{$document->id}",
+            'force_readonly' => !$canManage,
         ]);
     }
 
@@ -201,6 +228,12 @@ class OnlyOfficeController extends Controller
                 ]);
 
                 $this->logEdit($claims, $doc->client_id, 'expediente', "Editó en Word: {$doc->title} ({$doc->file_name})");
+            } elseif ($resolved['kind'] === 'intranet_document') {
+                /** @var IntranetDocument $doc */
+                $doc = $resolved['model'];
+                $disk->put($targetPath, $bytes);
+                $doc->update(['file_size' => $newSize]);
+                $this->logEdit($claims, null, 'intranet', "Editó en Word (Intranet): {$doc->title} ({$doc->file_name})");
             } else {
                 /** @var Client $client */
                 $client = $resolved['model'];
@@ -263,7 +296,7 @@ class OnlyOfficeController extends Controller
         ], $secret);
 
         $appUrl = rtrim((string) (config('services.onlyoffice.app_url') ?: $request->getSchemeAndHttpHost()), '/');
-        $canEdit = in_array($meta['ext'], self::EDITABLE_EXTENSIONS, true);
+        $canEdit = empty($meta['force_readonly']) && in_array($meta['ext'], self::EDITABLE_EXTENSIONS, true);
         $uiTheme = $request->query('theme') === 'dark' ? 'theme-dark' : 'theme-classic-light';
         $deviceType = $request->query('device') === 'mobile' ? 'mobile' : 'desktop';
 
@@ -332,6 +365,21 @@ class OnlyOfficeController extends Controller
             $ext = strtolower((string) ($doc->file_extension ?: pathinfo((string) $doc->file_name, PATHINFO_EXTENSION)));
             return [
                 'kind' => 'document',
+                'model' => $doc,
+                'file_path' => $doc->file_path,
+                'file_name' => $doc->file_name ?: basename($doc->file_path),
+                'ext' => $ext,
+            ];
+        }
+
+        if (($claims['kind'] ?? '') === 'intranet_document' && !empty($claims['document_id'])) {
+            $doc = IntranetDocument::find((int) $claims['document_id']);
+            if (!$doc || !$doc->file_path) {
+                return null;
+            }
+            $ext = strtolower((string) ($doc->file_extension ?: pathinfo((string) $doc->file_name, PATHINFO_EXTENSION)));
+            return [
+                'kind' => 'intranet_document',
                 'model' => $doc,
                 'file_path' => $doc->file_path,
                 'file_name' => $doc->file_name ?: basename($doc->file_path),
