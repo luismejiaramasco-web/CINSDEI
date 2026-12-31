@@ -25,3 +25,5 @@ Thumbs.db
 *.zip
 *.xlsx
 /facturacion-cinsdei/
+/scripts/sat_bot/.venv/
+/scripts/sat_bot/__pycache__/

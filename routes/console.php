@@ -21,3 +21,10 @@ Schedule::command('payments:check-reminders --today-only')
     ->dailyAt('15:00')
     ->timezone('America/Mexico_City')
     ->withoutOverlapping();
+
+// Descarga mensual automática SAT (CSF + Opinión 32-D) a las 3:00 AM días 1 al 3 de cada mes
+// (días 2 y 3 reintentan automáticamente solo los afiliados que fallaron o faltaron)
+Schedule::command('sat:download-monthly')
+    ->cron('0 3 1-3 * *')
+    ->timezone('America/Mexico_City')
+    ->withoutOverlapping(180);

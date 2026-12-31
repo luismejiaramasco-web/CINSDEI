@@ -39,4 +39,11 @@ return [
         'app_url' => rtrim((string) env('ONLYOFFICE_APP_URL', env('APP_URL', '')), '/'),
     ],
 
+    'sat_bot' => [
+        'python' => env('SAT_BOT_PYTHON', base_path('scripts/sat_bot/.venv/bin/python')),
+        'script' => base_path('scripts/sat_bot/download_sat_docs.py'),
+        'retries' => (int) env('SAT_BOT_RETRIES', 3),
+        'timeout' => (int) env('SAT_BOT_TIMEOUT', 300),
+    ],
+
 ];
