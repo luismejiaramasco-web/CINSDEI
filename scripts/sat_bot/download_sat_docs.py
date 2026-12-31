@@ -134,19 +134,26 @@ def login_with_efirma(
 
     logger.info("Pantalla de login SAT detectada en frame: %s", login_frame.url)
 
-    # Cambiar de CIEC (contraseña con captcha) a la pestaña oficial de e.firma si aún no se muestran .cer/.key
+    # Cambiar de CIEC (contraseña con captcha) a la pestaña oficial de e.firma si aún no existe #fileCertificate
     try:
-        if login_frame.locator("#fileCertificate").count() == 0 or not login_frame.locator("#fileCertificate").first.is_visible(timeout=1000):
-            fiel_btn = login_frame.locator("#buttonFiel, button:has-text('e.firma'), a:has-text('e.firma')").first
+        if login_frame.locator("#fileCertificate").count() == 0:
+            fiel_btn = login_frame.locator("#buttonFiel").first
+            if fiel_btn.count() == 0:
+                fiel_btn = login_frame.locator("button:has-text('e.firma')").first
             if fiel_btn.is_visible(timeout=5000):
                 logger.info("Cambiando a método de acceso e.firma")
                 fiel_btn.click(timeout=10000)
+                try:
+                    page.wait_for_load_state("domcontentloaded", timeout=15000)
+                except Exception:
+                    pass
                 page.wait_for_timeout(1500)
     except Exception:
         pass
 
-    # Re-localizar el frame por si el clic en e.firma recargó el iframe
-    login_frame = find_login_frame(page, timeout_ms=10000) or login_frame
+    # Re-localizar el frame tras la navegación (?id=ciec -> ?id=fiel); #fileCertificate suele estar oculto tras #btnCertificate
+    login_frame = find_frame_with_selector(page, "#fileCertificate", timeout_ms=15000, visible=False) or find_login_frame(page, timeout_ms=10000) or login_frame
+    logger.info("Formulario e.firma listo en frame: %s", login_frame.url)
     assert_no_captcha_gate(login_frame)
 
     cer_input = login_frame.locator("#fileCertificate, input[type='file'][name*='cer' i], input[type='file'][accept*='cer' i]").first
@@ -273,16 +280,17 @@ def write_pdf_atomic(target: Path, data: bytes) -> None:
     tmp.replace(target)
 
 
-def find_frame_with_selector(page: Page, selector: str, timeout_ms: int) -> Optional[Frame]:
+def find_frame_with_selector(page: Page, selector: str, timeout_ms: int, visible: bool = True) -> Optional[Frame]:
     deadline = time.time() + (timeout_ms / 1000.0)
     while time.time() < deadline:
         for frame in page.frames:
             try:
-                if frame.locator(selector).first.is_visible(timeout=300):
+                loc = frame.locator(selector).first
+                if (loc.is_visible(timeout=300) if visible else loc.count() > 0):
                     return frame
             except Exception:
                 continue
-        page.wait_for_timeout(600)
+        page.wait_for_timeout(500)
     return None
 
 
@@ -379,6 +387,10 @@ def capture_pdf_from_popup_or_response(
         except Exception:
             pass
         try:
+            context.remove_listener("page", on_new_page)
+        except Exception:
+            pass
+        try:
             context.remove_listener("page", on_page)
         except Exception:
             pass
@@ -457,8 +469,11 @@ def download_opinion_32d(
         if captured["data"] is not None:
             return
         try:
+            if resp.status != 200:
+                return
             ct = (resp.headers.get("content-type") or "").lower()
-            if "application/pdf" in ct or "reporteopinion32d" in resp.url.lower():
+            cd = (resp.headers.get("content-disposition") or "").lower()
+            if "application/pdf" in ct or ".pdf" in cd:
                 body = resp.body()
                 if is_valid_pdf(body):
                     captured["data"] = body
@@ -466,7 +481,11 @@ def download_opinion_32d(
         except Exception:
             pass
 
+    def on_new_page(new_pg: Page):
+        new_pg.on("response", on_response)
+
     page.on("response", on_response)
+    context.on("page", on_new_page)
     try:
         page.goto(SAT_OPINION_URL, wait_until="domcontentloaded", timeout=timeout_ms)
         page.wait_for_timeout(1500)
@@ -546,6 +565,10 @@ def download_opinion_32d(
             page.remove_listener("response", on_response)
         except Exception:
             pass
+        try:
+            context.remove_listener("page", on_new_page)
+        except Exception:
+            pass
 
 
 def logout_sat(page: Page, logger: logging.Logger) -> None:
@@ -567,14 +590,24 @@ def logout_sat(page: Page, logger: logging.Logger) -> None:
         logger.info("Cierre explícito de sesión SAT omitido (%s)", exc)
 
 
-def run_with_retries(fn, retries: int, step_name: str, context: BrowserContext, page: Page, debug_dir: Path, rfc: str, logger: logging.Logger) -> Dict[str, Any]:
+def run_doc_with_retries(browser, doc_fn, retries: int, step_name: str, timeout_ms: int, debug_dir: Path, rfc: str, logger: logging.Logger) -> Dict[str, Any]:
+    """Ejecuta un trámite en un BrowserContext limpio por intento (evita conflicto de cookies entre login.siat y loginda.siat)."""
     last_error = ""
     last_shot = None
     attempts = 0
     for attempt in range(1, max(1, retries) + 1):
         attempts = attempt
+        context = browser.new_context(
+            accept_downloads=True,
+            locale="es-MX",
+            timezone_id="America/Mexico_City",
+            viewport={"width": 1366, "height": 900},
+            ignore_https_errors=False,
+        )
+        page = context.new_page()
+        page.set_default_timeout(timeout_ms)
         try:
-            fn()
+            doc_fn(context, page)
             return {"status": "ok", "attempts": attempts, "error": None, "screenshot": None}
         except Exception as exc:
             last_error = str(exc)
@@ -582,12 +615,22 @@ def run_with_retries(fn, retries: int, step_name: str, context: BrowserContext, 
             active_page = context.pages[-1] if context.pages else page
             last_shot = save_error_screenshot(active_page, debug_dir, rfc, f"{step_name}_try{attempt}", logger)
             if "CAPTCHA" in last_error or "e.firma" in last_error:
-                # No reintentar si el SAT rechazó la FIEL o mostró CAPTCHA
                 break
-            if attempt < retries:
-                backoff = min(30, 8 * attempt)
-                logger.info("Esperando %ds antes de reintentar %s...", backoff, step_name)
-                time.sleep(backoff)
+        finally:
+            try:
+                active_page = context.pages[-1] if context.pages else page
+                logout_sat(active_page, logger)
+            except Exception:
+                pass
+            try:
+                context.close()
+            except Exception:
+                pass
+
+        if attempt < retries:
+            backoff = min(30, 8 * attempt)
+            logger.info("Esperando %ds antes de reintentar %s...", backoff, step_name)
+            time.sleep(backoff)
 
     return {
         "status": "error",
@@ -607,7 +650,7 @@ def main() -> int:
     rfc = os.environ.get("SAT_RFC", "UNKNOWN")
     requested_docs = [d.strip().lower() for d in os.environ.get("SAT_DOCS", "csf,opinion").split(",") if d.strip()]
     retries = max(1, min(5, int(os.environ.get("SAT_RETRIES", "3"))))
-    timeout_ms = max(15000, int(os.environ.get("SAT_TIMEOUT_MS", "60000")))
+    timeout_ms = max(15000, int(os.environ.get("SAT_TIMEOUT_MS", "45000")))
 
     logger = setup_logger(debug_dir, period)
     period_under = period.replace("-", "_")
@@ -641,24 +684,14 @@ def main() -> int:
             headless=True,
             args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
         )
-        context = browser.new_context(
-            accept_downloads=True,
-            locale="es-MX",
-            timezone_id="America/Mexico_City",
-            viewport={"width": 1366, "height": 900},
-            ignore_https_errors=False,
-        )
-        page = context.new_page()
-        page.set_default_timeout(timeout_ms)
-
         try:
             if "csf" in requested_docs:
-                csf_res = run_with_retries(
-                    fn=lambda: download_csf(context, page, cer_path, key_path, password, csf_target, timeout_ms, logger),
+                csf_res = run_doc_with_retries(
+                    browser=browser,
+                    doc_fn=lambda ctx, pg: download_csf(ctx, pg, cer_path, key_path, password, csf_target, timeout_ms, logger),
                     retries=retries,
                     step_name="csf",
-                    context=context,
-                    page=page,
+                    timeout_ms=timeout_ms,
                     debug_dir=debug_dir,
                     rfc=rfc,
                     logger=logger,
@@ -667,12 +700,12 @@ def main() -> int:
                 result["csf"] = csf_res
 
             if "opinion" in requested_docs:
-                op_res = run_with_retries(
-                    fn=lambda: download_opinion_32d(context, page, cer_path, key_path, password, opinion_target, timeout_ms, logger),
+                op_res = run_doc_with_retries(
+                    browser=browser,
+                    doc_fn=lambda ctx, pg: download_opinion_32d(ctx, pg, cer_path, key_path, password, opinion_target, timeout_ms, logger),
                     retries=retries,
                     step_name="opinion",
-                    context=context,
-                    page=page,
+                    timeout_ms=timeout_ms,
                     debug_dir=debug_dir,
                     rfc=rfc,
                     logger=logger,
@@ -680,9 +713,6 @@ def main() -> int:
                 op_res["file_path"] = str(opinion_target) if op_res["status"] == "ok" else None
                 result["opinion"] = op_res
         finally:
-            active_page = context.pages[-1] if context.pages else page
-            logout_sat(active_page, logger)
-            context.close()
             browser.close()
 
     statuses = [result[k]["status"] for k in requested_docs if k in result]
