@@ -13,6 +13,7 @@ Seguridad:
 Salida estándar (última línea): JSON estructurado consumido por `php artisan sat:download-monthly`.
 """
 
+import base64
 import json
 import logging
 import os
@@ -35,10 +36,6 @@ from playwright.sync_api import (
 SAT_CSF_URL = os.environ.get(
     "SAT_CSF_URL",
     "https://wwwmat.sat.gob.mx/aplicacion/53027/genera-tu-constancia-de-situacion-fiscal",
-)
-SAT_CSF_DIRECT_URL = os.environ.get(
-    "SAT_CSF_DIRECT_URL",
-    "https://rfcampc.siat.sat.gob.mx/PTSC/IdcSiat/IdcGeneraConstancia.jsf",
 )
 SAT_OPINION_URL = os.environ.get(
     "SAT_OPINION_URL",
@@ -76,11 +73,11 @@ def save_error_screenshot(page: Optional[Page], debug_dir: Path, rfc: str, step:
         return None
 
 
-def assert_no_captcha_gate(page: Page) -> None:
+def assert_no_captcha_gate(target: Frame) -> None:
     """Si el portal presenta CAPTCHA en lugar de e.firma, aborta sin intentar resolverlo."""
     content = ""
     try:
-        content = page.content().lower()
+        content = target.content().lower()
     except Exception:
         return
 
@@ -100,16 +97,26 @@ def assert_no_captcha_gate(page: Page) -> None:
             raise RuntimeError(f"Reto anti-bot/CAPTCHA detectado ({marker}); ejecución detenida por seguridad.")
 
 
-def is_sat_login_page(page: Page) -> bool:
-    url = (page.url or "").lower()
-    if any(k in url for k in ("login.mat.sat.gob.mx", "nidp/app/login", "loginsat", "siat.sat.gob.mx/nidp")):
-        return True
-    try:
-        return (
-            page.locator("#buttonFiel, #fileCertificate, #filePrivateKey, input[name='Ecom_User_ID']").count() > 0
-        )
-    except Exception:
-        return False
+LOGIN_SELECTOR = "#buttonFiel, #fileCertificate, #filePrivateKey, input[name='Ecom_User_ID'], #rfc"
+
+
+def find_login_frame(page: Page, timeout_ms: int = 8000) -> Optional[Frame]:
+    """Busca el formulario de login del SAT tanto en la página principal como en iframes."""
+    deadline = time.time() + (timeout_ms / 1000.0)
+    while True:
+        for frame in page.frames:
+            try:
+                f_url = (frame.url or "").lower()
+                if any(k in f_url for k in ("login.mat.sat.gob.mx", "nidp/app/login", "loginsat", "siat.sat.gob.mx/nidp")):
+                    if frame.locator(LOGIN_SELECTOR).count() > 0:
+                        return frame
+                if frame.locator("#buttonFiel, #fileCertificate, #filePrivateKey").count() > 0:
+                    return frame
+            except Exception:
+                continue
+        if time.time() >= deadline:
+            return None
+        page.wait_for_timeout(500)
 
 
 def login_with_efirma(
@@ -119,26 +126,33 @@ def login_with_efirma(
     password: str,
     timeout_ms: int,
     logger: logging.Logger,
-) -> None:
-    """Autentica en el portal del SAT usando la pestaña oficial de e.firma (FIEL)."""
-    logger.info("Verificando pantalla de autenticación SAT (%s)", page.url)
+) -> bool:
+    """Autentica en el portal del SAT usando la pestaña oficial de e.firma (FIEL), incluso dentro de iframes."""
+    login_frame = find_login_frame(page, timeout_ms=12000)
+    if login_frame is None:
+        return False
 
-    # Cambiar de CIEC (contraseña con captcha) a la pestaña oficial de e.firma
-    fiel_btn = page.locator("#buttonFiel, button:has-text('e.firma'), a:has-text('e.firma')").first
+    logger.info("Pantalla de login SAT detectada en frame: %s", login_frame.url)
+
+    # Cambiar de CIEC (contraseña con captcha) a la pestaña oficial de e.firma si aún no se muestran .cer/.key
     try:
-        if fiel_btn.is_visible(timeout=5000):
-            logger.info("Cambiando a método de acceso e.firma")
-            fiel_btn.click(timeout=10000)
-            page.wait_for_timeout(1200)
+        if login_frame.locator("#fileCertificate").count() == 0 or not login_frame.locator("#fileCertificate").first.is_visible(timeout=1000):
+            fiel_btn = login_frame.locator("#buttonFiel, button:has-text('e.firma'), a:has-text('e.firma')").first
+            if fiel_btn.is_visible(timeout=5000):
+                logger.info("Cambiando a método de acceso e.firma")
+                fiel_btn.click(timeout=10000)
+                page.wait_for_timeout(1500)
     except Exception:
         pass
 
-    assert_no_captcha_gate(page)
+    # Re-localizar el frame por si el clic en e.firma recargó el iframe
+    login_frame = find_login_frame(page, timeout_ms=10000) or login_frame
+    assert_no_captcha_gate(login_frame)
 
-    cer_input = page.locator("#fileCertificate, input[type='file'][name*='cer' i], input[type='file'][accept*='cer' i]").first
-    key_input = page.locator("#filePrivateKey, input[type='file'][name*='key' i], input[type='file'][accept*='key' i]").first
-    pwd_input = page.locator("#privateKeyPassword, input[type='password']").first
-    submit_btn = page.locator("#submit, input[type='submit'][value*='Enviar' i], button:has-text('Enviar')").first
+    cer_input = login_frame.locator("#fileCertificate, input[type='file'][name*='cer' i], input[type='file'][accept*='cer' i]").first
+    key_input = login_frame.locator("#filePrivateKey, input[type='file'][name*='key' i], input[type='file'][accept*='key' i]").first
+    pwd_input = login_frame.locator("#privateKeyPassword, input[type='password']").first
+    submit_btn = login_frame.locator("#submit, input[type='submit'][value*='Enviar' i], button:has-text('Enviar')").first
 
     cer_input.wait_for(state="attached", timeout=timeout_ms)
     cer_input.set_input_files(str(cer_path))
@@ -146,31 +160,104 @@ def login_with_efirma(
     pwd_input.fill(password)
 
     # Esperar breve validación client-side del RFC por el JS del SAT antes de enviar
-    page.wait_for_timeout(1000)
+    page.wait_for_timeout(1200)
     logger.info("Enviando credenciales e.firma al SAT")
     submit_btn.click(timeout=15000)
 
-    # Esperar redirección fuera del login o detectar error de credenciales
+    # Esperar salida de la pantalla/frame de login o detectar error de credenciales
     deadline = time.time() + (timeout_ms / 1000.0)
     while time.time() < deadline:
-        page.wait_for_timeout(800)
-        # Detectar alerta de contraseña incorrecta / FIEL revocada o vencida
-        err_loc = page.locator("#divMsgError, .alert-danger, .mensajeError, #msgError").first
-        try:
-            if err_loc.is_visible(timeout=200):
-                err_txt = (err_loc.inner_text() or "").strip()
-                if err_txt:
-                    raise RuntimeError(f"Error de autenticación SAT (e.firma): {err_txt}")
-        except RuntimeError:
-            raise
-        except Exception:
-            pass
+        page.wait_for_timeout(900)
+        for frame in page.frames:
+            try:
+                err_loc = frame.locator("#divMsgError, .alert-danger, .mensajeError, #msgError").first
+                if err_loc.is_visible(timeout=200):
+                    err_txt = (err_loc.inner_text() or "").strip()
+                    if err_txt:
+                        raise RuntimeError(f"Error de autenticación SAT (e.firma): {err_txt}")
+            except RuntimeError:
+                raise
+            except Exception:
+                pass
 
-        if not is_sat_login_page(page):
-            logger.info("Sesión autenticada en SAT (%s)", page.url)
-            return
+        if find_login_frame(page, timeout_ms=300) is None:
+            logger.info("Sesión autenticada en SAT (url=%s)", page.url)
+            return True
 
     raise TimeoutError("Tiempo de espera agotado esperando redirección tras autenticar con e.firma.")
+
+
+def click_ejecutar_en_linea_if_present(
+    context: BrowserContext,
+    page: Page,
+    timeout_ms: int,
+    logger: logging.Logger,
+) -> Page:
+    """En fichas de trámite de wwwmat.sat.gob.mx, pulsa el botón 'EJECUTAR EN LÍNEA'."""
+    exec_btn = page.locator(
+        "a:has-text('EJECUTAR EN LÍNEA'), button:has-text('EJECUTAR EN LÍNEA'), a:has-text('Ejecutar en línea'), a.btn:has-text('EJECUTAR')"
+    ).first
+    try:
+        if not exec_btn.is_visible(timeout=6000):
+            return page
+    except Exception:
+        return page
+
+    href = ""
+    try:
+        href = exec_btn.get_attribute("href") or ""
+    except Exception:
+        pass
+
+    logger.info("Botón 'EJECUTAR EN LÍNEA' encontrado (href=%s); abriendo trámite...", href)
+    exec_btn.scroll_into_view_if_needed(timeout=8000)
+
+    pages_before = len(context.pages)
+    exec_btn.click(timeout=15000)
+
+    # Esperar si abrió en nueva pestaña o navegó en la misma
+    deadline = time.time() + 12.0
+    while time.time() < deadline:
+        if len(context.pages) > pages_before:
+            new_page = context.pages[-1]
+            new_page.set_default_timeout(timeout_ms)
+            try:
+                new_page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
+            except Exception:
+                pass
+            logger.info("Trámite abierto en nueva pestaña: %s", new_page.url)
+            return new_page
+        if "/aplicacion/operacion/" in (page.url or "").lower() or find_login_frame(page, timeout_ms=300) is not None:
+            break
+        page.wait_for_timeout(500)
+
+    try:
+        page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
+    except Exception:
+        pass
+    page.wait_for_timeout(2000)
+    logger.info("Página tras 'EJECUTAR EN LÍNEA': %s | frames=%s", page.url, [f.url for f in page.frames])
+    return page
+
+
+def fetch_blob_pdf(frame: Frame, blob_url: str) -> Optional[bytes]:
+    """Convierte una URL blob: en bytes PDF desde el contexto del navegador."""
+    try:
+        b64 = frame.evaluate(
+            """async (url) => {
+                const res = await fetch(url);
+                const buf = await res.arrayBuffer();
+                let bin = '';
+                const bytes = new Uint8Array(buf);
+                for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+                return btoa(bin);
+            }""",
+            blob_url,
+        )
+        raw = base64.b64decode(b64)
+        return raw if is_valid_pdf(raw) else None
+    except Exception:
+        return None
 
 
 def is_valid_pdf(data: bytes) -> bool:
@@ -311,27 +398,30 @@ def download_csf(
     target_path: Path,
     timeout_ms: int,
     logger: logging.Logger,
-) -> None:
+) -> Page:
     logger.info("Iniciando descarga de Constancia de Situación Fiscal (CSF)")
-    page.goto(SAT_CSF_DIRECT_URL, wait_until="domcontentloaded", timeout=timeout_ms)
+    page.goto(SAT_CSF_URL, wait_until="domcontentloaded", timeout=timeout_ms)
     page.wait_for_timeout(1500)
 
-    if is_sat_login_page(page):
-        login_with_efirma(page, cer_path, key_path, password, timeout_ms, logger)
-        page.wait_for_timeout(2000)
+    page = click_ejecutar_en_linea_if_present(context, page, timeout_ms, logger)
 
-    # Si no cargó directo el módulo de generación, intentar vía página del trámite SAT
-    btn_selector = "button:has-text('Generar Constancia'), input[value*='Generar Constancia' i], a:has-text('Generar Constancia')"
-    frame = find_frame_with_selector(page, btn_selector, timeout_ms=20000)
-    if frame is None:
-        logger.info("Reintentando navegación de CSF vía página principal del trámite")
-        page.goto(SAT_CSF_URL, wait_until="domcontentloaded", timeout=timeout_ms)
-        page.wait_for_timeout(2000)
-        if is_sat_login_page(page):
+    # Autenticar si apareció login (top-level o dentro de iframe)
+    if login_with_efirma(page, cer_path, key_path, password, timeout_ms, logger):
+        page.wait_for_timeout(2500)
+        # Algunos redireccionamientos SAML/NIDP del SAT requieren confirmar segundo salto
+        if find_login_frame(page, timeout_ms=2500) is not None:
             login_with_efirma(page, cer_path, key_path, password, timeout_ms, logger)
-        frame = find_frame_with_selector(page, btn_selector, timeout_ms=timeout_ms)
+            page.wait_for_timeout(2500)
 
+    btn_selector = (
+        "button:has-text('Generar Constancia'), "
+        "input[value*='Generar Constancia' i], "
+        "a:has-text('Generar Constancia'), "
+        "button[id*='Generar' i]"
+    )
+    frame = find_frame_with_selector(page, btn_selector, timeout_ms=timeout_ms)
     if frame is None:
+        logger.error("Frames visibles al buscar 'Generar Constancia': %s", [f.url for f in page.frames])
         raise RuntimeError("No se encontró el botón 'Generar Constancia' dentro de los iframes del SAT.")
 
     # Scroll horizontal/vertical al botón (el SAT suele colocarlo a la derecha dentro del iframe)
@@ -347,6 +437,7 @@ def download_csf(
     )
     write_pdf_atomic(target_path, pdf_bytes)
     logger.info("CSF guardada correctamente en %s (%d bytes)", target_path, len(pdf_bytes))
+    return page
 
 
 def download_opinion_32d(
@@ -358,7 +449,7 @@ def download_opinion_32d(
     target_path: Path,
     timeout_ms: int,
     logger: logging.Logger,
-) -> None:
+) -> Page:
     logger.info("Iniciando descarga de Opinión de Cumplimiento (32-D)")
     captured: Dict[str, Optional[bytes]] = {"data": None}
 
@@ -380,9 +471,11 @@ def download_opinion_32d(
         page.goto(SAT_OPINION_URL, wait_until="domcontentloaded", timeout=timeout_ms)
         page.wait_for_timeout(1500)
 
-        if is_sat_login_page(page):
-            login_with_efirma(page, cer_path, key_path, password, timeout_ms, logger)
-            page.wait_for_timeout(2000)
+        page = click_ejecutar_en_linea_if_present(context, page, timeout_ms, logger)
+        if login_with_efirma(page, cer_path, key_path, password, timeout_ms, logger):
+            page.wait_for_timeout(2500)
+
+        logger.info("Módulo 32-D cargado: url=%s | frames=%s", page.url, [f.url for f in page.frames])
 
         # Esperar generación automática o botón de descarga/consulta en el portal 32-D
         deadline = time.time() + (timeout_ms / 1000.0)
@@ -391,9 +484,9 @@ def download_opinion_32d(
             if captured["data"] is not None:
                 write_pdf_atomic(target_path, captured["data"])
                 logger.info("Opinión 32-D guardada en %s (%d bytes)", target_path, len(captured["data"]))
-                return
+                return page
 
-            # Revisar si el PDF está embebido en iframe/embed/object (data:application/pdf;base64 o URL)
+            # Revisar si el PDF está embebido en iframe/embed/object (data-URI, blob: o URL)
             for f in page.frames:
                 try:
                     for sel in ("iframe[src]", "embed[src]", "object[data]"):
@@ -401,30 +494,34 @@ def download_opinion_32d(
                         if loc.count() > 0:
                             src = loc.get_attribute("src") or loc.get_attribute("data") or ""
                             if src.startswith("data:application/pdf;base64,"):
-                                import base64
-
                                 raw = base64.b64decode(src.split(",", 1)[1])
                                 if is_valid_pdf(raw):
                                     write_pdf_atomic(target_path, raw)
                                     logger.info("Opinión 32-D decodificada desde data-URI (%d bytes)", len(raw))
-                                    return
+                                    return page
+                            elif src.startswith("blob:"):
+                                raw = fetch_blob_pdf(f, src)
+                                if raw:
+                                    write_pdf_atomic(target_path, raw)
+                                    logger.info("Opinión 32-D extraída desde blob: (%d bytes)", len(raw))
+                                    return page
                             elif src.startswith("http") and ("pdf" in src.lower() or "opinion" in src.lower()):
                                 resp = context.request.get(src, timeout=20000)
                                 body = resp.body()
                                 if is_valid_pdf(body):
                                     write_pdf_atomic(target_path, body)
                                     logger.info("Opinión 32-D descargada desde visor (%d bytes)", len(body))
-                                    return
+                                    return page
                 except Exception:
                     continue
 
-            # Si existe un botón de Consultar / Descargar en la vista 32-D, accionarlo una vez
+            # Si existe un botón de Consultar / Descargar en la vista 32-D (o dentro de un iframe), accionarlo una vez
             if not clicked_action:
-                action_btn = page.locator(
-                    "button:has-text('Descargar'), a:has-text('Descargar'), button:has-text('Consultar'), input[value*='Consultar' i]"
-                ).first
-                try:
-                    if action_btn.is_visible(timeout=500):
+                action_sel = "button:has-text('Descargar'), a:has-text('Descargar'), button:has-text('Consultar'), input[value*='Consultar' i]"
+                action_frame = find_frame_with_selector(page, action_sel, timeout_ms=500)
+                if action_frame is not None:
+                    action_btn = action_frame.locator(action_sel).first
+                    try:
                         clicked_action = True
                         logger.info("Pulsando botón de descarga/consulta en módulo 32-D")
                         pdf_bytes = capture_pdf_from_popup_or_response(
@@ -436,12 +533,13 @@ def download_opinion_32d(
                         )
                         write_pdf_atomic(target_path, pdf_bytes)
                         logger.info("Opinión 32-D guardada en %s (%d bytes)", target_path, len(pdf_bytes))
-                        return
-                except Exception:
-                    pass
+                        return page
+                    except Exception:
+                        pass
 
             page.wait_for_timeout(1000)
 
+        logger.error("Timeout en 32-D. url=%s | frames=%s", page.url, [f.url for f in page.frames])
         raise TimeoutError("No se recibió el PDF de Opinión de Cumplimiento (32-D) dentro del tiempo límite.")
     finally:
         try:
@@ -452,19 +550,24 @@ def download_opinion_32d(
 
 def logout_sat(page: Page, logger: logging.Logger) -> None:
     """Cierra la sesión activa en el SAT para evitar sesiones colgadas."""
+    sel = "a:has-text('Cerrar sesión'), button:has-text('Cerrar sesión'), a:has-text('Salir'), a[href*='logout' i]"
     try:
-        logout_loc = page.locator(
-            "a:has-text('Cerrar sesión'), button:has-text('Cerrar sesión'), a:has-text('Salir'), a[href*='logout' i]"
-        ).first
-        if logout_loc.is_visible(timeout=3000):
-            logout_loc.click(timeout=8000)
-            page.wait_for_timeout(1200)
-            logger.info("Sesión SAT cerrada correctamente.")
+        for frame in page.frames:
+            try:
+                loc = frame.locator(sel).first
+                if loc.is_visible(timeout=1200):
+                    loc.click(timeout=6000)
+                    page.wait_for_timeout(1200)
+                    logger.info("Sesión SAT cerrada correctamente.")
+                    return
+            except Exception:
+                continue
+        logger.info("Cierre explícito de sesión SAT omitido (botón no visible).")
     except Exception as exc:
         logger.info("Cierre explícito de sesión SAT omitido (%s)", exc)
 
 
-def run_with_retries(fn, retries: int, step_name: str, page: Page, debug_dir: Path, rfc: str, logger: logging.Logger) -> Dict[str, Any]:
+def run_with_retries(fn, retries: int, step_name: str, context: BrowserContext, page: Page, debug_dir: Path, rfc: str, logger: logging.Logger) -> Dict[str, Any]:
     last_error = ""
     last_shot = None
     attempts = 0
@@ -476,7 +579,8 @@ def run_with_retries(fn, retries: int, step_name: str, page: Page, debug_dir: Pa
         except Exception as exc:
             last_error = str(exc)
             logger.error("[%s] Intento %d/%d falló: %s", step_name, attempt, retries, last_error)
-            last_shot = save_error_screenshot(page, debug_dir, rfc, f"{step_name}_try{attempt}", logger)
+            active_page = context.pages[-1] if context.pages else page
+            last_shot = save_error_screenshot(active_page, debug_dir, rfc, f"{step_name}_try{attempt}", logger)
             if "CAPTCHA" in last_error or "e.firma" in last_error:
                 # No reintentar si el SAT rechazó la FIEL o mostró CAPTCHA
                 break
@@ -553,6 +657,7 @@ def main() -> int:
                     fn=lambda: download_csf(context, page, cer_path, key_path, password, csf_target, timeout_ms, logger),
                     retries=retries,
                     step_name="csf",
+                    context=context,
                     page=page,
                     debug_dir=debug_dir,
                     rfc=rfc,
@@ -566,6 +671,7 @@ def main() -> int:
                     fn=lambda: download_opinion_32d(context, page, cer_path, key_path, password, opinion_target, timeout_ms, logger),
                     retries=retries,
                     step_name="opinion",
+                    context=context,
                     page=page,
                     debug_dir=debug_dir,
                     rfc=rfc,
@@ -574,7 +680,8 @@ def main() -> int:
                 op_res["file_path"] = str(opinion_target) if op_res["status"] == "ok" else None
                 result["opinion"] = op_res
         finally:
-            logout_sat(page, logger)
+            active_page = context.pages[-1] if context.pages else page
+            logout_sat(active_page, logger)
             context.close()
             browser.close()
 

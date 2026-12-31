@@ -116,9 +116,9 @@ class DownloadSatMonthlyDocs extends Command
 
             $this->info("Procesando [{$client->clave}] {$client->rfc} ({$period}) -> " . implode(', ', $docsForClient));
 
-            $process = new Process([$pythonBin, $scriptPath], base_path(), [
+            $env = [
                 'PATH' => getenv('PATH') ?: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
-                'HOME' => getenv('HOME') ?: '/tmp',
+                'HOME' => getenv('HOME') ?: '/var/www',
                 'SAT_CER_PATH' => Storage::disk('local')->path($client->fiel_cer_path),
                 'SAT_KEY_PATH' => Storage::disk('local')->path($client->fiel_key_path),
                 'SAT_FIEL_PASSWORD' => $password,
@@ -128,7 +128,13 @@ class DownloadSatMonthlyDocs extends Command
                 'SAT_RFC' => (string) $client->rfc,
                 'SAT_DOCS' => implode(',', $docsForClient),
                 'SAT_RETRIES' => (string) $retries,
-            ]);
+            ];
+            $browsersPath = getenv('PLAYWRIGHT_BROWSERS_PATH') ?: (is_dir('/var/www/.cache/ms-playwright') ? '/var/www/.cache/ms-playwright' : '');
+            if ($browsersPath !== '') {
+                $env['PLAYWRIGHT_BROWSERS_PATH'] = $browsersPath;
+            }
+
+            $process = new Process([$pythonBin, $scriptPath], base_path(), $env);
             $process->setTimeout($timeout);
 
             try {
